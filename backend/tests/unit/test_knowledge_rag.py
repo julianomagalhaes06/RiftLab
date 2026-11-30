@@ -14,7 +14,7 @@ from riftlab.knowledge.base import (
     load_cards,
     plain,
 )
-from riftlab.knowledge.explain import Fact, deterministic_answer, validate_answer
+from riftlab.knowledge.explain import Fact, build_prompt, deterministic_answer, validate_answer
 from riftlab.ml.late_gate import decide_gate
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -143,3 +143,27 @@ def test_validator_drops_invented_reasoning_even_with_grounded_numbers():
     valid, dropped = validate_answer(raw, facts, [])
     assert [v["text"] for v in valid] == ["Dá 35% de Penetração de Armadura."]
     assert dropped == ["WORDS_NOT_IN_SOURCES"]
+
+
+def test_prompt_labels_facts_and_validator_maps_labels_to_real_ids():
+    """O modelo de 1,5B copiava `"fontes":["id"]` do exemplo e toda frase era descartada; os
+    fatos agora levam rótulos curtos (F1…) e o validador devolve os ids reais."""
+    system, user = build_prompt(FACTS, None, 3)
+    assert '["id"]' not in system["content"]
+    assert user["content"].splitlines()[1].startswith("[F1] ")
+    raw = json.dumps(
+        {
+            "frases": [
+                {"texto": "O time inimigo tem 3 campeões com cura no kit.", "fontes": ["F2"]},
+                {"texto": "Feridas Dolorosas reduzem a cura.", "fontes": ["[F3]", "f2"]},
+                {"texto": "Feridas Dolorosas reduzem a cura.", "fontes": ["F9"]},
+                {"texto": "Feridas Dolorosas reduzem a cura.", "fontes": ["id"]},
+            ]
+        }
+    )
+    valid, dropped = validate_answer(raw, FACTS, [])
+    assert [v["sources"] for v in valid] == [
+        ["trigger:3033:m"],
+        ["card:antiheal", "trigger:3033:m"],
+    ]
+    assert dropped == ["UNKNOWN_SOURCE", "UNKNOWN_SOURCE"]

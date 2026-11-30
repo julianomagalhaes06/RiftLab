@@ -1,9 +1,13 @@
 """Explicação fundamentada (CC-1505): fatos recuperados + resposta validada. Puro.
 
-O ranking decide; a explicação só pode dizer o que está nos fatos. Cada frase cita ids de
-fatos; um validador descarta a frase que cita fato inexistente, traz número que não aparece nos
-fatos citados ou menciona item/campeão que os fatos citados não mencionam. Sem frase válida (ou
-sem modelo), a resposta é a determinística, montada dos mesmos fatos.
+O ranking decide; a explicação só pode dizer o que está nos fatos. Cada frase cita fatos; um
+validador descarta a frase que cita fato inexistente, traz número que não aparece nos fatos
+citados ou menciona item/campeão que os fatos citados não mencionam. Sem frase válida (ou sem
+modelo), a resposta é a determinística, montada dos mesmos fatos.
+
+No prompt cada fato leva um rótulo curto (F1, F2…, na ordem da lista): o modelo pequeno copiava
+o `"id"` literal do exemplo em vez de ids longos como `trigger:6653:enemy_items_armor`. O
+validador traduz o rótulo para o id real do fato, e a resposta sempre sai com ids reais.
 """
 
 from __future__ import annotations
@@ -18,7 +22,7 @@ from typing import Any
 from riftlab.knowledge.base import Bm25, KnowledgeBase
 from riftlab.profiles.domain import ChampionProfile, ItemProfile
 
-EXPLANATION_VERSION = "explanation_v1"
+EXPLANATION_VERSION = "explanation_v2"  # v2: fatos rotulados F1..Fn no prompt
 MAX_FACTS = 12
 MAX_SENTENCES = 4
 MAX_SENTENCE_CHARS = 320
@@ -167,8 +171,16 @@ def deterministic_answer(facts: Sequence[Fact]) -> list[dict[str, Any]]:
     return out[: MAX_SENTENCES + 1]
 
 
+def fact_label(index: int) -> str:
+    """Rótulo do fato na posição `index` (0-based) da lista enviada ao modelo."""
+    return f"F{index + 1}"
+
+
+_LABEL = re.compile(r"\[?\s*[Ff](\d{1,2})\s*\]?")
+
+
 def build_prompt(facts: Sequence[Fact], question: str | None, ordinal: int) -> list[dict[str, str]]:
-    numbered = "\n".join(f"[{f.id}] ({f.kind}) {f.text}" for f in facts)
+    numbered = "\n".join(f"[{fact_label(i)}] ({f.kind}) {f.text}" for i, f in enumerate(facts))
     asked = question or "Por que o item mais indicado faz sentido nesta partida?"
     return [
         {
@@ -176,9 +188,11 @@ def build_prompt(facts: Sequence[Fact], question: str | None, ordinal: int) -> l
             "content": (
                 "Você é um treinador de League of Legends que explica decisões de compra. "
                 "Responda em português do Brasil, em no máximo 4 frases curtas, usando SOMENTE os "
-                "fatos fornecidos. Cada frase cita os ids dos fatos que usou. Não invente números, "
-                "itens nem campeões. Se os fatos não respondem, diga isso em uma frase. Responda "
-                'apenas JSON: {"frases":[{"texto":"...","fontes":["id"]}]}'
+                "fatos fornecidos. Cada fato começa com um rótulo entre colchetes (F1, F2, F3...). "
+                "Em fontes, coloque os rótulos dos fatos que a frase usa, sem os colchetes. Não "
+                "invente números, itens nem campeões. Se os fatos não respondem, diga isso em uma "
+                "frase. Responda apenas JSON, por exemplo: "
+                '{"frases":[{"texto":"...","fontes":["F1"]},{"texto":"...","fontes":["F2","F3"]}]}'
             ),
         },
         {
@@ -202,8 +216,21 @@ def lexical_support(folded_text: str, folded_cited: str) -> float:
 def validate_answer(
     raw: str, facts: Sequence[Fact], known_names: Iterable[str]
 ) -> tuple[list[dict[str, Any]], list[str]]:
-    """(frases válidas, códigos das descartadas)."""
+    """(frases válidas, códigos das descartadas). Aceita o id real ou o rótulo do prompt (F1…);
+    as fontes devolvidas são sempre ids reais."""
     by_id = {f.id: f for f in facts}
+
+    def resolve(source: object) -> str | None:
+        if not isinstance(source, str):
+            return None
+        if source in by_id:
+            return source
+        label = _LABEL.fullmatch(source.strip())
+        if label is None:
+            return None
+        index = int(label.group(1)) - 1
+        return facts[index].id if 0 <= index < len(facts) else None
+
     try:
         payload = json.loads(raw.strip())
     except ValueError:
@@ -220,13 +247,11 @@ def validate_answer(
         if not isinstance(text, str) or not text.strip() or len(text) > MAX_SENTENCE_CHARS:
             dropped.append("INVALID_SENTENCE")
             continue
-        if (
-            not isinstance(sources, list)
-            or not sources
-            or not all(isinstance(s, str) and s in by_id for s in sources)
-        ):
+        resolved = [resolve(s) for s in sources] if isinstance(sources, list) else []
+        if not resolved or any(s is None for s in resolved):
             dropped.append("UNKNOWN_SOURCE")
             continue
+        sources = [s for s in resolved if s is not None]
         cited = " ".join(by_id[s].text for s in sources)
         cited_numbers = {n.replace(",", ".") for n in _NUMBER.findall(cited)}
         if any(n.replace(",", ".") not in cited_numbers for n in _NUMBER.findall(text)):
@@ -249,6 +274,7 @@ __all__ = [
     "Fact",
     "build_prompt",
     "deterministic_answer",
+    "fact_label",
     "gather_facts",
     "lexical_support",
     "question_facts",

@@ -112,6 +112,13 @@ restrito); um validador descarta frase que cita fato inexistente, traz número a
 citados ou nomeia item/campeão que eles não nomeiam. Sem modelo ou sem frase válida, a resposta é
 a determinística, montada dos mesmos fatos. A explicação nunca muda legalidade, preço ou ordem.
 
+No prompt (`explanation_v2`), cada fato leva um rótulo curto (`F1`, `F2`…), e o modelo cita os
+rótulos. Com o id longo do fato (`trigger:6653:enemy_items_armor`), o modelo de 1,5B copiava o
+`"id"` literal do exemplo, e toda frase era descartada como fonte inexistente. O validador traduz
+o rótulo para o id real, então a resposta da API continua citando ids. Em duas decisões medidas na
+CPU (i3-7020U), a v2 passou a citar fatos reais: numa, 2 de 4 frases foram aceitas; na outra, as 3
+frases foram descartadas por trazer raciocínio sem apoio nos fatos (`WORDS_NOT_IN_SOURCES`).
+
 ## 6. Elo alto
 
 `cc collect apex` coleta partidas Solo/Duo do patch vigente a partir da escada pública de
