@@ -44,6 +44,11 @@ const REASON_TEXT: Readonly<Record<string, string>> = {
   OUT_OF_SCOPE: "Esta decisão está fora do recorte analisado.",
   NO_POPULARITY_FOR_CELL: "Não há decisões de referência deste campeão nesta etapa; a ordem vem das regras explícitas.",
   INHERITED_RULES_SUSPENDED: "Herança suspensa por divergências no inventário final deste patch.",
+  RULES_CONFIRMED_FOR_MAIN_ITEMS:
+    "As regras herdadas divergiram no inventário completo deste patch, mas foram confirmadas nos itens principais e seus componentes, que são os únicos que esta análise usa.",
+  MISSING_CATALOG: "Catálogo de itens indisponível para o patch desta partida.",
+  POPULARITY_INHERITANCE_UNAVAILABLE:
+    "Não foi possível herdar as decisões de referência de um patch anterior; foi usado o critério de regras explícitas.",
   INHERITED_RULES_UNVERIFIED: "Ainda sem amostra suficiente para conferir as regras herdadas neste patch.",
   RECONSTRUCTION_RULES_INHERITED:
     "O inventário usa regras de reconstrução confirmadas num patch anterior, herdadas porque este patch ainda não tem confirmação própria nesta fila.",

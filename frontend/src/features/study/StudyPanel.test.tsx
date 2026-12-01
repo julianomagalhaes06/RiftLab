@@ -159,6 +159,23 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
     expect(await screen.findByText(/foram medidas em Solo\/Duo; o Flex ainda não tem amostra suficiente/)).toBeInTheDocument();
   });
 
+  it("traduz a confirmação das regras pelos itens principais em vez de mostrar o código", async () => {
+    const main = {
+      ...COMPARISON,
+      support: { ...COMPARISON.support, level: "LIMITED", reasonCodes: ["RULES_CONFIRMED_FOR_MAIN_ITEMS"] },
+    };
+    mock.on("POST", /^\/api\/v1\/learning-attempts$/, () => json(201, attempt()));
+    mock.on("POST", /\/reveal$/, () =>
+      json(200, attempt({ status: "REVEALED", analysisId: main.analysisId, comparison: main })),
+    );
+    render(<StudyPanel decisionId={DECISION} />);
+    fireEvent.click(screen.getByRole("button", { name: /Confirmar objetivo/ }));
+    await screen.findByText("Thornmail");
+    fireEvent.click(screen.getByRole("button", { name: /Revelar/ }));
+    expect(await screen.findByText(/confirmadas nos itens principais e seus componentes/)).toBeInTheDocument();
+    expect(screen.queryByText(/RULES_CONFIRMED_FOR_MAIN_ITEMS/)).not.toBeInTheDocument();
+  });
+
   it("explica quando a referência anterior não pôde ser vinculada ao catálogo", async () => {
     const unavailable = {
       ...COMPARISON,
