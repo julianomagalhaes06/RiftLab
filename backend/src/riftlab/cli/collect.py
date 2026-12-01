@@ -1311,7 +1311,7 @@ def collect_apex_command(
 
     from riftlab.cli.env_file import load_settings
     from riftlab.collection.apex import ApexPlan, collect_apex, known_match_ids
-    from riftlab.ingestion.infrastructure.raw_store import DurableRawMatchStore
+    from riftlab.ingestion.infrastructure.raw_store import DurableRawMatchStore, write_durably
     from riftlab.ingestion.infrastructure.riot_rate_limiter import RiotRateLimiter
     from riftlab.ingestion.infrastructure.riot_transport import (
         RiotFetchBudget,
@@ -1332,8 +1332,10 @@ def collect_apex_command(
     store = DurableRawMatchStore(output_dir / "raw")
 
     def _save_partial(partial: dict[str, object]) -> None:
-        (output_dir / "manifest.partial.json").write_text(
-            _json.dumps(partial, indent=1, sort_keys=True) + "\n"
+        # Atômico e com fsync: uma queda no meio da escrita não pode zerar o parcial.
+        write_durably(
+            output_dir / "manifest.partial.json",
+            (_json.dumps(partial, indent=1, sort_keys=True) + "\n").encode(),
         )
 
     async def _run() -> dict[str, object]:
@@ -1371,7 +1373,7 @@ def collect_apex_command(
 
     manifest = asyncio.run(_run())
     data = _json.dumps(manifest, indent=1, sort_keys=True) + "\n"
-    (output_dir / "manifest.json").write_text(data)
+    write_durably(output_dir / "manifest.json", data.encode())
     digest = hashlib.sha256(data.encode()).hexdigest()
-    (output_dir / "manifest.json.sha256").write_text(f"{digest}  manifest.json\n")
+    write_durably(output_dir / "manifest.json.sha256", f"{digest}  manifest.json\n".encode())
     typer.echo(_json.dumps({"counts": manifest["counts"], "sha256": digest}))

@@ -38,7 +38,7 @@ PLATFORM_PREFIX = "BR1_"
 # Queda de rede (Wi-Fi, DNS) ou limite de taxa: espera e tenta de novo a mesma chamada; ~22 min
 # no total antes de encerrar a rodada com o manifesto do que já foi gravado.
 OUTAGE_WAITS = (30, 60, 120, 240, 300, 300, 300)
-CHECKPOINT_EVERY = 25  # jogadores
+PROGRESS_EVERY = 25  # jogadores entre linhas de progresso no log
 # Erro de um jogador ou de uma partida pula só aquele item. Muitos seguidos indicam algo
 # sistemático (região errada, defeito): encerra em vez de gastar o orçamento à toa.
 MAX_CONSECUTIVE_FAILURES = 25
@@ -58,9 +58,12 @@ class ApexPlan:
 class _Stop(Exception):
     """Encerra a rodada com o manifesto do que já foi gravado; o motivo vai em `counts`."""
 
-    def __init__(self, reason: str) -> None:
+    def __init__(self, reason: str, detail: str | None = None) -> None:
         super().__init__(reason)
         self.reason = reason
+        # Detalhe seguro (código, status HTTP e tipo da chamada; nunca a URL, que pode ter
+        # PUUID): sem ele, o log de uma pausa não dizia qual chamada a Riot recusou.
+        self.detail = detail
 
 
 def split_of(match_id: str) -> str:
@@ -104,8 +107,8 @@ async def _patient(
     for wait in (*OUTAGE_WAITS, None):
         try:
             return await call()
-        except SourceAuthError as exc:
-            raise _Stop("STOPPED_AUTH") from exc  # chave expirada ou recusada
+        except SourceAuthError as exc:  # chave expirada ou recusada
+            raise _Stop("STOPPED_AUTH", f"{exc.code}: {exc}") from exc
         except SourceError as exc:
             if budget_hit:
                 raise _Stop(f"STOPPED_{budget_hit[0]}") from exc
@@ -113,7 +116,8 @@ async def _patient(
             if not limited and exc.code != "UPSTREAM_UNAVAILABLE":
                 raise
             if wait is None:
-                raise _Stop("STOPPED_RATE_LIMIT" if limited else "STOPPED_NETWORK") from exc
+                reason = "STOPPED_RATE_LIMIT" if limited else "STOPPED_NETWORK"
+                raise _Stop(reason, exc.code) from exc
             seconds = float(wait)
             if isinstance(exc, SourceRateLimitedError) and exc.retry_after_seconds:
                 seconds = max(seconds, exc.retry_after_seconds)
@@ -200,8 +204,8 @@ async def collect_apex(
     Nunca termina com exceção: erro de um jogador ou de uma partida pula o item
     (`SKIPPED_<PLAYER|MATCH>_<código>`); chave recusada, orçamento local esgotado, queda de rede
     longa, falhas seguidas ou defeito inesperado encerram a rodada com o manifesto do que já
-    foi gravado (`STOPPED_<motivo>`). `checkpoint` recebe o manifesto parcial a cada 25
-    jogadores."""
+    foi gravado (`STOPPED_<motivo>`). `checkpoint` recebe o manifesto parcial depois de
+    cada jogador."""
     counts: Counter[str] = Counter()
     started = time.monotonic()
     budget_hit: list[str] = []  # LOCAL_TIME_BUDGET / LOCAL_REQUEST_BUDGET, avisado pelo transporte
@@ -299,14 +303,17 @@ async def collect_apex(
                 tier_of[match_id] = tier
                 counts["MATCHES_STORED"] += 1
                 counts[f"MATCHES_{tier}"] += 1
-            if (index + 1) % CHECKPOINT_EVERY == 0:
-                if checkpoint is not None:
-                    try:
-                        checkpoint(manifest())
-                    except Exception as exc:  # disco: a coleta segue, o manifesto final sai
-                        counts["CHECKPOINT_FAILED"] += 1
-                        if log is not None:
-                            log(json.dumps({"checkpoint": _reason(exc)}))
+            # Manifesto parcial a cada jogador (antes, a cada 25): numa queda da máquina, as
+            # partidas guardadas depois do último checkpoint ficavam fora de qualquer manifesto
+            # (rodada de 01/12 09:49: 1.953 na loja, 1.850 no parcial).
+            if checkpoint is not None:
+                try:
+                    checkpoint(manifest())
+                except Exception as exc:  # disco: a coleta segue, o manifesto final sai
+                    counts["CHECKPOINT_FAILED"] += 1
+                    if log is not None:
+                        log(json.dumps({"checkpoint": _reason(exc)}))
+            if (index + 1) % PROGRESS_EVERY == 0:
                 if log is not None:
                     log(
                         json.dumps(
@@ -321,7 +328,10 @@ async def collect_apex(
     except _Stop as stop:
         counts[stop.reason] = 1
         if log is not None:
-            log(json.dumps({"encerrado": stop.reason}))
+            ended: dict[str, str] = {"encerrado": stop.reason}
+            if stop.detail:
+                ended["detalhe"] = stop.detail
+            log(json.dumps(ended, ensure_ascii=False))
     except Exception as exc:  # defeito fora de um item: encerra sem perder o já gravado
         counts["STOPPED_UNEXPECTED"] = 1
         if log is not None:

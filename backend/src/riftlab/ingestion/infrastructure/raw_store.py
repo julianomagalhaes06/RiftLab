@@ -72,6 +72,14 @@ def _atomic_write_bytes(path: Path, data: bytes) -> None:
     _fsync_directory(path.parent)
 
 
+def write_durably(path: Path, data: bytes) -> None:
+    """Substitui `path` de forma atômica e durável (temporário + fsync + os.replace + fsync do
+    diretório): uma queda deixa o arquivo antigo ou o novo inteiro, nunca vazio ou cortado.
+    Para arquivos que podem ser reescritos (manifestos); identidades write-once usam
+    _publish_once."""
+    _atomic_write_bytes(path, data)
+
+
 def _publish_once(path: Path, data: bytes) -> bool:
     """Publica `path` com `data` de forma write-once e exclusiva de verdade:
     o conteúdo completo vai primeiro para um arquivo temporário no mesmo

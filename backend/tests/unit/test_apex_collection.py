@@ -255,9 +255,17 @@ class ExpiredKey(FakeTransport):
 @pytest.mark.asyncio
 async def test_rejected_key_stops_the_round_with_the_manifest_of_what_was_stored(tmp_path: Path):
     plan = ApexPlan("16.23", 1_700_000_000, 10, 20, 100)
-    manifest = await collect_apex(ExpiredKey(), DurableRawMatchStore(tmp_path / "raw"), plan)
+    lines: list[str] = []
+    manifest = await collect_apex(
+        ExpiredKey(), DurableRawMatchStore(tmp_path / "raw"), plan, log=lines.append
+    )
     assert manifest["counts"]["STOPPED_AUTH"] == 1
     assert list(manifest["matchTier"]) == ["BR1_1"]
+    # O log da pausa diz o código e o status da recusa (antes só "STOPPED_AUTH").
+    assert json.loads(lines[-1]) == {
+        "encerrado": "STOPPED_AUTH",
+        "detalhe": "RIOT_AUTH_FAILED: status 403",
+    }
 
 
 class LocalBudget(FakeTransport):
@@ -365,3 +373,18 @@ def test_pairs_with_an_empty_ref_are_not_known_and_the_corpus_reads_the_valid_co
     index = RawIndex([old, new])
     assert "BR1_3" not in index
     assert index.read("BR1_2") == (body.body, body.body)
+
+
+@pytest.mark.asyncio
+async def test_partial_manifest_is_saved_after_every_player(tmp_path: Path):
+    """Com checkpoint a cada 25 jogadores, uma queda da máquina deixava fora do manifesto as
+    partidas guardadas depois do último checkpoint (01/12: 1.953 na loja, 1.850 no parcial)."""
+    partials: list[dict] = []
+    manifest = await collect_apex(
+        FakeTransport(),
+        DurableRawMatchStore(tmp_path / "raw"),
+        ApexPlan("16.23", 1_700_000_000, 10, 20, 100),
+        checkpoint=partials.append,
+    )
+    assert [p["counts"]["PLAYERS_LISTED"] for p in partials] == [1, 2, 3]
+    assert partials[-1]["matchTier"] == manifest["matchTier"]

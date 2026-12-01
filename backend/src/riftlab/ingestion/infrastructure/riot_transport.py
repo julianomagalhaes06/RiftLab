@@ -608,8 +608,11 @@ class RiotHttpTransport:
             if response.status_code == 200:
                 return response.content
             if response.status_code in (401, 403):
+                # O tipo da chamada (league, match, account...) não traz identificador de
+                # jogador e diz qual rota a Riot recusou (coleta de 01/12/2026: o log da pausa
+                # só dizia STOPPED_AUTH).
                 raise SourceAuthError(
-                    code="RIOT_AUTH_FAILED", detail=f"status {response.status_code}"
+                    code="RIOT_AUTH_FAILED", detail=f"status {response.status_code} em {kind}"
                 )
             if response.status_code == 404:
                 raise SourceNotFoundError(code="RIOT_NOT_FOUND", detail=f"{kind} não encontrado")
