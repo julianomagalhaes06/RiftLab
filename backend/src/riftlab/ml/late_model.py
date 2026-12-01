@@ -454,6 +454,15 @@ class LateArtifact:
 
     def contributions(self, row: Mapping[str, Any]) -> tuple[list[int], np.ndarray]:
         """Valores SHAP (candidatos × features numéricas+categóricas) da decisão."""
+        ids, shap, _values = self.contributions_with_values(row)
+        return ids, shap
+
+    def contributions_with_values(
+        self, row: Mapping[str, Any]
+    ) -> tuple[list[int], np.ndarray, dict[str, np.ndarray]]:
+        """SHAP da decisão e o valor de cada feature numérica por candidato (nome -> coluna).
+        O valor diz se o item TEM a propriedade que uma frase de gatilho lhe atribui: o SHAP de
+        uma feature pode ser positivo mesmo com valor 0, por interação com as demais."""
         row = self._with_defaults(row)
         ids, q = plausible(row, self.prior, self.top_k)
         numeric, categorical = decision_block(row, ids, q, self.space)
@@ -468,7 +477,8 @@ class LateArtifact:
         pool = make_pool(matrix, self.space, with_labels=False)
         assert self.model is not None
         shap = np.asarray(self.model.get_feature_importance(data=pool, type="ShapValues"))
-        return ids, shap[:, :-1]  # última coluna: valor esperado
+        values = {name: numeric[:, j] for j, name in enumerate(self.space.numeric_names)}
+        return ids, shap[:, :-1], values  # última coluna do SHAP: valor esperado
 
     def save(self, directory: Path) -> None:
         directory.mkdir(parents=True, exist_ok=True)

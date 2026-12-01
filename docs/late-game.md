@@ -51,6 +51,15 @@ grupo, alcance, dano mágico/físico), placar, quem matou o jogador, objetivos e
 - **Lift** = log P(contexto) − log P(padrão). A tela mostra o padrão, a escolha da partida e até
   dois desvios (lift ≥ log 1,5 e probabilidade ≥ 5%), cada um com gatilhos tirados das
   contribuições SHAP e escritos com os números reais (`ranking/late_engine.py`).
+- Um gatilho só vira frase se o item tem a propriedade que ela cita. Isso é conferido pelo valor
+  da feature de casamento (`m_*`) do candidato: ela precisa ser maior que zero e, numa frase
+  sobre o próprio item, maior que a do item de referência. Uma frase de contexto que aponta para
+  uma defesa ou penetração (mortes por dano mágico, armadura ou RM inimiga, cura inimiga) só
+  aparece para itens que tenham essa defesa ou penetração. Em árvores, o SHAP de uma feature pode
+  ser positivo com valor 0, por interação com as outras features. Na auditoria das 45 decisões
+  de late game do 16.22 (01/12/2026), 103 de 276 frases atribuíam ao item uma propriedade que ele
+  não tem (por exemplo, "Tormento de Liandry dá Armadura"), e 66 citavam um contexto sem relação
+  com o item. Depois da correção, 182 frases, nenhuma nesses dois casos.
 
 Dados: `cc late build-rows` (corpus bruto, sem banco) gerou 109.425 decisões do 16.19: 63.490 /
 31.326 / 11.935 / 2.674 do 3º ao 6º item; topo 21.318, selva 25.492, meio 22.562, atirador

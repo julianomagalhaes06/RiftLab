@@ -302,6 +302,39 @@ def load_setup(
     return _load(str(configs), str(artifacts), patch, tuple(sorted(prices.items())))
 
 
+# Propriedade do item que cada frase pressupõe, pelo valor da feature de casamento (m_*) do
+# candidato: produto da propriedade do item (armadura, RM, antecura...) pelo contexto, 0 quando
+# o item não a tem. Sem esta exigência, o SHAP positivo de uma feature com valor 0 fazia
+# aparecer "Tormento de Liandry dá Armadura" (01/12/2026). Frases de contexto que apontam para
+# uma defesa ou penetração só aparecem para itens que a têm; ouro e mortes ficam livres.
+_REQUIRES: Mapping[str, tuple[str, ...]] = {
+    **{name: (name,) for name in TRIGGERS if name.startswith("m_")},
+    "deaths_to_magic": ("m_mr_vs_magic",),
+    "deaths_to_physical": ("m_armor_vs_physical",),
+    "enemy_healers": ("m_antiheal_vs_sustain",),
+    "enemy_items_armor": ("m_armorpen_vs_armor",),
+    "enemy_items_mr": ("m_magicpen_vs_mr",),
+    "enemy_magic_share": ("m_mr_vs_magic", "m_armor_vs_physical"),
+}
+
+
+def _item_fits(
+    feature: str, values: Mapping[str, np.ndarray], chosen_row: int, reference_row: int
+) -> bool:
+    """O candidato da linha `chosen_row` tem a propriedade que a frase de `feature` lhe
+    atribui (e, numa frase sobre o próprio item, em grau maior que o de referência)."""
+    required = _REQUIRES.get(feature)
+    if not required:
+        return True
+    present = [name for name in required if name in values]
+    if not present:
+        return False  # sem o valor para conferir, a frase não é afirmada
+    if feature.startswith("m_"):
+        column = values[feature]
+        return bool(column[chosen_row] > 0 and column[chosen_row] > column[reference_row])
+    return any(bool(values[name][chosen_row] > 0) for name in present)
+
+
 def _explain(
     setup: LateSetup,
     row: Mapping[str, Any],
@@ -314,7 +347,7 @@ def _explain(
     if setup.artifact.model is None or chosen == reference:
         return []
     try:
-        shap_ids, shap = setup.artifact.contributions(row)
+        shap_ids, shap, values = setup.artifact.contributions_with_values(row)
     except Exception:  # noqa: BLE001 — sem SHAP, a análise segue sem gatilho
         return []
     feature_names = list(setup.artifact.model.feature_names_)
@@ -329,7 +362,7 @@ def _explain(
             break
         feature = feature_names[index]
         template = TRIGGERS.get(feature)
-        if template is None:
+        if template is None or not _item_fits(feature, values, a, b):
             continue
         try:
             text = template(context, item)
