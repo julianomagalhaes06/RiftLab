@@ -128,8 +128,13 @@ async def create_attempt(
     configs: Path,
     *,
     owner: uuid.UUID | None = None,
+    artifacts_dir: Path | None = None,
 ) -> tuple[dict[str, Any], bool]:
-    """`owner`: usuário da sessão (Sprint 2, #11); sem sessão, tentativa sem dono."""
+    """`owner`: usuário da sessão (Sprint 2, #11); sem sessão, tentativa sem dono.
+
+    As opções são os candidatos do MESMO cálculo da revelação (`create_analysis`): sem
+    `session_factory`, o ramo do late game ficava de fora e, do 3º item em diante, o estudo
+    mostrava o motor de regras enquanto a comparação mostrava o modelo de late game."""
     digest = request_hash(body)
     async with session_factory() as session:
         existing = await session.scalar(
@@ -142,7 +147,14 @@ async def create_attempt(
                 raise ConflictError("IDEMPOTENCY_CONFLICT")
             return _public(existing, await _extra(session, existing, configs)), False
         decision_id = uuid.UUID(str(body["decisionId"]))
-        analysis = await _compute(session, decision_id, body, configs)
+        analysis = await _compute(
+            session,
+            decision_id,
+            body,
+            configs,
+            session_factory=session_factory,
+            artifacts_dir=artifacts_dir,
+        )
     attempt_id = uuid.uuid4()
     options = [
         {
@@ -267,11 +279,14 @@ async def reveal_attempt(
     configs: Path,
     *,
     owner: uuid.UUID | None = None,
+    artifacts_dir: Path | None = None,
 ) -> dict[str, Any]:
     async with session_factory() as session:
         row = await _load(session, attempt_id, owner)
         body = {"decisionId": str(row.decision_id), "objective": row.objective}
-    analysis, _ = await create_analysis(session_factory, body, f"attempt:{attempt_id}", configs)
+    analysis, _ = await create_analysis(
+        session_factory, body, f"attempt:{attempt_id}", configs, artifacts_dir=artifacts_dir
+    )
     async with session_factory.begin() as session:
         row = await _load(session, attempt_id, owner, lock=True)
         if row.status != "REVEALED":

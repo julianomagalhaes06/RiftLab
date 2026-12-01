@@ -8,6 +8,7 @@ explícito, idempotente e cria (uma vez) a análise da tentativa.
 from __future__ import annotations
 
 import uuid
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Header, Query, Request, Response
@@ -47,6 +48,11 @@ def _owner(request: Request) -> uuid.UUID | None:
     return user.id if user is not None else None
 
 
+def _artifacts(request: Request) -> Path:
+    """Modelo do late game por patch: o mesmo caminho da rota de análise."""
+    return Path(request.app.state.settings.late_artifacts_dir)
+
+
 _ERRORS: dict[int | str, dict[str, object]] = {
     404: {"model": ProblemDetail},
     409: {"model": ProblemDetail},
@@ -68,6 +74,7 @@ async def post_attempt(
         idempotency_key,
         _configs(request),
         owner=_owner(request),
+        artifacts_dir=_artifacts(request),
     )
     if not created:
         response.status_code = 200
@@ -174,7 +181,11 @@ async def post_reveal(
     attempt_id: uuid.UUID, body: LearningAttemptRevealRequest, request: Request
 ) -> LearningAttemptPublicState:
     state = await reveal_attempt(
-        request.app.state.session_factory, attempt_id, _configs(request), owner=_owner(request)
+        request.app.state.session_factory,
+        attempt_id,
+        _configs(request),
+        owner=_owner(request),
+        artifacts_dir=_artifacts(request),
     )
     return LearningAttemptPublicState.model_validate(state)
 

@@ -206,3 +206,47 @@ async def test_list_own_attempts_rejects_malformed_cursors(
     # cursor legítimo continua funcionando depois das tentativas inválidas
     again = await app_client.get("/api/v1/learning-attempts", params={"cursor": valid})
     assert again.status_code == 200
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("_demo_match", ["DEMO-0008"], indirect=True)
+async def test_study_options_come_from_the_same_computation_as_the_reveal(
+    app_client, session_factory, tmp_path, _demo_match, monkeypatch
+) -> None:
+    """O estudo calculava as opções sem `session_factory`: do 3º item em diante o ramo do late
+    game ficava de fora e o estudo oferecia itens do motor de regras (Mordekaiser com objetivo
+    Dano: Mejai, Bandocanos, Zeke), enquanto a comparação mostrava os do modelo."""
+    from pathlib import Path
+
+    import riftlab.learning.application as learning_app
+    from riftlab.config import Settings
+
+    calls: list[dict[str, Any]] = []
+    real_compute, real_create = learning_app._compute, learning_app.create_analysis
+
+    async def compute(*args: Any, **kwargs: Any) -> Any:
+        calls.append({"step": "options", **kwargs})
+        return await real_compute(*args, **kwargs)
+
+    async def create(*args: Any, **kwargs: Any) -> Any:
+        calls.append({"step": "reveal", **kwargs})
+        return await real_create(*args, **kwargs)
+
+    monkeypatch.setattr(learning_app, "_compute", compute)
+    monkeypatch.setattr(learning_app, "create_analysis", create)
+    decision = (await _decisions(app_client, session_factory, tmp_path, _demo_match))[-1]
+    state = (await _attempt(app_client, decision["decisionId"])).json()
+    revealed = (
+        await app_client.post(
+            f"/api/v1/learning-attempts/{state['attemptId']}/reveal", json={"explicit": True}
+        )
+    ).json()
+
+    late_dir = Path(Settings().late_artifacts_dir)
+    options, reveal = calls
+    assert options["step"] == "options" and reveal["step"] == "reveal"
+    assert options["session_factory"] is not None and options["artifacts_dir"] == late_dir
+    assert reveal["artifacts_dir"] == late_dir
+    assert sorted(o["itemId"] for o in state["options"]) == sorted(
+        c["itemId"] for c in revealed["comparison"]["candidates"]
+    )
