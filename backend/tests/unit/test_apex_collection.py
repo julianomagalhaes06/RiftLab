@@ -14,6 +14,7 @@ from riftlab.collection.apex import (
     MAX_CONSECUTIVE_FAILURES,
     ApexPlan,
     collect_apex,
+    known_match_ids,
     split_of,
 )
 from riftlab.ingestion.infrastructure.raw_store import DurableRawMatchStore
@@ -336,3 +337,31 @@ async def test_many_consecutive_failures_stop_instead_of_burning_the_budget(tmp_
     manifest = await collect_apex(transport, DurableRawMatchStore(tmp_path / "raw"), plan)
     assert manifest["counts"]["STOPPED_REPEATED_FAILURES"] == 1
     assert manifest["counts"]["SKIPPED_MATCH_RIOT_NOT_FOUND"] == MAX_CONSECUTIVE_FAILURES
+
+
+def test_pairs_with_an_empty_ref_are_not_known_and_the_corpus_reads_the_valid_copy(
+    tmp_path: Path,
+):
+    """Depois da queda do SSD, ponteiros de 0 bytes faziam a coleta tratar a partida como já
+    baixada (nunca mais buscada) e o índice do corpus escolher a cópia quebrada."""
+    from riftlab.dataset.late_corpus import RawIndex
+
+    old, new = tmp_path / "a-rodada-da-queda", tmp_path / "b-rodada-seguinte"
+    body = _body({"metadata": {"matchId": "BR1_2"}})
+    for root in (old, new):
+        store = DurableRawMatchStore(root)
+        store.store("BR1_1", "match", body.body, body.sha256)
+        store.store("BR1_1", "timeline", body.body, body.sha256)
+    for kind in ("match", "timeline"):
+        DurableRawMatchStore(old).store("BR1_2", kind, body.body, body.sha256)
+        (old / f"BR1_2.{kind}.ref").write_bytes(b"")
+    DurableRawMatchStore(old).store("BR1_3", "match", body.body, body.sha256)
+    DurableRawMatchStore(old).store("BR1_3", "timeline", body.body, body.sha256)
+    (old / "BR1_3.timeline.ref").write_bytes(b"")
+
+    assert known_match_ids([old]) == {"BR1_1"}
+    for kind in ("match", "timeline"):
+        DurableRawMatchStore(new).store("BR1_2", kind, body.body, body.sha256)
+    index = RawIndex([old, new])
+    assert "BR1_3" not in index
+    assert index.read("BR1_2") == (body.body, body.body)

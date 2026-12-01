@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from riftlab.ingestion.infrastructure.raw_store import DurableRawMatchStore
+from riftlab.ingestion.infrastructure.raw_store import DurableRawMatchStore, ref_is_valid
 from riftlab.shared.errors import SourceAuthError, SourceError, SourceRateLimitedError
 
 APEX_VERSION = "apex_collection_v2"  # v2: Diamante, jogadores pulados e tier de cada partida
@@ -330,10 +330,17 @@ async def collect_apex(
 
 
 def known_match_ids(roots: Sequence[Path]) -> set[str]:
+    """Partidas já guardadas, com os DOIS ponteiros (partida e linha do tempo) válidos. Um
+    ponteiro vazio, deixado por uma queda do sistema no meio da gravação, não conta: sem
+    isso a partida ficava marcada como conhecida e nunca era baixada de novo."""
     out: set[str] = set()
     for root in roots:
         for ref in root.rglob("*.match.ref"):
-            out.add(ref.name.removesuffix(".match.ref"))
+            match_id = ref.name.removesuffix(".match.ref")
+            if ref_is_valid(ref.parent, match_id, "match") and ref_is_valid(
+                ref.parent, match_id, "timeline"
+            ):
+                out.add(match_id)
     return out
 
 

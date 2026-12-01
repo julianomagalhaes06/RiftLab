@@ -30,7 +30,7 @@ from riftlab.decisions.domain import MatchContext, ParticipantView
 from riftlab.decisions.scope import DecisionScope
 from riftlab.decisions.selection import evaluate_decision
 from riftlab.decisions.tolerance import TOLERABLE_CLASSES
-from riftlab.ingestion.infrastructure.raw_store import DurableRawMatchStore
+from riftlab.ingestion.infrastructure.raw_store import DurableRawMatchStore, ref_is_valid
 from riftlab.ingestion.infrastructure.riot_source import parse_raw_pair
 from riftlab.matches.timeline import RawEvent, build_timeline, parse_gold_frames
 from riftlab.ml.situation import SituationInput, situation_features
@@ -264,7 +264,13 @@ class RawIndex:
         self._where: dict[str, Path] = {}
         for root in roots:
             for ref in sorted(root.rglob("*.match.ref")):
-                self._where.setdefault(ref.name.removesuffix(".match.ref"), ref.parent)
+                match_id = ref.name.removesuffix(".match.ref")
+                # Ponteiro vazio (queda no meio da gravação) não indexa: a partida é lida da
+                # cópia válida de outra rodada, em vez de travar a montagem do corpus.
+                if ref_is_valid(ref.parent, match_id, "match") and ref_is_valid(
+                    ref.parent, match_id, "timeline"
+                ):
+                    self._where.setdefault(match_id, ref.parent)
         self._stores: dict[Path, DurableRawMatchStore] = {}
 
     def __contains__(self, match_id: str) -> bool:

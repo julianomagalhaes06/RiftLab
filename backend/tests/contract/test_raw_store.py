@@ -415,3 +415,43 @@ def test_reader_during_concurrent_publish_never_observes_partial_state(tmp_path)
 
     assert all(observed in (None, body) for observed in observed_during_publish)
     assert DurableRawMatchStore(directory).read_if_valid("BR1_321", "match") == body
+
+
+def test_store_repairs_an_empty_ref_left_by_an_interrupted_write(tmp_path) -> None:
+    """Pânico do kernel em 30/11/2026 com o SSD fora do ar: 13 partidas ficaram com o `.ref`
+    de 0 bytes (o nome chegou ao disco, o conteúdo não). O ponteiro vazio nunca publicou uma
+    identidade; a nova gravação o repara em vez de acusar conflito."""
+    directory = tmp_path / "raw"
+    store = DurableRawMatchStore(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "BR1_123.match.ref").write_bytes(b"")
+    store.store("BR1_123", "match", b"corpo", _sha(b"corpo"))
+    assert store.read_if_valid("BR1_123", "match") == b"corpo"
+
+
+def test_store_still_refuses_a_ref_with_content_that_is_not_its_hash(tmp_path) -> None:
+    directory = tmp_path / "raw"
+    store = DurableRawMatchStore(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "BR1_123.match.ref").write_text("nao-e-um-hash-sha256-valido")
+    with pytest.raises(RawStoreCorruptedError):
+        store.store("BR1_123", "match", b"corpo", _sha(b"corpo"))
+
+
+def test_content_reaches_the_disk_before_its_name_is_published(tmp_path) -> None:
+    store = DurableRawMatchStore(tmp_path / "raw")
+    events: list[str] = []
+    real_fsync, real_link = os.fsync, os.link
+
+    def fsync(descriptor: int) -> None:
+        events.append("fsync")
+        real_fsync(descriptor)
+
+    def link(source, destination) -> None:
+        events.append("link")
+        real_link(source, destination)
+
+    with mock.patch("os.fsync", fsync), mock.patch("os.link", link):
+        store.store("BR1_123", "match", b"corpo", _sha(b"corpo"))
+    # blob e ponteiro: conteúdo sincronizado antes de cada link, diretório depois
+    assert events == ["fsync", "link", "fsync"] * 2

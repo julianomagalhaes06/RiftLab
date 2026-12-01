@@ -27,6 +27,36 @@ class RawStoreCorruptedError(Exception):
     kind), ex.: um worker que perdeu o lease ainda termina de escrever."""
 
 
+def _write_synced(path: Path, data: bytes) -> None:
+    """Grava e força o conteúdo ao disco antes de o nome ser publicado. Sem o fsync, uma
+    queda do sistema (pânico do kernel em 30/11/2026, SSD fora do ar) deixou ponteiros
+    `.ref` com 0 bytes: o hard link chegou ao journal do ext4, o conteúdo não."""
+    with open(path, "wb") as handle:
+        handle.write(data)
+        handle.flush()
+        os.fsync(handle.fileno())
+
+
+def _fsync_directory(directory: Path) -> None:
+    """Torna durável o nome recém-publicado (a entrada do diretório)."""
+    descriptor = os.open(directory, os.O_RDONLY)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+
+
+def ref_is_valid(directory: Path, match_id: str, kind: str) -> bool:
+    """O ponteiro `<match_id>.<kind>.ref` existe e contém um sha256 bem formado. Um ponteiro
+    vazio ou ilegível é gravação interrompida: a partida não conta como guardada (coleta e
+    índice do corpus a ignoram, e ela pode ser baixada de novo)."""
+    try:
+        content = (directory / f"{match_id}.{kind}.ref").read_text(encoding="ascii").strip()
+    except (OSError, UnicodeDecodeError):
+        return False
+    return _SHA256_HEX_PATTERN.match(content) is not None
+
+
 def _atomic_write_bytes(path: Path, data: bytes) -> None:
     """Escreve num arquivo temporário no mesmo diretório e usa os.replace
     (atômico em POSIX, mesma partição): o arquivo final nunca fica visível
@@ -37,8 +67,9 @@ def _atomic_write_bytes(path: Path, data: bytes) -> None:
     `not path.exists()` antes de chamar isto podem os dois observar ausência
     e os dois "ganharem", um sobrescrevendo o outro silenciosamente)."""
     tmp_path = path.with_name(f"{path.name}.tmp-{os.getpid()}-{uuid.uuid4().hex}")
-    tmp_path.write_bytes(data)
+    _write_synced(tmp_path, data)
     os.replace(tmp_path, path)
+    _fsync_directory(path.parent)
 
 
 def _publish_once(path: Path, data: bytes) -> bool:
@@ -55,14 +86,15 @@ def _publish_once(path: Path, data: bytes) -> bool:
     chamador publicou de fato; False se outro já publicou ali primeiro (o
     chamador decide o que fazer com o conteúdo já existente)."""
     tmp_path = path.with_name(f"{path.name}.tmp-{os.getpid()}-{uuid.uuid4().hex}")
-    tmp_path.write_bytes(data)
+    _write_synced(tmp_path, data)
     try:
         os.link(tmp_path, path)
-        return True
     except FileExistsError:
         return False
     finally:
         tmp_path.unlink(missing_ok=True)
+    _fsync_directory(path.parent)
+    return True
 
 
 class DurableRawMatchStore:
@@ -176,6 +208,12 @@ class DurableRawMatchStore:
         existing_hash = ref_path.read_text().strip()
         if existing_hash == actual_hash:
             return  # idempotente: mesma identidade, mesmo conteúdo já publicado
+        if not existing_hash:
+            # Ponteiro vazio: gravação interrompida por queda do sistema (anterior ao fsync de
+            # _write_synced). Nunca chegou a publicar uma identidade, então repará-lo não
+            # sobrescreve conteúdo válido; um ponteiro com outro hash continua imutável.
+            _atomic_write_bytes(ref_path, actual_hash.encode("ascii"))
+            return
         raise RawStoreCorruptedError(
             f"{kind} de {match_id!r} já publicado com hash {existing_hash} "
             f"diferente do agora recebido ({actual_hash}); nunca sobrescrito "
