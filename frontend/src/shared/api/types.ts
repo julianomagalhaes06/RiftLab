@@ -1020,6 +1020,8 @@ export interface components {
             isDefault?: boolean | null;
             /** Isdeviation */
             isDeviation?: boolean | null;
+            /** Isobjectivepick */
+            isObjectivePick?: boolean | null;
             /** Itemid */
             itemId: number;
             /** Lift */
@@ -1787,8 +1789,10 @@ export interface components {
         };
         /**
          * ExplanationResult
-         * @description Resposta fundamentada: cada frase cita os fatos de onde veio. `provider` LOCAL_MODEL só
-         *     quando o modelo respondeu e alguma frase passou no validador; senão RULES (determinística).
+         * @description Resposta fundamentada: cada frase é o texto de um fato e cita a fonte. Sem pergunta, a
+         *     resposta é a determinística (RULES). Com pergunta, `SELECTED` quando o modelo local escolheu
+         *     os fatos que respondem; senão volta à determinística, com o motivo em `reasonCodes`
+         *     (QUESTION_NOT_COVERED, TIMEOUT, MODEL_DISABLED...).
          */
         ExplanationResult: {
             /**
@@ -1811,7 +1815,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "GENERATED" | "DETERMINISTIC";
+            status: "SELECTED" | "DETERMINISTIC";
             /** Version */
             version: string;
         };

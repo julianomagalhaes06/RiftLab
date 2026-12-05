@@ -24,7 +24,7 @@ from typing import Any
 import numpy as np
 
 from riftlab.ml.late_eval import LIFT_THRESHOLD, MIN_DEVIATION_P
-from riftlab.profiles.domain import Profiles, load_profiles
+from riftlab.profiles.domain import ItemProfile, Profiles, load_profiles
 
 LATE_CONTEXT = "LATE_CONTEXT"
 LATE_PRIOR = "LATE_PRIOR"
@@ -373,6 +373,122 @@ def _explain(
     return out
 
 
+# Objetivo do jogador sobre TODOS os candidatos plausíveis (auditoria de 01/12/2026, M1): o
+# bônus por tags só reordenava os 3–4 itens já mostrados e mudava o 1º item em 1,6% das
+# decisões com "dano". O item do objetivo é o plausível (P >= 5%) que mais casa com o objetivo
+# pelos atributos reais, entre os fortes nele (encaixe >= metade do melhor).
+OBJECTIVE_MIN_P = 0.05
+# Encaixe mínimo absoluto (≈ 45 de Poder de Habilidade, 28 de Dano de Ataque, 25 de Armadura
+# contra dano físico): sem ele, "Mejai — 20 de Poder de Habilidade" virava o item de dano.
+OBJECTIVE_MIN_FIT = 0.5
+OBJECTIVE_LABEL = {"DAMAGE": "dano", "SURVIVAL": "sobrevivência", "UTILITY": "utilidade"}
+_STAT_PT = {
+    "ap": "de Poder de Habilidade",
+    "ad": "de Dano de Ataque",
+    "magic_pen": "de Penetração Mágica",
+    "magic_pen_pct": "% de Penetração Mágica",
+    "lethality": "de Letalidade",
+    "armor_pen": "% de Penetração de Armadura",
+    "crit": "% de Chance de Acerto Crítico",
+    "attack_speed": "% de Velocidade de Ataque",
+    "armor": "de Armadura",
+    "mr": "de Resistência Mágica",
+    "hp": "de Vida",
+    "haste": "de Aceleração de Habilidade",
+    "mana": "de Mana",
+    "move_speed": "de Velocidade de Movimento",
+    "move_speed_pct": "% de Velocidade de Movimento",
+    "heal_shield_power": "% de Poder de Cura e Escudo",
+}
+_AP_SCALE = {"ap": 90.0, "magic_pen": 15.0, "magic_pen_pct": 30.0}
+_AD_SCALE = {"ad": 55.0, "crit": 25.0, "attack_speed": 35.0, "lethality": 15.0, "armor_pen": 30.0}
+_UTILITY_SCALE = {
+    "haste": 20.0,
+    "mana": 500.0,
+    "move_speed": 30.0,
+    "move_speed_pct": 10.0,
+    "heal_shield_power": 10.0,
+}
+
+
+def champion_lean(
+    ids: Sequence[int], base: Sequence[float], items: Mapping[int, ItemProfile]
+) -> str:
+    """AP, AD ou MISTO pelo que o próprio campeão compra nesta etapa (padrão). As notas do Data
+    Dragon (`info.attack/magic`) estão erradas para Qiyana e Locke (auditoria de 01/12/2026)."""
+    ap = sum(b for i, b in zip(ids, base, strict=True) if i in items and items[i].stat("ap") > 0)
+    ad = sum(b for i, b in zip(ids, base, strict=True) if i in items and items[i].stat("ad") > 0)
+    if ap >= 2 * ad and ap > 0:
+        return "AP"
+    if ad >= 2 * ap and ad > 0:
+        return "AD"
+    return "MISTO"
+
+
+def _scaled(item: ItemProfile, scale: Mapping[str, float]) -> float:
+    return sum(item.stat(key) / size for key, size in scale.items())
+
+
+def _stat_words(item: ItemProfile, keys: Sequence[str]) -> str:
+    parts = [f"{item.stat(k):g} {_STAT_PT[k]}" for k in keys if item.stat(k) > 0]
+    if not parts:
+        return ""
+    return parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " e " + parts[-1]
+
+
+def objective_fit(
+    item: ItemProfile, priority: str, lean: str, enemy_magic_share: float
+) -> tuple[float, str]:
+    """(encaixe no objetivo, os atributos que o justificam em palavras). Encaixe 0 = não serve."""
+    if priority == "DAMAGE":
+        ap, ad = _scaled(item, _AP_SCALE), _scaled(item, _AD_SCALE)
+        if lean == "AP" or (lean == "MISTO" and ap >= ad):
+            return ap, _stat_words(item, tuple(_AP_SCALE))
+        return ad, _stat_words(item, tuple(_AD_SCALE))
+    if priority == "SURVIVAL":
+        magic = min(max(enemy_magic_share, 0.0), 1.0)
+        resist = item.stat("armor") * (1 - magic) + item.stat("mr") * magic
+        keys = [k for k in ("armor", "mr", "hp") if item.stat(k) > 0]
+        if magic >= 0.6 and "armor" in keys and "mr" not in keys:
+            keys.remove("armor")  # contra dano quase todo mágico, armadura não é o motivo
+        if magic <= 0.4 and "mr" in keys and "armor" not in keys:
+            keys.remove("mr")
+        fit = resist / 50 + item.stat("hp") / 450
+        return fit, _stat_words(item, keys)
+    if priority == "UTILITY":
+        return _scaled(item, _UTILITY_SCALE), _stat_words(item, tuple(_UTILITY_SCALE))
+    return 0.0, ""
+
+
+def objective_pick(
+    setup: LateSetup,
+    row: Mapping[str, Any],
+    ids: Sequence[int],
+    probs: Sequence[float],
+    base: Sequence[float],
+    priority: str | None,
+) -> tuple[int, str] | None:
+    """(item que mais serve ao objetivo entre os plausíveis, frase com o porquê) ou None."""
+    if priority not in OBJECTIVE_LABEL or setup.profiles is None:
+        return None
+    items = setup.profiles.items
+    lean = champion_lean(ids, base, items)
+    magic = _share(row.get("context") or {}, "enemy_magic_share")
+    scored: list[tuple[float, float, int, str]] = []
+    for item_id, p in zip(ids, probs, strict=True):
+        profile = items.get(item_id)
+        if profile is None or p < OBJECTIVE_MIN_P:
+            continue
+        fit, why = objective_fit(profile, priority, lean, magic)
+        if fit >= OBJECTIVE_MIN_FIT and why:
+            scored.append((float(p) * fit, fit, item_id, why))
+    if not scored:
+        return None
+    strongest = max(fit for _, fit, _, _ in scored)
+    _, _, item_id, why = max(entry for entry in scored if entry[1] >= 0.5 * strongest)
+    return item_id, why
+
+
 def late_candidates(
     setup: LateSetup,
     row: Mapping[str, Any],
@@ -381,8 +497,10 @@ def late_candidates(
     remaining: Mapping[int, int],
     affordability: Mapping[int, str],
     evidence: Mapping[int, Sequence[str]],
+    priority: str | None = None,
 ) -> tuple[str, list[dict[str, Any]], dict[str, Any]]:
-    """(motor, candidatos do contrato, bloco `late`)."""
+    """(motor, candidatos do contrato, bloco `late`). Com um objetivo (DAMAGE, SURVIVAL,
+    UTILITY), o item plausível que mais serve a ele entra marcado, mesmo fora do top 3."""
     ids, base, ctx = setup.artifact.score(row)
     engine = LATE_CONTEXT if setup.gate_passed else LATE_PRIOR
     probs = ctx if setup.gate_passed else base
@@ -393,6 +511,9 @@ def late_candidates(
     chosen = [ids[i] for i in order[:3]]
     if default not in chosen:
         chosen.append(default)
+    pick = objective_pick(setup, row, ids, probs, base, priority)
+    if pick is not None and pick[0] not in chosen:
+        chosen.append(pick[0])
     deviations = (
         [
             ids[i]
@@ -423,6 +544,15 @@ def late_candidates(
             )
         else:
             explanations.extend(_explain(setup, row, ids, item_id, default, names))
+        is_pick = pick is not None and item_id == pick[0]
+        if is_pick and pick is not None and priority is not None:
+            explanations.insert(
+                0,
+                {
+                    "text": f"Para o seu objetivo ({OBJECTIVE_LABEL[priority]}): {pick[1]}.",
+                    "source": f"{LATE_ANALYSIS_VERSION}.objective",
+                },
+            )
         lift = math.log(max(probs[i], 1e-12) / max(base[i], 1e-12))
         out.append(
             {
@@ -441,6 +571,7 @@ def late_candidates(
                 "lift": round(lift, 4),
                 "isDefault": item_id == default,
                 "isDeviation": item_id in deviations,
+                "isObjectivePick": is_pick,
             }
         )
     block = {
@@ -461,6 +592,10 @@ def late_candidates(
 
 __all__ = [
     "LATE_ANALYSIS_VERSION",
+    "OBJECTIVE_LABEL",
+    "champion_lean",
+    "objective_fit",
+    "objective_pick",
     "LATE_CONTEXT",
     "LATE_PRIOR",
     "TRIGGERS",

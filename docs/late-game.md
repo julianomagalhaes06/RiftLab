@@ -114,19 +114,46 @@ Dragon pt_BR, `configs/late/<patch>/knowledge.json`), cartões curados com gatil
 amostra mínima (`cases.json`). Na análise a recuperação é estruturada (ids dos itens, gatilhos,
 campeões inimigos); BM25 entra só para pergunta livre.
 
-`POST /api/v1/analyses/{id}/explanation` devolve até 4 frases com as fontes de cada uma e os
-fatos usados. Com `RIFTLAB_EXPLAINER=local_model`, o mesmo processo local do interpretador de
-objetivo responde pela rota `/explain` (modelo base instruído, adaptador desligado, saída em JSON
-restrito); um validador descarta frase que cita fato inexistente, traz número ausente dos fatos
-citados ou nomeia item/campeão que eles não nomeiam. Sem modelo ou sem frase válida, a resposta é
-a determinística, montada dos mesmos fatos. A explicação nunca muda legalidade, preço ou ordem.
+`POST /api/v1/analyses/{id}/explanation` devolve até 4 frases, cada uma com a fonte, e os fatos
+usados. Desde a `explanation_v3` (01/12/2026), a regra é **fatos primeiro**:
 
-No prompt (`explanation_v2`), cada fato leva um rótulo curto (`F1`, `F2`…), e o modelo cita os
-rótulos. Com o id longo do fato (`trigger:6653:enemy_items_armor`), o modelo de 1,5B copiava o
-`"id"` literal do exemplo, e toda frase era descartada como fonte inexistente. O validador traduz
-o rótulo para o id real, então a resposta da API continua citando ids. Em duas decisões medidas na
-CPU (i3-7020U), a v2 passou a citar fatos reais: numa, 2 de 4 frases foram aceitas; na outra, as 3
-frases foram descartadas por trazer raciocínio sem apoio nos fatos (`WORDS_NOT_IN_SOURCES`).
+- **Sem pergunta:** a resposta é a determinística, montada dos fatos (resumo, gatilhos, um cartão e
+  uma situação parecida, sem repetir frase). É instantânea, e a tela a mostra sozinha.
+- **Com pergunta livre e `RIFTLAB_EXPLAINER=local_model`:** o processo local do interpretador
+  (rota `/explain`, modelo base instruído, adaptador desligado) recebe os fatos numerados (`F1`,
+  `F2`…) e só **escolhe** os que respondem, em JSON restrito a até 4 rótulos
+  (`{"fatos":["F2","F5"]}`, no máximo 48 tokens). O texto mostrado é sempre o do próprio fato,
+  então nada é inventado; o status é `SELECTED`.
+- **Sem fato que responda, sem modelo ou com tempo esgotado:** volta a resposta determinística, com
+  o motivo em `reasonCodes` (`QUESTION_NOT_COVERED`, `MODEL_DISABLED`, `TIMEOUT`).
+
+A explicação nunca muda legalidade, preço ou ordem.
+
+Por que mudou: na v2 o modelo de 1,5B redigia as frases e um validador léxico descartava as sem
+apoio nos fatos. Numa série de 8 decisões na CPU do notebook (i3-7020U), só 10 de 24 frases
+passaram, algumas com português truncado, e cada resposta levou 37 s em média. Na v3, as perguntas
+de teste foram respondidas em 26–28 s na mesma CPU (o tempo é quase todo a leitura dos fatos).
+
+## 5.1 Objetivo do jogador no late game
+
+O bônus por tags do Data Dragon (`configs/ranking/objective-v1.yaml`) só reordenava os 3–4 itens
+mostrados: no teste do 16.23, "dano" mudava o 1º item em 1,6% das decisões e "sobrevivência" em
+2,7%. Desde 01/12/2026 (`late_candidates`, `objective_pick`), o objetivo também escolhe, entre
+**todos** os candidatos plausíveis (P ≥ 5%), o item que mais casa com ele pelos atributos reais:
+
+- **Dano:** do tipo do campeão (Poder de Habilidade e penetração mágica, ou Dano de Ataque, crítico,
+  velocidade de ataque, letalidade e penetração de armadura). O tipo vem do que o próprio campeão
+  compra nesta etapa (padrão), não das notas do Data Dragon, erradas para Qiyana e Locke.
+- **Sobrevivência:** armadura ou resistência mágica conforme o dano inimigo, mais vida.
+- **Utilidade:** aceleração de habilidade, mana, velocidade de movimento e poder de cura e escudo.
+
+Só entram itens fortes no objetivo: encaixe de pelo menos metade do melhor e um mínimo absoluto
+(≈ 45 de Poder de Habilidade). O item vem marcado (`isObjectivePick`), com a frase "Para o seu
+objetivo (…)" e os atributos que o justificam, e é acrescentado à lista quando está fora do top 3.
+No teste do 16.23: com "dano", traz um item novo à tela em 4,0% das decisões e marca um já mostrado
+em 90,7% (sem item forte em 5,3%); com "sobrevivência", 9,0% / 57,9% / 33,2%; com "utilidade",
+16,9% / 52,6% / 30,5%. Nenhuma sugestão de dano contrariou o tipo do campeão. Medição em
+`.private/scripts/medir-objetivo-late.py`.
 
 ## 6. Elo alto
 

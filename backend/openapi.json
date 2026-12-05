@@ -71,6 +71,17 @@
             ],
             "title": "Isdeviation"
           },
+          "isObjectivePick": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isobjectivepick"
+          },
           "itemId": {
             "minimum": 0.0,
             "title": "Itemid",
@@ -2182,7 +2193,7 @@
       },
       "ExplanationResult": {
         "additionalProperties": false,
-        "description": "Resposta fundamentada: cada frase cita os fatos de onde veio. `provider` LOCAL_MODEL só\nquando o modelo respondeu e alguma frase passou no validador; senão RULES (determinística).",
+        "description": "Resposta fundamentada: cada frase é o texto de um fato e cita a fonte. Sem pergunta, a\nresposta é a determinística (RULES). Com pergunta, `SELECTED` quando o modelo local escolheu\nos fatos que respondem; senão volta à determinística, com o motivo em `reasonCodes`\n(QUESTION_NOT_COVERED, TIMEOUT, MODEL_DISABLED...).",
         "properties": {
           "analysisId": {
             "format": "uuid",
@@ -2220,7 +2231,7 @@
           },
           "status": {
             "enum": [
-              "GENERATED",
+              "SELECTED",
               "DETERMINISTIC"
             ],
             "title": "Status",

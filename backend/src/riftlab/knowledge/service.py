@@ -23,11 +23,12 @@ from riftlab.knowledge.base import KnowledgeBase
 from riftlab.knowledge.explain import (
     EXPLANATION_VERSION,
     MAX_QUESTION_CHARS,
-    build_prompt,
+    build_selection_prompt,
     deterministic_answer,
+    fact_sentence,
     gather_facts,
+    parse_selection,
     question_facts,
-    validate_answer,
 )
 from riftlab.shared.errors import ConflictError, NotFoundError
 
@@ -120,17 +121,15 @@ async def explain_analysis(
         "facts": [f.to_payload() for f in facts],
         "reasonCodes": [],
     }
+    if not question:
+        # Fatos primeiro (M2): sem pergunta, a resposta é a determinística, sem esperar o modelo.
+        return result
     if explainer is None:
         result["reasonCodes"] = ["MODEL_DISABLED"]
         return result
-    known = (
-        [n for n in names.values() if n]
-        + [c.title for c in kb.chunks.values() if c.kind == "ITEM"]
-        + [c.title.split(" — ")[0] for c in kb.chunks.values() if c.kind == "ABILITY"]
-    )
     try:
         raw = await asyncio.wait_for(
-            explainer.generate(build_prompt(facts, question, int(late["ordinal"]))),
+            explainer.generate(build_selection_prompt(facts, question, int(late["ordinal"]))),
             explainer.timeout,
         )
     except TimeoutError:
@@ -140,10 +139,16 @@ async def explain_analysis(
         logger.warning("explainer failed: %s", type(exc).__name__)
         result["reasonCodes"] = ["PROVIDER_ERROR"]
         return result
-    valid, dropped = validate_answer(raw, facts, known)
-    result["reasonCodes"] = sorted(set(dropped))
-    if valid:
-        result.update(provider="LOCAL_MODEL", status="GENERATED", sentences=valid)
+    chosen, problems = parse_selection(raw, facts)
+    result["reasonCodes"] = sorted(set(problems))
+    if chosen:
+        result.update(
+            provider="LOCAL_MODEL",
+            status="SELECTED",
+            sentences=[{"text": fact_sentence(f), "sources": [f.id]} for f in chosen],
+        )
+    elif not problems:
+        result["reasonCodes"] = ["QUESTION_NOT_COVERED"]  # o modelo achou que nenhum fato responde
     return result
 
 

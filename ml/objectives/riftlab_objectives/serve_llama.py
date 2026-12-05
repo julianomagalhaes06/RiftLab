@@ -160,9 +160,10 @@ def make_handler(
                 available.release()
 
         def explain(self) -> None:
-            """CC-1505: explicação fundamentada. O backend manda as mensagens (sistema + fatos +
-            pergunta) e valida a resposta; aqui só limites de tamanho, adaptador LoRA desligado
-            (modelo base instruído) e saída restrita ao JSON das frases."""
+            """CC-1505: explicação fundamentada. O backend manda as mensagens (sistema + fatos
+            numerados + pergunta) e confere a resposta; aqui só limites de tamanho, adaptador
+            LoRA desligado (modelo base instruído) e saída restrita à lista de rótulos dos fatos
+            escolhidos (v3, "fatos primeiro": o modelo não redige texto)."""
             self.connection.settimeout(90)
             try:
                 length = int(self.headers.get("Content-Length", "0"))
@@ -203,7 +204,7 @@ def make_handler(
                     headers["Authorization"] = "Bearer " + api_key
                 payload = {
                     "prompt": prompt,
-                    "n_predict": 320,
+                    "n_predict": 48,  # só rótulos: {"fatos":["F2","F5"]}
                     "temperature": 0.2,
                     "seed": 0,
                     "cache_prompt": False,
@@ -234,23 +235,19 @@ def make_handler(
 
 EXPLAIN_MAX_BODY = 32768
 EXPLAIN_MAX_CHARS = 12000
+# Até 4 rótulos da lista de fatos (o backend manda no máximo 12 + 3 da pergunta; F1..F24 sobra).
+EXPLAIN_LABELS = [f"F{i}" for i in range(1, 25)]
 EXPLAIN_SCHEMA = {
     "type": "object",
     "properties": {
-        "frases": {
+        "fatos": {
             "type": "array",
             "maxItems": 4,
-            "items": {
-                "type": "object",
-                "properties": {
-                    "texto": {"type": "string", "maxLength": 320},
-                    "fontes": {"type": "array", "items": {"type": "string"}, "minItems": 1},
-                },
-                "required": ["texto", "fontes"],
-            },
+            "items": {"type": "string", "enum": EXPLAIN_LABELS},
         }
     },
-    "required": ["frases"],
+    "required": ["fatos"],
+    "additionalProperties": False,
 }
 
 

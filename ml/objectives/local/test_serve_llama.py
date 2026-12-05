@@ -151,7 +151,7 @@ def test_upstream_cannot_be_an_external_or_credential_bearing_url(url):
 def test_explain_turns_adapter_off_and_constrains_json(service):
     """CC-1505: a explicação usa o modelo base (adaptador com escala 0) e JSON restrito."""
     post, received, options, *_ = service
-    options["content"] = '{"frases":[{"texto":"ok","fontes":["F1"]}]}'
+    options["content"] = '{"fatos":["F1"]}'
     messages = [
         {"role": "system", "content": "regras"},
         {"role": "user", "content": "Fatos: [F1] algo"},
@@ -161,9 +161,9 @@ def test_explain_turns_adapter_off_and_constrains_json(service):
     assert body["modelVersion"] == "fixture-q4+base"
     _, request = received[-1]
     assert request["lora"] == [{"id": 0, "scale": 0.0}]
-    assert request["json_schema"]["required"] == ["frases"]
+    assert request["json_schema"]["required"] == ["fatos"]
     assert request["prompt"].endswith("<|im_start|>assistant\n")
-    assert request["n_predict"] == 320
+    assert request["n_predict"] == 48
 
 
 @pytest.mark.parametrize(

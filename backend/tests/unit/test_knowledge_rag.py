@@ -1,4 +1,5 @@
-"""CC-1505: cartões por gatilho, busca BM25, agregados com amostra mínima e validador."""
+"""CC-1505: cartões por gatilho, busca BM25, agregados com amostra mínima e a explicação
+montada dos fatos (v3: o modelo só escolhe os fatos)."""
 
 from __future__ import annotations
 
@@ -14,7 +15,13 @@ from riftlab.knowledge.base import (
     load_cards,
     plain,
 )
-from riftlab.knowledge.explain import Fact, build_prompt, deterministic_answer, validate_answer
+from riftlab.knowledge.explain import (
+    Fact,
+    build_selection_prompt,
+    deterministic_answer,
+    fact_sentence,
+    parse_selection,
+)
 from riftlab.ml.late_gate import decide_gate
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -82,26 +89,10 @@ FACTS = [
 ]
 
 
-def test_validator_keeps_grounded_sentences_and_drops_the_rest():
-    raw = json.dumps(
-        {
-            "frases": [
-                {
-                    "texto": "Com 3 campeões que se curam, Lembrete Mortal ajuda.",
-                    "fontes": ["trigger:3033:m", "analysis:summary"],
-                },
-                {"texto": "Ele dá 80% de vitória.", "fontes": ["analysis:summary"]},
-                {"texto": "Compre Ampulheta de Zhonya.", "fontes": ["card:antiheal"]},
-                {"texto": "Feridas cortam cura.", "fontes": ["inventado"]},
-            ]
-        }
-    )
-    valid, dropped = validate_answer(raw, FACTS, ["Lembrete Mortal", "Ampulheta de Zhonya"])
-    assert [v["sources"] for v in valid] == [["trigger:3033:m", "analysis:summary"]]
-    assert dropped == ["NUMBER_NOT_IN_SOURCES", "NAME_NOT_IN_SOURCES", "UNKNOWN_SOURCE"]
-    assert validate_answer("não é json", FACTS, []) == ([], ["INVALID_JSON"])
+def test_deterministic_answer_uses_the_facts_without_the_source_line():
     answer = deterministic_answer(FACTS)
-    assert answer[0]["sources"] == ["analysis:summary"] and "Fonte" not in answer[-1]["text"]
+    assert answer[0]["sources"] == ["analysis:summary"]
+    assert answer[-1] == {"text": "Feridas Dolorosas reduzem a cura.", "sources": ["card:antiheal"]}
 
 
 def test_gate_requires_all_three_rules():
@@ -127,43 +118,44 @@ def test_gate_requires_all_three_rules():
     assert not decide_gate(report(-0.01, 0.02, 0.48, 1.9))["passed"]
 
 
-def test_validator_drops_invented_reasoning_even_with_grounded_numbers():
-    facts = [Fact("item:3036", "ITEM", "Lembranças", "Lembranças: 35% de Penetração de Armadura.")]
-    raw = json.dumps(
-        {
-            "frases": [
-                {
-                    "texto": "Com 35% de Penetração de Armadura, protege na defesa.",
-                    "fontes": ["item:3036"],
-                },
-                {"texto": "Dá 35% de Penetração de Armadura.", "fontes": ["item:3036"]},
-            ]
-        }
-    )
-    valid, dropped = validate_answer(raw, facts, [])
-    assert [v["text"] for v in valid] == ["Dá 35% de Penetração de Armadura."]
-    assert dropped == ["WORDS_NOT_IN_SOURCES"]
+def test_selection_prompt_numbers_the_facts_and_asks_only_for_labels():
+    """v3 (auditoria de 01/12/2026): o modelo redigia frases (42% aceitas, português truncado);
+    agora só escolhe os fatos, e o texto mostrado é o do próprio fato."""
+    system, user = build_selection_prompt(FACTS, "por que não Ampulheta?", 5)
+    assert '{"fatos":["F2","F5"]}' in system["content"] and "frases" not in system["content"]
+    assert user["content"].splitlines()[1].startswith("[F1] Para esta partida")
+    assert user["content"].endswith("Pergunta: por que não Ampulheta?")
 
 
-def test_prompt_labels_facts_and_validator_maps_labels_to_real_ids():
-    """O modelo de 1,5B copiava `"fontes":["id"]` do exemplo e toda frase era descartada; os
-    fatos agora levam rótulos curtos (F1…) e o validador devolve os ids reais."""
-    system, user = build_prompt(FACTS, None, 3)
-    assert '["id"]' not in system["content"]
-    assert user["content"].splitlines()[1].startswith("[F1] ")
-    raw = json.dumps(
-        {
-            "frases": [
-                {"texto": "O time inimigo tem 3 campeões com cura no kit.", "fontes": ["F2"]},
-                {"texto": "Feridas Dolorosas reduzem a cura.", "fontes": ["[F3]", "f2"]},
-                {"texto": "Feridas Dolorosas reduzem a cura.", "fontes": ["F9"]},
-                {"texto": "Feridas Dolorosas reduzem a cura.", "fontes": ["id"]},
-            ]
-        }
-    )
-    valid, dropped = validate_answer(raw, FACTS, [])
-    assert [v["sources"] for v in valid] == [
-        ["trigger:3033:m"],
-        ["card:antiheal", "trigger:3033:m"],
+def test_selection_maps_labels_to_facts_in_order_and_ignores_the_rest():
+    chosen, problems = parse_selection('{"fatos":["F2","[F3]","f2","F9"]}', FACTS)
+    assert [f.id for f in chosen] == ["trigger:3033:m", "card:antiheal"]  # sem repetir o F2
+    assert problems == ["UNKNOWN_FACT"]
+    assert parse_selection('{"fatos":["id","F1"]}', FACTS)[1] == ["UNKNOWN_FACT"]
+    many = parse_selection('{"fatos":["F1","F2","F3","F1","F2"]}', FACTS)[0]
+    assert len(many) == 3  # no máximo 4 rótulos lidos, como no esquema do sidecar
+    assert parse_selection('{"fatos":[]}', FACTS) == ([], [])
+    assert parse_selection("não é json", FACTS) == ([], ["INVALID_JSON"])
+    assert parse_selection('{"frases":[]}', FACTS) == ([], ["INVALID_SHAPE"])
+
+
+def test_long_item_text_is_cut_at_a_whole_sentence():
+    long = Fact("item:1", "ITEM", "Item", "Primeira frase do item. " + "Detalhe longo. " * 40)
+    sentence = fact_sentence(long)
+    assert sentence.startswith("Primeira frase do item.") and sentence.endswith(".")
+    assert len(sentence) <= 380
+
+
+def test_same_sentence_from_two_facts_is_shown_once():
+    """Validação em 01/12/2026: "Seu time está 5493 de ouro atrás." aparecia duas vezes, porque o
+    mesmo gatilho fica registrado para dois itens com ids diferentes."""
+    gold = "Seu time está 5493 de ouro atrás."
+    facts = [
+        Fact("trigger:6653:team_gold_diff", "TRIGGER", "Liandry", gold),
+        Fact("trigger:3065:team_gold_diff", "TRIGGER", "Semblante", gold),
+        Fact("card:behind_gold", "CARD", "Atrás no ouro", "Atributos defensivos ajudam."),
     ]
-    assert dropped == ["UNKNOWN_SOURCE", "UNKNOWN_SOURCE"]
+    chosen, _ = parse_selection('{"fatos":["F1","F2","F3"]}', facts)
+    assert [f.id for f in chosen] == ["trigger:6653:team_gold_diff", "card:behind_gold"]
+    shown = [sentence["text"] for sentence in deterministic_answer(facts)]
+    assert shown == [gold, "Atributos defensivos ajudam."]

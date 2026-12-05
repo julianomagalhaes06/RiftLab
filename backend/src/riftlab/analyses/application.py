@@ -556,6 +556,7 @@ async def _late_result(
         {c.item_id: c.remaining_cost for c in candidates.candidates},
         {c.item_id: c.affordability.value for c in candidates.candidates},
         {c.item_id: c.evidence_codes for c in candidates.candidates},
+        priority=objective.get("priority"),
     )
     _, _, objective_cfg = load_default(configs, bundle.catalog.game_patch)
     if objective.get("priority") not in (None, "BALANCED") and ranked:

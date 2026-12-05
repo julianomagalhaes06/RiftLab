@@ -1,41 +1,29 @@
-"""Explicação fundamentada (CC-1505): fatos recuperados + resposta validada. Puro.
+"""Explicação fundamentada (CC-1505): fatos recuperados e resposta montada deles. Puro.
 
-O ranking decide; a explicação só pode dizer o que está nos fatos. Cada frase cita fatos; um
-validador descarta a frase que cita fato inexistente, traz número que não aparece nos fatos
-citados ou menciona item/campeão que os fatos citados não mencionam. Sem frase válida (ou sem
-modelo), a resposta é a determinística, montada dos mesmos fatos.
-
-No prompt cada fato leva um rótulo curto (F1, F2…, na ordem da lista): o modelo pequeno copiava
-o `"id"` literal do exemplo em vez de ids longos como `trigger:6653:enemy_items_armor`. O
-validador traduz o rótulo para o id real do fato, e a resposta sempre sai com ids reais.
+O ranking decide; a explicação só pode dizer o que está nos fatos. Desde a v3 (auditoria de
+01/12/2026, M2), "fatos primeiro": sem pergunta, a resposta é a determinística, instantânea e
+montada dos fatos. Com uma pergunta livre, o modelo local só ESCOLHE os fatos que respondem a
+ela, devolvendo os rótulos curtos (F1, F2…) da lista. O texto mostrado é sempre o do próprio
+fato. Antes ele redigia frases: na CPU do notebook, só 42% passavam no validador, com português
+truncado às vezes, e cada resposta levava ~37 s.
 """
 
 from __future__ import annotations
 
 import json
 import re
-import unicodedata
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
 from riftlab.knowledge.base import Bm25, KnowledgeBase
 from riftlab.profiles.domain import ChampionProfile, ItemProfile
 
-EXPLANATION_VERSION = "explanation_v2"  # v2: fatos rotulados F1..Fn no prompt
+EXPLANATION_VERSION = "explanation_v3"  # v3: fatos primeiro; o modelo só escolhe os fatos
 MAX_FACTS = 12
 MAX_SENTENCES = 4
-MAX_SENTENCE_CHARS = 320
+MAX_SENTENCE_CHARS = 380
 MAX_QUESTION_CHARS = 300
-_NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
-_WORD = re.compile(r"[a-z]{5,}")
-# Fração mínima das palavras de conteúdo da frase (5+ letras, comparadas pelo radical de 5
-# letras) que precisa aparecer nos fatos citados: barra raciocínio inventado com número certo.
-MIN_LEXICAL_SUPPORT = 0.6
-_CONNECTORS = frozenset(
-    "porque quando ainda assim entao mesmo nesta neste essa esse isso pelos pelas sobre "
-    "partida indicado recomendado melhor ajuda ajudam vale valem item itens".split()
-)
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,11 +35,6 @@ class Fact:
 
     def to_payload(self) -> dict[str, str]:
         return {"id": self.id, "kind": self.kind, "title": self.title, "text": self.text}
-
-
-def _fold(text: str) -> str:
-    folded = unicodedata.normalize("NFKD", text.lower())
-    return "".join(c for c in folded if not unicodedata.combining(c))
 
 
 def gather_facts(
@@ -164,9 +147,15 @@ def deterministic_answer(facts: Sequence[Fact]) -> list[dict[str, Any]]:
     by_kind: dict[str, list[Fact]] = {}
     for fact in facts:
         by_kind.setdefault(fact.kind, []).append(fact)
+    seen: set[str] = set()
     for kind, take in (("ANALYSIS", 1), ("TRIGGER", 2), ("CARD", 1), ("CASE", 1)):
-        for fact in by_kind.get(kind, [])[:take]:
-            text = fact.text.split(" Fonte:")[0]
+        taken = 0
+        for fact in by_kind.get(kind, []):
+            text = fact_sentence(fact)
+            if taken >= take or text in seen:  # o mesmo gatilho registrado para dois itens
+                continue
+            seen.add(text)
+            taken += 1
             out.append({"text": text, "sources": [fact.id]})
     return out[: MAX_SENTENCES + 1]
 
@@ -179,104 +168,77 @@ def fact_label(index: int) -> str:
 _LABEL = re.compile(r"\[?\s*[Ff](\d{1,2})\s*\]?")
 
 
-def build_prompt(facts: Sequence[Fact], question: str | None, ordinal: int) -> list[dict[str, str]]:
-    numbered = "\n".join(f"[{fact_label(i)}] ({f.kind}) {f.text}" for i, f in enumerate(facts))
-    asked = question or "Por que o item mais indicado faz sentido nesta partida?"
+def fact_sentence(fact: Fact) -> str:
+    """O texto do fato como frase de resposta: sem a linha de fonte e cortado numa frase inteira
+    quando passa de MAX_SENTENCE_CHARS (descrições de item e habilidade são longas)."""
+    text = fact.text.split(" Fonte:")[0].strip()
+    if len(text) <= MAX_SENTENCE_CHARS:
+        return text
+    cut = text[:MAX_SENTENCE_CHARS]
+    end = max(cut.rfind(". "), cut.rfind("; "))
+    return cut[: end + 1] if end > 80 else cut.rsplit(" ", 1)[0] + "…"
+
+
+def build_selection_prompt(
+    facts: Sequence[Fact], question: str, ordinal: int
+) -> list[dict[str, str]]:
+    """Mensagens para o modelo escolher, entre os fatos numerados, os que respondem à pergunta."""
+    numbered = "\n".join(f"[{fact_label(i)}] {f.text}" for i, f in enumerate(facts))
     return [
         {
             "role": "system",
             "content": (
-                "Você é um treinador de League of Legends que explica decisões de compra. "
-                "Responda em português do Brasil, em no máximo 4 frases curtas, usando SOMENTE os "
-                "fatos fornecidos. Cada fato começa com um rótulo entre colchetes (F1, F2, F3...). "
-                "Em fontes, coloque os rótulos dos fatos que a frase usa, sem os colchetes. Não "
-                "invente números, itens nem campeões. Se os fatos não respondem, diga isso em uma "
-                "frase. Responda apenas JSON, por exemplo: "
-                '{"frases":[{"texto":"...","fontes":["F1"]},{"texto":"...","fontes":["F2","F3"]}]}'
+                "Você ajuda um jogador de League of Legends a entender uma decisão de compra. "
+                "Recebe fatos numerados (F1, F2, F3...) e uma pergunta. Escolha os fatos que "
+                "respondem à pergunta, do mais ao menos relevante, no máximo 4. Se nenhum fato "
+                "responde, devolva a lista vazia. Não escreva texto: responda apenas JSON, por "
+                'exemplo {"fatos":["F2","F5"]} ou {"fatos":[]}.'
             ),
         },
         {
             "role": "user",
-            "content": (
-                f"Fatos:\n{numbered}\n\nDecisão: {ordinal}º item principal.\nPergunta: {asked}"
-            ),
+            "content": f"Fatos:\n{numbered}\n\nDecisão: {ordinal}º item principal.\n"
+            f"Pergunta: {question}",
         },
     ]
 
 
-def lexical_support(folded_text: str, folded_cited: str) -> float:
-    """Fração das palavras de conteúdo da frase cujo radical (5 letras) está nos fatos citados."""
-    stems = {w[:5] for w in _WORD.findall(folded_cited)}
-    words = [w for w in _WORD.findall(folded_text) if w not in _CONNECTORS]
-    if not words:
-        return 1.0
-    return sum(w[:5] in stems for w in words) / len(words)
-
-
-def validate_answer(
-    raw: str, facts: Sequence[Fact], known_names: Iterable[str]
-) -> tuple[list[dict[str, Any]], list[str]]:
-    """(frases válidas, códigos das descartadas). Aceita o id real ou o rótulo do prompt (F1…);
-    as fontes devolvidas são sempre ids reais."""
+def parse_selection(raw: str, facts: Sequence[Fact]) -> tuple[list[Fact], list[str]]:
+    """(fatos escolhidos na ordem dada, sem repetir; códigos de problema). Aceita o rótulo (F1…)
+    ou o id real; rótulo fora da lista é ignorado e contado."""
     by_id = {f.id: f for f in facts}
-
-    def resolve(source: object) -> str | None:
-        if not isinstance(source, str):
-            return None
-        if source in by_id:
-            return source
-        label = _LABEL.fullmatch(source.strip())
-        if label is None:
-            return None
-        index = int(label.group(1)) - 1
-        return facts[index].id if 0 <= index < len(facts) else None
-
     try:
         payload = json.loads(raw.strip())
     except ValueError:
         return [], ["INVALID_JSON"]
-    sentences = payload.get("frases") if isinstance(payload, dict) else None
-    if not isinstance(sentences, list):
+    labels = payload.get("fatos") if isinstance(payload, dict) else None
+    if not isinstance(labels, list):
         return [], ["INVALID_SHAPE"]
-    names = sorted({n for n in known_names if n and len(n) >= 4}, key=len, reverse=True)
-    valid: list[dict[str, Any]] = []
-    dropped: list[str] = []
-    for sentence in sentences[:MAX_SENTENCES]:
-        text = sentence.get("texto") if isinstance(sentence, dict) else None
-        sources = sentence.get("fontes") if isinstance(sentence, dict) else None
-        if not isinstance(text, str) or not text.strip() or len(text) > MAX_SENTENCE_CHARS:
-            dropped.append("INVALID_SENTENCE")
-            continue
-        resolved = [resolve(s) for s in sources] if isinstance(sources, list) else []
-        if not resolved or any(s is None for s in resolved):
-            dropped.append("UNKNOWN_SOURCE")
-            continue
-        sources = [s for s in resolved if s is not None]
-        cited = " ".join(by_id[s].text for s in sources)
-        cited_numbers = {n.replace(",", ".") for n in _NUMBER.findall(cited)}
-        if any(n.replace(",", ".") not in cited_numbers for n in _NUMBER.findall(text)):
-            dropped.append("NUMBER_NOT_IN_SOURCES")
-            continue
-        folded_text, folded_cited = _fold(text), _fold(cited)
-        if any(_fold(name) in folded_text and _fold(name) not in folded_cited for name in names):
-            dropped.append("NAME_NOT_IN_SOURCES")
-            continue
-        if lexical_support(folded_text, folded_cited) < MIN_LEXICAL_SUPPORT:
-            dropped.append("WORDS_NOT_IN_SOURCES")
-            continue
-        valid.append({"text": text.strip(), "sources": list(dict.fromkeys(sources))})
-    return valid, dropped
+    chosen: list[Fact] = []
+    problems: list[str] = []
+    for label in labels[:MAX_SENTENCES]:
+        fact: Fact | None = None
+        if isinstance(label, str) and label in by_id:
+            fact = by_id[label]
+        elif isinstance(label, str) and (match := _LABEL.fullmatch(label.strip())):
+            index = int(match.group(1)) - 1
+            fact = facts[index] if 0 <= index < len(facts) else None
+        if fact is None:
+            problems.append("UNKNOWN_FACT")
+        elif fact_sentence(fact) not in {fact_sentence(c) for c in chosen}:
+            chosen.append(fact)  # sem repetir a mesma frase (gatilho igual de dois itens)
+    return chosen, problems
 
 
 __all__ = [
     "EXPLANATION_VERSION",
     "MAX_QUESTION_CHARS",
     "Fact",
-    "build_prompt",
+    "build_selection_prompt",
     "deterministic_answer",
     "fact_label",
+    "fact_sentence",
     "gather_facts",
-    "lexical_support",
+    "parse_selection",
     "question_facts",
-    "validate_answer",
 ]

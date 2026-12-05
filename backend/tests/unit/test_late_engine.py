@@ -72,3 +72,103 @@ def test_sentences_only_claim_what_the_item_has():
     assert not any("dá Armadura" in t for t in texts)
     assert not any("de Armadura em itens" in t for t in texts)  # sem penetração de armadura
     assert texts == ["Seu time está 5000 de ouro atrás."]
+
+
+# M1 (auditoria de 01/12/2026): objetivo do jogador sobre todos os candidatos plausíveis.
+from types import SimpleNamespace  # noqa: E402
+
+from riftlab.profiles.domain import ItemProfile  # noqa: E402
+from riftlab.ranking.late_engine import (  # noqa: E402
+    champion_lean,
+    late_candidates,
+    objective_fit,
+    objective_pick,
+)
+
+ITEMS = {
+    1: ItemProfile(1, {"ad": 55.0, "crit": 25.0}, frozenset()),  # dano físico
+    2: ItemProfile(2, {"ap": 110.0, "magic_pen": 15.0}, frozenset()),  # dano mágico forte
+    3: ItemProfile(3, {"ap": 20.0}, frozenset()),  # dano mágico fraco (Mejai)
+    4: ItemProfile(4, {"armor": 75.0, "hp": 150.0}, frozenset()),
+    5: ItemProfile(5, {"mr": 60.0, "hp": 400.0}, frozenset()),
+}
+PROFILES = SimpleNamespace(items=ITEMS)
+
+
+def _setup(artifact=None):
+    return LateSetup(artifact, PROFILES, True, "16.23", True)
+
+
+def test_champion_lean_comes_from_what_the_champion_buys():
+    """As notas do Data Dragon dizem que a Qiyana é mágica; o padrão dela é todo físico."""
+    assert champion_lean([1, 2], [0.8, 0.1], ITEMS) == "AD"
+    assert champion_lean([1, 2], [0.1, 0.7], ITEMS) == "AP"
+    assert champion_lean([1, 2], [0.4, 0.4], ITEMS) == "MISTO"
+
+
+def test_survival_fit_follows_the_enemy_damage_type():
+    armor_fit, armor_why = objective_fit(ITEMS[4], "SURVIVAL", "AD", 0.8)
+    mr_fit, mr_why = objective_fit(ITEMS[5], "SURVIVAL", "AD", 0.8)
+    assert mr_fit > armor_fit
+    assert mr_why == "60 de Resistência Mágica e 400 de Vida"
+    assert "Armadura" not in armor_why  # contra dano 80% mágico, armadura não é o motivo
+
+
+def test_objective_pick_respects_the_champion_and_plausibility():
+    row = {"context": {"enemy_magic_share": 0.3}}
+    ids, base = [1, 2, 3, 4], [0.05, 0.6, 0.3, 0.05]  # campeão de dano mágico
+    probs = [0.50, 0.20, 0.25, 0.05]
+    assert objective_pick(_setup(), row, ids, probs, base, "DAMAGE") == (
+        2,
+        "110 de Poder de Habilidade e 15 de Penetração Mágica",
+    )
+    assert objective_pick(_setup(), row, ids, [0.50, 0.04, 0.41, 0.05], base, "DAMAGE") is None
+    assert objective_pick(_setup(), row, ids, probs, base, "BALANCED") is None
+
+
+class _Prior:
+    version = "late_prior_test"
+
+    def support(self, champion_id, ordinal):
+        return 50
+
+
+class _ScoringArtifact:
+    """Campeão de dano mágico (o padrão concentra o dano no item 2), mas o top 3 do contexto não
+    tem item de dano: 4 e 5 defensivos e 1 físico; o item mágico forte fica em 4º."""
+
+    model = None
+    prior = _Prior()
+
+    def score(self, row):
+        ids = [4, 5, 1, 2]
+        return ids, np.array([0.5, 0.1, 0.05, 0.35]), np.array([0.4, 0.3, 0.2, 0.1])
+
+
+def _late(priority):
+    ids = [1, 2, 4, 5]
+    row = {"context": {"enemy_magic_share": 0.2}, "ordinal": 3, "championId": 7}
+    _, entries, _ = late_candidates(
+        _setup(_ScoringArtifact()),
+        row,
+        {i: f"Item {i}" for i in ids},
+        {},
+        dict.fromkeys(ids, 1000),
+        dict.fromkeys(ids, "UNKNOWN"),
+        {i: () for i in ids},
+        priority=priority,
+    )
+    return entries
+
+
+def test_objective_item_outside_the_top_three_is_added_and_marked():
+    damage = _late("DAMAGE")
+    assert [e["itemId"] for e in damage] == [4, 5, 1, 2]  # o 2 entra só pelo objetivo
+    assert [e["isObjectivePick"] for e in damage] == [False, False, False, True]
+    assert damage[-1]["explanations"][0]["text"] == (
+        "Para o seu objetivo (dano): 110 de Poder de Habilidade e 15 de Penetração Mágica."
+    )
+    survival = _late("SURVIVAL")
+    assert [e["itemId"] for e in survival] == [4, 5, 1]  # já estava entre os 3: só marca
+    assert [e["isObjectivePick"] for e in survival] == [True, False, False]
+    assert all(not e["isObjectivePick"] for e in _late("BALANCED"))

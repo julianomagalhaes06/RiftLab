@@ -116,6 +116,9 @@ class AnalysisCandidate(CamelModel):
     lift: float | None = None
     is_default: bool | None = None
     is_deviation: bool | None = None
+    # Item plausível que mais serve ao objetivo do jogador (dano, sobrevivência, utilidade),
+    # escolhido entre todos os candidatos pelos atributos; pode estar fora do top 3.
+    is_objective_pick: bool | None = None
 
 
 class AnalysisLate(CamelModel):
@@ -186,13 +189,15 @@ class ExplanationSentence(CamelModel):
 
 
 class ExplanationResult(CamelModel):
-    """Resposta fundamentada: cada frase cita os fatos de onde veio. `provider` LOCAL_MODEL só
-    quando o modelo respondeu e alguma frase passou no validador; senão RULES (determinística)."""
+    """Resposta fundamentada: cada frase é o texto de um fato e cita a fonte. Sem pergunta, a
+    resposta é a determinística (RULES). Com pergunta, `SELECTED` quando o modelo local escolheu
+    os fatos que respondem; senão volta à determinística, com o motivo em `reasonCodes`
+    (QUESTION_NOT_COVERED, TIMEOUT, MODEL_DISABLED...)."""
 
     analysis_id: UUID
     version: str = Field(min_length=1, max_length=40)
     provider: Literal["LOCAL_MODEL", "RULES"]
-    status: Literal["GENERATED", "DETERMINISTIC"]
+    status: Literal["SELECTED", "DETERMINISTIC"]
     sentences: list[ExplanationSentence] = Field(default_factory=list)
     facts: list[ExplanationFact] = Field(default_factory=list)
     reason_codes: list[str] = Field(default_factory=list)
