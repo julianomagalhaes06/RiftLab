@@ -97,6 +97,8 @@ test("origens OWN, INHERITED e indisponível permanecem claras em 360 e 1280 px"
       await page.getByRole("button", { name: "Responder" }).click();
       await page.getByRole("button", { name: "Revelar comparação" }).click();
       expect(calls.count("POST /api/v1/learning-attempts/:id/reveal")).toBeGreaterThan(0);
+      // A origem da referência, o critério e os motivos técnicos ficam no "Como ler".
+      await page.getByText("Como ler esta comparação", { exact: true }).click();
       const source = page.getByTestId("reference-source");
       if (kind === "INHERITED") {
         await expect(source).toContainText("patch 16.19 (herdada");

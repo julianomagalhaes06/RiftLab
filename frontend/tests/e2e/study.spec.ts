@@ -78,9 +78,9 @@ test("texto confirmado → estudo → comparação → reflexão → relatório,
   await expect(page.getByRole("button", { name: "Revelar comparação" })).toBeFocused();
   await page.getByRole("button", { name: "Revelar comparação" }).click();
   await expect(page.getByRole("heading", { name: "Comparação" })).toBeFocused();
-  await expect(page.getByText(/Objetivo: Sobrevivência \(de texto confirmado \(interpretador rules_v1\)\)/)).toBeVisible();
+  await expect(page.getByText("Objetivo: Sobrevivência", { exact: true })).toBeVisible();
   await expect(page.locator(".comparison-list .tag-chosen")).toBeVisible();
-  await expect(page.getByText(/compra feita na partida \(histórico\)/)).toBeVisible();
+  await expect(page.getByText(/comprado na partida/)).toBeVisible();
   await expect(page.getByText(/não é um gabarito/)).toBeVisible();
   await page.screenshot({ path: `${evidence}/comparacao-1280.png`, fullPage: true });
 
@@ -149,7 +149,7 @@ test("modelo local ativo e depois indisponível: o formulário segue e a compara
   await page.getByLabel("Outro Composto Sintético").check();
   await page.getByRole("button", { name: "Responder" }).click();
   await page.getByRole("button", { name: "Revelar comparação" }).click();
-  await expect(page.getByText(/Objetivo: Utilidade \(escolhido no formulário\)/)).toBeVisible();
+  await expect(page.getByText("Objetivo: Utilidade", { exact: true })).toBeVisible();
   expect(api.count("POST /api/v1/objectives/interpret")).toBe(2);
 });
 
@@ -257,7 +257,7 @@ test("teclado: texto → confirmar → escolher → responder → revelar, com f
   await expectFocusVisible(page);
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Comparação" })).toBeFocused();
-  await tabTo(page, /^Versões usadas$/);
+  await tabTo(page, /^Como ler esta comparação$/);
   await expectFocusVisible(page);
 });
 
@@ -292,7 +292,7 @@ for (const width of [1280, 360]) {
     await page.getByLabel("Item Composto Sintético").check();
     await page.getByRole("button", { name: "Responder" }).click();
     await page.getByRole("button", { name: "Revelar comparação" }).click();
-    await expect(page.getByText(/Objetivo: Sobrevivência \(escolhido no formulário\)/)).toBeVisible();
+    await expect(page.getByText("Objetivo: Sobrevivência", { exact: true })).toBeVisible();
     await noHorizontalScroll(page);
     await page.screenshot({ path: `${evidence}/jornada-comparacao-${width}.png`, fullPage: true });
 

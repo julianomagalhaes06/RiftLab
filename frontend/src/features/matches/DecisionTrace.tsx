@@ -87,6 +87,9 @@ export function DecisionTrace({ decisionId }: { decisionId: string }) {
       <p className="decision-trace__lead">
         Tudo abaixo vem da linha do tempo oficial que a API da Riot devolve para a partida <code>{trace.matchId}</code>.
       </p>
+      {/* Os passos (com o evento bruto em JSON) ficam recolhidos: auditar é opcional (01/12/2026). */}
+      <details className="how-to-read decision-trace__more">
+        <summary>Ver o caminho do dado, passo a passo</summary>
       <ol className="decision-trace__steps">
         <li className="trace-step">
           <span className="trace-step__number" aria-hidden="true">1</span>
@@ -154,6 +157,7 @@ export function DecisionTrace({ decisionId }: { decisionId: string }) {
           </div>
         </li>
       </ol>
+      </details>
     </section>
   );
 }

@@ -280,43 +280,118 @@ fieldset legend {
   }
 }
 
-/* Late game (CC-1504/1505): papéis do item na decisão, explicação com fontes e compromisso. */
-.late-marks {
+/* Comparação (01/12/2026): selo do objetivo no título, nota de rodapé e "Como ler" com a
+   metodologia (critério, referência, motivos técnicos e versões fora da leitura principal). */
+.comparison__head {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
   align-items: center;
+  gap: var(--space-2) var(--space-3);
 }
 
-.late-tag {
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  padding: 1px 10px;
-  font-size: .85rem;
-  color: var(--color-muted);
+.comparison__head h3 {
+  margin: 0;
 }
 
-.late-tag--deviation {
-  border-color: var(--accent-strong);
+.comparison__footnote {
+  margin: 0;
+  font-size: .8125rem;
+  color: var(--ntext-subtle);
+}
+
+.comparison__method-list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-2);
+  padding-left: 1.1rem;
+  color: var(--ntext-muted);
+  font-size: .875rem;
+  line-height: 1.5;
+}
+
+.comparison__versions {
+  margin: 0;
+  font-size: .75rem;
+  color: var(--ntext-subtle);
+  overflow-wrap: anywhere;
+}
+
+/* Late game (CC-1504/1505): quando a escolha foi feita, explicação e pergunta livre. */
+.late-commitment {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  color: var(--ntext-muted);
+  font-size: .875rem;
+  line-height: 1.5;
+}
+
+.late-commitment svg {
+  flex: none;
+  margin-top: 2px;
   color: var(--accent);
-  font-weight: 600;
+}
+
+.late-commitment__kind {
+  color: var(--ntext-subtle);
 }
 
 .late-explanation__answer {
   display: grid;
   gap: var(--space-2);
+  margin: 0;
   padding-left: 1.1rem;
-}
-
-.late-explanation__sources {
-  color: var(--color-muted);
-  font-size: .85rem;
+  color: var(--ntext);
+  line-height: 1.5;
 }
 
 .late-explanation__form {
   margin-top: var(--space-3);
 }
 
-.late-explanation__form .button {
-  justify-self: start;
+.late-explanation__ask {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.late-explanation__ask input {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.late-explanation__thinking {
+  margin: var(--space-2) 0 0;
+  color: var(--ntext-muted);
+  font-size: .875rem;
+}
+
+.late-explanation__reply {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border-left: 3px solid var(--accent-strong);
+  background: var(--n2);
+}
+
+.late-explanation__question {
+  margin: 0;
+  color: var(--ntext-muted);
+  font-style: italic;
+}
+
+.late-explanation__note {
+  margin: 0;
+  font-size: .8125rem;
+  color: var(--ntext-subtle);
+}
+
+.late-explanation__facts {
+  display: grid;
+  gap: var(--space-1);
+  padding-left: 1.1rem;
+  color: var(--ntext-muted);
+  font-size: .875rem;
 }

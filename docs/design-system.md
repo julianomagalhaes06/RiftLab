@@ -171,6 +171,24 @@ sempre com contorno `accent` de 3 px.
   de escolha, comparação em cartões de item (1º em ouro, evidências sem o código da fonte na
   tela — ele fica na dica e para leitores de tela), avisos num "Como ler esta comparação" e a
   área "E se…" (outro objetivo e outro ouro) lado a lado.
+- **Comparação do modelo** (`features/study/StudyPanel.tsx` e `LateInsight.tsx`, 01/12/2026,
+  revisão com a skill ui-ux-pro-max — `progressive-disclosure`, `visual-hierarchy` e
+  `progressive-loading`): a tela mostra o dado; a metodologia fica num lugar só.
+  - Título "Comparação" com o selo `.chip` "Objetivo: X".
+  - Cada cartão traz posição, ícone, nome, a chance estimada em número grande (com a do padrão do
+    campeão em legenda) e no máximo uma marca: "sua escolha", "para o seu objetivo" (borda roxa),
+    "padrão do campeão" ou "mais comprado nesta situação".
+  - Abaixo do título do cartão, uma linha discreta com o ouro que falta e "comprado na partida";
+    depois, até dois motivos, e o resto em "+N motivos".
+  - "Quando você decidiu" vira uma linha com ícone de relógio.
+  - A explicação aparece sozinha. A pergunta livre mostra uma espera em texto e uma legenda
+    dizendo de onde veio a resposta; as fontes ficam na dica e para leitores de tela.
+  - Critério, origem do objetivo, resumo do modelo, referência herdada, motivos técnicos, nota da
+    pontuação e versões ficam no "Como ler esta comparação".
+  - No celular (≤ 480 px), a posição sai da vista: a ordem dos cartões já a mostra, e o leitor de
+    tela lê "1º".
+  - Em "Da Riot até esta análise", o título e a frase de abertura ficam à vista e os passos (com o
+    evento bruto em JSON) ficam em "Ver o caminho do dado, passo a passo".
 - **Assistente de objetivo** (`features/objectives/ObjectivePicker.tsx`): conversa no lugar do
   formulário. A pessoa escreve ou clica numa sugestão; o interpretador (regras ou o modelo local)
   propõe UMA das quatro prioridades e ela confirma; sem entender, pede para escolher uma opção.

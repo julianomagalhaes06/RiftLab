@@ -17,7 +17,8 @@ import { useItemName } from "../../shared/hooks/useItemName";
 import { ItemIcon } from "../../shared/ui/ItemIcon";
 import "../review/review.css";
 import { count } from "../../shared/text/count";
-import { CommitmentNote, LateExplanation, LateMarks, LateSummary } from "./LateInsight";
+import { CommitmentNote, LateChance, LateExplanation } from "./LateInsight";
+import { lateRole, lateSummaryText } from "./lateText";
 
 /**
  * Jornada de estudo de uma decisão (CC-304/305, docs/learning-design.md): escolher o
@@ -81,6 +82,74 @@ function reasonText(code: string): string {
   return REASON_TEXT[code] ?? `Motivo: ${code}`;
 }
 
+const COST_SOURCE = "candidates.remainingCost";
+const VISIBLE_REASONS = 2;
+
+/** Um cartão por item: posição, ícone, nome, chance e no máximo uma marca; até dois motivos à
+ * vista e o resto num "+N motivos". A fonte de cada motivo fica na dica e para leitores de tela. */
+function ComparisonCard({ candidate, late, chosen, historical, label }: {
+  candidate: AnalysisCandidate;
+  late: AnalysisResult["late"];
+  chosen: boolean;
+  historical: boolean;
+  label: string;
+}) {
+  const role = chosen
+    ? "sua escolha"
+    : candidate.isObjectivePick
+      ? "para o seu objetivo"
+      : lateRole(candidate, late);
+  const reasons = (candidate.explanations ?? []).filter((explanation) => explanation.source !== COST_SOURCE);
+  const visible = reasons.slice(0, VISIBLE_REASONS);
+  const more = reasons.slice(VISIBLE_REASONS);
+  const moved =
+    !late && candidate.baseRank != null && candidate.baseRank !== candidate.rank
+      ? candidate.baseRank > candidate.rank ? "subiu pelo objetivo" : "desceu pelo objetivo"
+      : null;
+  const meta = [
+    candidate.remainingCost > 0 ? `faltam ${candidate.remainingCost} de ouro` : null,
+    historical ? "comprado na partida" : null,
+    moved,
+  ].filter(Boolean);
+  const reasonItem = (explanation: { text: string; source: string }) => (
+    <li key={explanation.text} title={`Fonte: ${explanation.source}`}>
+      {explanation.text}<span className="sr-only"> Fonte: {explanation.source}</span>
+    </li>
+  );
+  const classes = [
+    "comparison-card",
+    candidate.rank === 1 ? "comparison-card--top" : "",
+    candidate.isObjectivePick ? "comparison-card--objective" : "",
+    chosen ? "comparison-list__item--chosen" : "",
+  ].filter(Boolean).join(" ");
+  return (
+    <li className={classes}>
+      <div className="comparison-card__head">
+        <span className="comparison-card__rank" aria-hidden="true">{candidate.rank}º</span>
+        <span className="comparison-card__slot"><ItemIcon itemId={candidate.itemId} /></span>
+        <span className="comparison-card__title">
+          <span className="sr-only">{candidate.rank}º. </span>
+          <strong className="comparison-card__name">{label}</strong>
+          {role ? (
+            <span className={`comparison-card__role${chosen ? " tag-chosen" : ""}${candidate.isObjectivePick && !chosen ? " comparison-card__role--objective" : ""}`}>
+              {role}
+            </span>
+          ) : null}
+        </span>
+        <LateChance candidate={candidate} late={late} />
+      </div>
+      {meta.length > 0 ? <p className="comparison-card__meta">{meta.join(" · ")}</p> : null}
+      {visible.length > 0 ? <ul className="comparison-card__evidence">{visible.map(reasonItem)}</ul> : null}
+      {more.length > 0 ? (
+        <details className="comparison-card__more">
+          <summary>+{more.length} {more.length === 1 ? "motivo" : "motivos"}</summary>
+          <ul className="comparison-card__evidence">{more.map(reasonItem)}</ul>
+        </details>
+      ) : null}
+    </li>
+  );
+}
+
 export function Comparison({ comparison, selectedItemId, historicalItemId, headingRef, objectiveSource, commitment }: {
   comparison: AnalysisResult | null;
   selectedItemId?: number | null;
@@ -96,31 +165,16 @@ export function Comparison({ comparison, selectedItemId, historicalItemId, headi
   const candidates: AnalysisCandidate[] = comparison.candidates ?? [];
   const reasons = comparison.support?.reasonCodes ?? [];
   const referenceSource = comparison.support?.referenceSource;
+  const objective = objectiveLabel(comparison.objective.priority);
   return (
-    <section className="section" aria-labelledby="comparison-heading">
-      <h3 id="comparison-heading" ref={headingRef} tabIndex={-1}>
-        Comparação
-      </h3>
-      <p className="muted">
-        Objetivo: {objectiveLabel(comparison.objective.priority)} ({objectiveSource ?? objectiveOrigin(comparison.objective)}) ·
-        Critério: {engineText(comparison.engine, referenceSource)}
-      </p>
-      {comparison.late ? <LateSummary late={comparison.late} /> : null}
+    <section className="section comparison" aria-labelledby="comparison-heading">
+      <div className="comparison__head">
+        <h3 id="comparison-heading" ref={headingRef} tabIndex={-1}>
+          Comparação
+        </h3>
+        <span className="chip">Objetivo: {objective}</span>
+      </div>
       <CommitmentNote commitment={commitment} />
-      {referenceSource ? (
-        <p className="muted" data-testid="reference-source">
-          {referenceSource.type === "INHERITED"
-            ? `Referência da popularidade: patch ${referenceSource.patch} (herdada; filtrada pelo catálogo desta decisão).`
-            : referenceSource.type === "OWN"
-              ? `Referência da popularidade: patch ${referenceSource.patch} (própria).`
-              : `Referência da popularidade do patch ${referenceSource.patch} não foi usada.`}
-        </p>
-      ) : null}
-      {comparison.engine === "RULES" && referenceSource?.type === "UNAVAILABLE" ? (
-        <ul className="muted" aria-label="Motivo da referência indisponível">
-          {reasons.map((code) => <li key={code}>{reasonText(code)}</li>)}
-        </ul>
-      ) : null}
       {candidates.length === 0 ? (
         <div className="notice notice--info" role="note">
           <p>Não há comparação disponível para esta decisão.</p>
@@ -139,73 +193,62 @@ export function Comparison({ comparison, selectedItemId, historicalItemId, headi
             </p>
           ) : null}
           <ol className="comparison-list">
-            {candidates.map((candidate) => {
-              const chosen = selectedItemId === candidate.itemId;
-              const historical = historicalItemId === candidate.itemId;
-              const moved =
-                candidate.baseRank != null && candidate.baseRank !== candidate.rank
-                  ? candidate.baseRank > candidate.rank
-                    ? "subiu pela prioridade do objetivo"
-                    : "desceu pela prioridade do objetivo"
-                  : null;
-              return (
-                <li key={candidate.itemId} className={`comparison-card${chosen ? " comparison-list__item--chosen" : ""}${candidate.rank === 1 ? " comparison-card--top" : ""}`}>
-                  <div className="comparison-card__head">
-                    <span className="comparison-card__rank" aria-hidden="true">{candidate.rank}º</span>
-                    <span className="comparison-card__slot"><ItemIcon itemId={candidate.itemId} /></span>
-                    <strong className="comparison-card__name">{candidate.rank}. {name(candidate)}</strong>
-                  </div>
-                  <LateMarks candidate={candidate} late={comparison.late} />
-                  {chosen || historical || moved ? (
-                    <p className="comparison-card__marks">
-                      {chosen ? <span className="tag-chosen">sua escolha</span> : null}
-                      {historical ? <span className="comparison-card__historical">compra feita na partida (histórico)</span> : null}
-                      {moved ? <span className="muted">{moved}</span> : null}
-                    </p>
-                  ) : null}
-                  {/* A fonte de cada evidência fica na dica (e para leitores de tela), sem código cru na tela. */}
-                  <ul className="comparison-card__evidence">
-                    {(candidate.explanations ?? []).map((explanation) => (
-                      <li key={explanation.text} title={`Fonte: ${explanation.source}`}>
-                        {explanation.text}<span className="sr-only"> Fonte: {explanation.source}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </li>
-              );
-            })}
+            {candidates.map((candidate) => (
+              <ComparisonCard
+                key={candidate.itemId}
+                candidate={candidate}
+                late={comparison.late}
+                chosen={selectedItemId === candidate.itemId}
+                historical={historicalItemId === candidate.itemId}
+                label={name(candidate)}
+              />
+            ))}
           </ol>
-          {reasons.map((code) => (
-            <p key={code} className="muted">
-              {reasonText(code)}
+          {historicalItemId != null ? (
+            <p className="comparison__footnote">
+              {!candidates.some((candidate) => candidate.itemId === historicalItemId)
+                ? "A compra feita na partida não está entre as alternativas mostradas. "
+                : ""}
+              A compra feita na partida não é um gabarito: é só o que aconteceu.
             </p>
-          ))}
+          ) : null}
         </>
       )}
       {comparison.late && candidates.length > 0 ? <LateExplanation analysisId={comparison.analysisId} /> : null}
-      {historicalItemId != null &&
-      !candidates.some((candidate) => candidate.itemId === historicalItemId) ? (
-        <p className="muted">A compra feita na partida não está entre as alternativas mostradas.</p>
-      ) : null}
-      <p className="muted">
-        {comparison.scoreNote ?? "Pontuações são relativas a esta decisão; não são probabilidades."} A compra
-        feita na partida não é um gabarito: é só o que aconteceu.
-      </p>
-      <details className="details">
-        <summary>Versões usadas</summary>
-        <ul>
-          <li>Catálogo: {comparison.versions.catalog}</li>
-          <li>Critério: {comparison.versions.ranking ?? comparison.engine}</li>
-          <li>Objetivo: {comparison.versions.objective ?? "—"}</li>
-          <li>Regras de itens: {comparison.versions.itemRules ?? "—"}</li>
-          <li>Modelo: {comparison.versions.model ?? "nenhum (baseline explícito)"}</li>
-          {comparison.versions.registryFallback === "ACTIVE_ARTIFACT_HASH_MISMATCH" ? (
-            <li>
-              Registro de modelos: a versão ativa foi recusada porque o arquivo não confere com o
-              hash registrado; a comparação usa o critério explícito acima.
+      <details className="how-to-read comparison__method">
+        <summary>Como ler esta comparação</summary>
+        <ul className="comparison__method-list">
+          <li>
+            Objetivo: {objective} ({objectiveSource ?? objectiveOrigin(comparison.objective)}).
+          </li>
+          <li>Critério: {engineText(comparison.engine, referenceSource)}.</li>
+          {comparison.late ? <li data-testid="late-summary">{lateSummaryText(comparison.late)}</li> : null}
+          {referenceSource ? (
+            <li data-testid="reference-source">
+              {referenceSource.type === "INHERITED"
+                ? `Referência da popularidade: patch ${referenceSource.patch} (herdada; filtrada pelo catálogo desta decisão).`
+                : referenceSource.type === "OWN"
+                  ? `Referência da popularidade: patch ${referenceSource.patch} (própria).`
+                  : `Referência da popularidade do patch ${referenceSource.patch} não foi usada.`}
             </li>
           ) : null}
+          {candidates.length > 0 ? reasons.map((code) => <li key={code}>{reasonText(code)}</li>) : null}
+          <li>{comparison.scoreNote ?? "Pontuações são relativas a esta decisão; não são probabilidades."}</li>
+          <li>A ordem usa o critério de referência disponível, não uma garantia do melhor item.</li>
         </ul>
+        {comparison.engine === "RULES" && referenceSource?.type === "UNAVAILABLE" ? (
+          <ul className="comparison__method-list" aria-label="Motivo da referência indisponível">
+            {reasons.map((code) => <li key={code}>{reasonText(code)}</li>)}
+          </ul>
+        ) : null}
+        <p className="comparison__versions">
+          Versões: catálogo {comparison.versions.catalog} · critério {comparison.versions.ranking ?? comparison.engine} ·
+          objetivo {comparison.versions.objective ?? "—"} · regras de itens {comparison.versions.itemRules ?? "—"} ·
+          modelo {comparison.versions.model ?? "nenhum (baseline explícito)"}.
+          {comparison.versions.registryFallback === "ACTIVE_ARTIFACT_HASH_MISMATCH"
+            ? " A versão ativa do registro de modelos foi recusada porque o arquivo não confere com o hash registrado; a comparação usa o critério explícito."
+            : ""}
+        </p>
       </details>
     </section>
   );

@@ -10,6 +10,7 @@ for (const width of [360, 1280]) {
     await mockApi(page);
     await page.goto(`/decisions/${DECISION_1}`);
     const trace = page.getByRole("region", { name: "Da Riot até esta análise" });
+    await trace.getByText("Ver o caminho do dado, passo a passo").click();
     await expect(trace.getByText(/1\.384 eventos registrados pela Riot/)).toBeVisible();
     await expect(trace.getByLabel("Evento bruto da Riot")).toContainText("oculto até a resposta");
     await expect(trace.getByText(/6\.450 de ouro acumulado/)).toBeVisible();

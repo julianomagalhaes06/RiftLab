@@ -36,11 +36,8 @@ function DirectAnalysis({ decisionId }: { decisionId: string }) {
       <h3 id="direct-analysis-heading">Análise da decisão</h3>
       <p>As alternativas para este momento, sem exercício. Objetivo inicial: equilíbrio.</p>
     </div>
-    <details className="how-to-read">
-      <summary>Como ler esta comparação</summary>
-      <p className="notice notice--info" role="note">A ordem usa o critério de referência disponível, não uma garantia do melhor item. Popularidade e compra histórica não são gabaritos.</p>
-      <GlossaryDisclosure />
-    </details>
+    {/* O "Como ler esta comparação" (critério, referência e versões) fica dentro da comparação. */}
+    <GlossaryDisclosure />
     {!result && !error ? <p role="status">Analisando as alternativas disponíveis…</p> : null}
     {stale ? <p role="status" className="sr-only">Analisando as alternativas deste momento…</p> : null}
     {error ? <ErrorNotice error={error} retryLabel="Tentar análise novamente" onRetry={() => { setFailure(null); setRetry((value) => value + 1); }} /> : null}

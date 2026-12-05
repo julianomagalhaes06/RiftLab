@@ -1,128 +1,139 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { api, type AnalysisCandidate, type AnalysisLate, type ExplanationResult } from "../../shared/api/client";
 import { ErrorNotice } from "../../shared/ui/ErrorNotice";
+import { GameIcon } from "../../shared/ui/GameIcon";
 import { formatGameTime } from "../matches/format";
 
 /**
- * Late game (CC-1504/1505): papéis de cada item na decisão, a explicação com fontes e, depois de
- * revelar, quando a escolha foi feita. Tudo vem do servidor; a tela só traduz.
+ * Late game (CC-1504/1505): chance de cada item, o porquê com fontes e, depois de revelar,
+ * quando a escolha foi feita. Tudo vem do servidor; a tela só traduz. Desde 01/12/2026 a tela
+ * mostra o dado e uma frase curta; a metodologia fica no "Como ler esta comparação".
  */
 
 const percent = (value: number | null | undefined) =>
   value == null ? null : `${Math.round(value * 100)}%`;
 
-/** "Padrão do campeão" e "esta partida pede", com a probabilidade e a do padrão. */
-export function LateMarks({ candidate, late }: { candidate: AnalysisCandidate; late?: AnalysisLate | null }) {
+/** Chance estimada nesta partida (número grande) e a do padrão do campeão (legenda). */
+export function LateChance({ candidate, late }: { candidate: AnalysisCandidate; late?: AnalysisLate | null }) {
   if (!late) return null;
   const now = percent(candidate.probability);
   const usual = percent(candidate.baseProbability);
+  if (!now && !usual) return null;
+  const shown = late.gatePassed ? now : usual;
   return (
-    <p className="comparison-card__marks late-marks">
-      {candidate.isDefault ? <span className="late-tag late-tag--default">padrão do campeão</span> : null}
-      {candidate.isDeviation ? (
-        <span className="late-tag late-tag--deviation">
-          {late.claimStrong ? "mais comprado nesta situação" : "vale considerar nesta situação"}
-        </span>
-      ) : null}
-      {now && usual ? (
-        <span className="muted">
-          {late.gatePassed ? `${now} nesta partida · ` : ""}
-          {usual} no padrão
-        </span>
-      ) : null}
-    </p>
+    <span
+      className="comparison-card__chance"
+      title="Chance estimada de jogadores de elo alto comprarem este item nesta situação, entre os itens plausíveis."
+    >
+      <strong>{shown}</strong>
+      <small>{late.gatePassed ? (usual ? `nesta partida · ${usual} no padrão` : "nesta partida") : "no padrão"}</small>
+    </span>
   );
 }
 
-export function LateSummary({ late }: { late: AnalysisLate }) {
+function Sentences({ result }: { result: ExplanationResult }) {
+  const titles = new Map((result.facts ?? []).map((fact) => [fact.id, fact.title]));
   return (
-    <p className="muted" data-testid="late-summary">
-      {late.ordinal}º item principal (botas fora da contagem) ·{" "}
-      {late.gatePassed
-        ? "modelo contextual aprovado no teste pré-registrado: a ordem considera a composição, os itens dos inimigos, o placar e quem matou você. Descreve o que jogadores compram nessa situação; não promete vitória"
-        : "sem modelo contextual aprovado para este patch: a ordem é o padrão do campeão nesta etapa"}
-      {late.sourcePatch ? ` · referência do patch ${late.sourcePatch}` : ""}
-      {late.championSupport > 0 ? ` · ${late.championSupport} decisões deste campeão nesta etapa` : ""}.
-    </p>
+    <ul className="late-explanation__answer">
+      {(result.sentences ?? []).map((sentence) => {
+        const sources = sentence.sources.map((id) => titles.get(id) ?? id).join("; ");
+        return (
+          <li key={sentence.text} title={`Fonte: ${sources}`}>
+            {sentence.text}<span className="sr-only"> Fonte: {sources}</span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
-/** Pergunte por quê: até 4 frases, cada uma com as fontes; os fatos ficam abertos para conferir. */
+function answerNote(result: ExplanationResult): string {
+  const codes = result.reasonCodes ?? [];
+  if (result.status === "SELECTED") return "Fatos escolhidos pelo modelo local, entre os desta decisão, para a sua pergunta.";
+  if (codes.includes("QUESTION_NOT_COVERED")) return "Nenhum fato desta decisão responde diretamente a essa pergunta. Este é o resumo dos fatos.";
+  if (codes.includes("TIMEOUT")) return "O modelo local não respondeu a tempo. Este é o resumo dos fatos.";
+  if (codes.includes("MODEL_DISABLED")) return "O modelo local está desligado. Este é o resumo dos fatos.";
+  return "O modelo local não conseguiu escolher os fatos. Este é o resumo dos fatos.";
+}
+
+/** Por que esta recomendação: o resumo dos fatos aparece sozinho; uma pergunta livre pede ao
+ * modelo local que escolha os fatos que respondem a ela (ele não redige texto). */
 export function LateExplanation({ analysisId }: { analysisId: string }) {
-  const [result, setResult] = useState<ExplanationResult | null>(null);
+  const [summary, setSummary] = useState<{ analysisId: string; result: ExplanationResult } | null>(null);
+  const [answer, setAnswer] = useState<{ question: string; result: ExplanationResult } | null>(null);
+  const [asking, setAsking] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const [busy, setBusy] = useState(false);
   const [question, setQuestion] = useState("");
 
-  async function ask(text: string | null) {
-    setBusy(true);
+  useEffect(() => {
+    const controller = new AbortController();
+    api.explainAnalysis(analysisId, null, controller.signal)
+      .then((result) => { if (!controller.signal.aborted) setSummary({ analysisId, result }); })
+      .catch(() => undefined); // sem resumo, a pergunta continua disponível
+    return () => controller.abort();
+  }, [analysisId]);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const text = question.trim();
+    if (!text) return;
+    setAsking(true);
     setError(null);
     try {
-      setResult(await api.explainAnalysis(analysisId, text));
+      setAnswer({ question: text, result: await api.explainAnalysis(analysisId, text) });
     } catch (caught) {
       setError(caught);
     } finally {
-      setBusy(false);
+      setAsking(false);
     }
   }
 
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    const text = question.trim();
-    if (text) void ask(text);
-  }
-
-  const titles = new Map((result?.facts ?? []).map((fact) => [fact.id, fact.title]));
+  const base = summary?.analysisId === analysisId ? summary.result : null;
+  const facts = (answer?.result ?? base)?.facts ?? [];
   return (
-    <section className="section late-explanation" aria-labelledby="late-explanation-heading" aria-busy={busy}>
+    <section className="section late-explanation" aria-labelledby="late-explanation-heading" aria-busy={asking}>
       <h4 id="late-explanation-heading">Por que esta recomendação?</h4>
-      {!result ? (
-        <button type="button" className="button button--secondary" disabled={busy} onClick={() => void ask(null)}>
-          {busy ? "Buscando os fatos…" : "Explicar com as fontes"}
-        </button>
-      ) : (
-        <>
-          <ul className="late-explanation__answer">
-            {(result.sentences ?? []).map((sentence) => (
-              <li key={sentence.text}>
-                {sentence.text}{" "}
-                <span className="late-explanation__sources">
-                  ({sentence.sources.map((id) => titles.get(id) ?? id).join("; ")})
-                </span>
+      {base ? <Sentences result={base} /> : <p className="muted" role="status">Juntando os fatos desta decisão…</p>}
+      <form className="field late-explanation__form" onSubmit={submit}>
+        <label htmlFor="late-question">Pergunte sobre esta decisão</label>
+        <div className="late-explanation__ask">
+          <input
+            id="late-question"
+            type="text"
+            maxLength={300}
+            value={question}
+            placeholder="Ex.: por que não um item de Resistência Mágica?"
+            onChange={(event) => setQuestion(event.target.value)}
+          />
+          <button type="submit" className="button" disabled={asking || !question.trim()}>
+            Perguntar
+          </button>
+        </div>
+      </form>
+      {asking ? (
+        <p className="late-explanation__thinking" role="status">
+          O modelo local está escolhendo os fatos que respondem à sua pergunta…
+        </p>
+      ) : null}
+      {answer && !asking ? (
+        <div className="late-explanation__reply" aria-live="polite">
+          <p className="late-explanation__question">“{answer.question}”</p>
+          <Sentences result={answer.result} />
+          <p className="late-explanation__note">{answerNote(answer.result)}</p>
+        </div>
+      ) : null}
+      {facts.length > 0 ? (
+        <details className="how-to-read">
+          <summary>Fatos considerados ({facts.length})</summary>
+          <ul className="late-explanation__facts">
+            {facts.map((fact) => (
+              <li key={fact.id}>
+                <strong>{fact.title}:</strong> {fact.text}
               </li>
             ))}
           </ul>
-          <p className="muted">
-            {result.provider === "LOCAL_MODEL"
-              ? "Texto escrito pelo modelo local e conferido contra os fatos abaixo."
-              : "Texto montado diretamente dos fatos abaixo."}
-          </p>
-          <details className="details">
-            <summary>Fatos usados ({(result.facts ?? []).length})</summary>
-            <ul>
-              {(result.facts ?? []).map((fact) => (
-                <li key={fact.id}>
-                  <strong>{fact.title}:</strong> {fact.text}
-                </li>
-              ))}
-            </ul>
-          </details>
-        </>
-      )}
-      <form className="field late-explanation__form" onSubmit={submit}>
-        <label htmlFor="late-question">Pergunte sobre esta decisão</label>
-        <input
-          id="late-question"
-          type="text"
-          maxLength={300}
-          value={question}
-          placeholder="Ex.: por que não um item de Resistência Mágica?"
-          onChange={(event) => setQuestion(event.target.value)}
-        />
-        <button type="submit" className="button" disabled={busy || !question.trim()}>
-          Perguntar
-        </button>
-      </form>
+        </details>
+      ) : null}
       {error ? <ErrorNotice error={error} /> : null}
     </section>
   );
@@ -138,28 +149,31 @@ type Commitment = {
 };
 
 const KIND_TEXT: Readonly<Record<string, string>> = {
-  FORCED: "Quando o item ficou pronto, a compra já estava decidida: nenhum outro item aproveitava o ouro já pago.",
-  SHARED: "Quando o item ficou pronto, ainda havia outro item que aproveitava os mesmos componentes.",
-  OPEN: "O item foi comprado inteiro de uma vez, sem componentes pagos antes.",
+  FORCED: "Já estava decidido: nenhum outro item aproveitava o ouro pago.",
+  SHARED: "Outro item ainda aproveitava os mesmos componentes.",
+  OPEN: "Comprado inteiro de uma vez, sem componentes antes.",
 };
 
-/** Depois de revelar: quando a escolha foi feita e quanto já estava pago ao terminar o item. */
+/** Depois de revelar: quando a escolha foi feita, numa linha (momento, caminho, quanto já estava pago). */
 export function CommitmentNote({ commitment }: { commitment?: Record<string, unknown> | null }) {
   if (!commitment) return null;
   const c = commitment as Commitment;
   const paid = percent(c.sharePaid ?? null);
+  const parts = [
+    c.anchorTimestampMs != null ? `decisão em ${formatGameTime(c.anchorTimestampMs)}` : null,
+    c.pathStartItemName && c.pathStartTimestampMs != null
+      ? `começou com ${c.pathStartItemName} em ${formatGameTime(c.pathStartTimestampMs)}`
+      : null,
+    c.completedAtMs != null ? `pronto em ${formatGameTime(c.completedAtMs)}` : null,
+    paid ? `${paid} já pago` : null,
+  ].filter(Boolean);
   return (
-    <div className="notice notice--info late-commitment" role="note" data-testid="commitment-note">
-      <p>
-        <strong>Quando a escolha foi feita.</strong>{" "}
-        {c.anchorTimestampMs != null ? `A decisão começa em ${formatGameTime(c.anchorTimestampMs)}` : "A decisão começa"}
-        {c.pathStartItemName && c.pathStartTimestampMs != null
-          ? `; o caminho começou com ${c.pathStartItemName} em ${formatGameTime(c.pathStartTimestampMs)}`
-          : ""}
-        {c.completedAtMs != null ? ` e o item ficou pronto em ${formatGameTime(c.completedAtMs)}` : ""}.
-        {paid ? ` Nesse instante, ${paid} do preço já estava pago em componentes.` : ""}
-      </p>
-      {c.kind && KIND_TEXT[c.kind] ? <p>{KIND_TEXT[c.kind]}</p> : null}
-    </div>
+    <p className="late-commitment" data-testid="commitment-note">
+      <GameIcon name="clock" size={18} />
+      <span>
+        <strong>Quando você decidiu:</strong> {parts.join(" · ")}.
+        {c.kind && KIND_TEXT[c.kind] ? <span className="late-commitment__kind"> {KIND_TEXT[c.kind]}</span> : null}
+      </span>
+    </p>
   );
 }

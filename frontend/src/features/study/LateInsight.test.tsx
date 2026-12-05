@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMockApi, json, type MockApi } from "../../test/mockApi";
-import { CommitmentNote, LateExplanation, LateMarks, LateSummary } from "./LateInsight";
+import { CommitmentNote, LateChance, LateExplanation } from "./LateInsight";
+import { lateRole, lateSummaryText } from "./lateText";
 
 const ANALYSIS = "33333333-3333-4333-8333-333333333333";
 const LATE = {
@@ -15,6 +16,17 @@ const LATE = {
   plausibleCandidates: 30,
   championSupport: 214,
 };
+const BASE = { rank: 1, score: 0.41, remainingCost: 3000, affordability: "UNKNOWN", evidenceCodes: [], tags: [], explanations: [] };
+const FACT = { id: "trigger:3033:m", kind: "TRIGGER", title: "Gatilho de Lembrete Mortal", text: "O time inimigo tem 3 campeões com cura no kit." };
+const SUMMARY = {
+  analysisId: ANALYSIS,
+  version: "explanation_v3",
+  provider: "RULES",
+  status: "DETERMINISTIC",
+  sentences: [{ text: FACT.text, sources: [FACT.id] }],
+  facts: [FACT],
+  reasonCodes: [],
+};
 
 let mock: MockApi;
 beforeEach(() => {
@@ -24,60 +36,61 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("LateInsight (CC-1504/1505)", () => {
-  it("marca o padrão e o desvio com as duas probabilidades", () => {
-    const base = { rank: 1, score: 0.41, remainingCost: 3000, affordability: "UNKNOWN", evidenceCodes: [], tags: [], explanations: [] };
-    const { rerender } = render(
-      <LateMarks late={LATE} candidate={{ ...base, itemId: 3033, probability: 0.41, baseProbability: 0.09, isDeviation: true, isDefault: false }} />,
-    );
-    expect(screen.getByText("mais comprado nesta situação")).toBeInTheDocument();
-    expect(screen.getByText("41% nesta partida · 9% no padrão")).toBeInTheDocument();
-    rerender(
-      <LateMarks late={{ ...LATE, claimStrong: false }} candidate={{ ...base, itemId: 3033, probability: 0.41, baseProbability: 0.09, isDeviation: true, isDefault: false }} />,
-    );
-    expect(screen.getByText("vale considerar nesta situação")).toBeInTheDocument();
-    rerender(
-      <LateMarks late={{ ...LATE, gatePassed: false }} candidate={{ ...base, itemId: 3031, probability: 0.5, baseProbability: 0.5, isDefault: true, isDeviation: false }} />,
-    );
-    expect(screen.getByText("padrão do campeão")).toBeInTheDocument();
-    expect(screen.getByText("50% no padrão")).toBeInTheDocument();
+  it("mostra a chance nesta partida e a do padrão, e um papel por item", () => {
+    const deviation = { ...BASE, itemId: 3033, probability: 0.41, baseProbability: 0.09, isDeviation: true, isDefault: false };
+    const { rerender } = render(<LateChance late={LATE} candidate={deviation} />);
+    expect(screen.getByText("41%")).toBeInTheDocument();
+    expect(screen.getByText("nesta partida · 9% no padrão")).toBeInTheDocument();
+    expect(lateRole(deviation, LATE)).toBe("mais comprado nesta situação");
+    expect(lateRole(deviation, { ...LATE, claimStrong: false })).toBe("vale considerar nesta situação");
+    const usual = { ...BASE, itemId: 3031, probability: 0.5, baseProbability: 0.5, isDefault: true, isDeviation: false };
+    rerender(<LateChance late={{ ...LATE, gatePassed: false }} candidate={usual} />);
+    expect(screen.getByText("50%")).toBeInTheDocument();
+    expect(screen.getByText("no padrão")).toBeInTheDocument();
+    expect(lateRole(usual, LATE)).toBe("padrão do campeão");
   });
 
-  it("resume a etapa e diz quando não há modelo aprovado", () => {
-    render(<LateSummary late={{ ...LATE, gatePassed: false }} />);
-    expect(screen.getByTestId("late-summary")).toHaveTextContent("5º item principal");
-    expect(screen.getByTestId("late-summary")).toHaveTextContent("sem modelo contextual aprovado");
+  it("resume a etapa e diz quando não há modelo aprovado (para o Como ler)", () => {
+    const text = lateSummaryText({ ...LATE, gatePassed: false });
+    expect(text).toContain("5º item principal");
+    expect(text).toContain("sem modelo contextual aprovado");
+    expect(text).toContain("214 decisões deste campeão");
   });
 
-  it("explica com as fontes e aceita uma pergunta", async () => {
-    const answer = {
-      analysisId: ANALYSIS,
-      version: "explanation_v1",
-      provider: "RULES",
-      status: "DETERMINISTIC",
-      sentences: [{ text: "O time inimigo tem 3 campeões com cura no kit.", sources: ["trigger:3033:m"] }],
-      facts: [{ id: "trigger:3033:m", kind: "TRIGGER", title: "Gatilho de Lembrete Mortal", text: "O time inimigo tem 3 campeões com cura no kit." }],
-      reasonCodes: ["MODEL_DISABLED"],
-    };
-    mock.on("POST", /\/explanation$/, () => json(200, answer));
-    render(<LateExplanation analysisId={ANALYSIS} />);
-    fireEvent.click(screen.getByRole("button", { name: "Explicar com as fontes" }));
-    expect(await screen.findByText("(Gatilho de Lembrete Mortal)")).toBeInTheDocument();
-    expect(screen.getByText("Texto montado diretamente dos fatos abaixo.")).toBeInTheDocument();
+  it("o resumo dos fatos aparece sozinho e a pergunta mostra os fatos escolhidos pelo modelo", async () => {
+    const selected = { ...SUMMARY, provider: "LOCAL_MODEL", status: "SELECTED" };
+    mock.on("POST", /\/explanation$/, (call) => json(200, (call.body as { question?: string })?.question ? selected : SUMMARY));
+    const { container } = render(<LateExplanation analysisId={ANALYSIS} />);
+    await waitFor(() => expect(container.querySelector(".late-explanation__answer")).not.toBeNull());
+    const summary = container.querySelector(".late-explanation__answer") as HTMLElement;
+    expect(within(summary).getByText(FACT.text).closest("li")).toHaveAttribute("title", "Fonte: Gatilho de Lembrete Mortal");
+    expect(screen.queryByRole("button", { name: "Explicar com as fontes" })).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Pergunte sobre esta decisão"), { target: { value: "por que não armadura?" } });
     fireEvent.click(screen.getByRole("button", { name: "Perguntar" }));
-    await waitFor(() => expect(mock.calls.filter((c) => c.path.endsWith("/explanation"))).toHaveLength(2));
-    expect(mock.calls.at(-1)?.body).toEqual({ question: "por que não armadura?" });
+    expect(await screen.findByText("“por que não armadura?”")).toBeInTheDocument();
+    expect(screen.getByText(/Fatos escolhidos pelo modelo local/)).toBeInTheDocument();
+    expect(mock.calls.filter((c) => c.path.endsWith("/explanation")).at(-1)?.body).toEqual({ question: "por que não armadura?" });
   });
 
-  it("depois de revelar, diz quando a escolha foi feita e quanto já estava pago", () => {
+  it("diz quando nenhum fato responde ou o modelo não respondeu", async () => {
+    const uncovered = { ...SUMMARY, reasonCodes: ["QUESTION_NOT_COVERED"] };
+    mock.on("POST", /\/explanation$/, (call) => json(200, (call.body as { question?: string })?.question ? uncovered : SUMMARY));
+    const { container } = render(<LateExplanation analysisId={ANALYSIS} />);
+    await waitFor(() => expect(container.querySelector(".late-explanation__answer")).not.toBeNull());
+    fireEvent.change(screen.getByLabelText("Pergunte sobre esta decisão"), { target: { value: "qual skin?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Perguntar" }));
+    expect(await screen.findByText(/Nenhum fato desta decisão responde/)).toBeInTheDocument();
+    await waitFor(() => expect(mock.calls.filter((c) => c.path.endsWith("/explanation"))).toHaveLength(2));
+  });
+
+  it("depois de revelar, diz numa linha quando a escolha foi feita e quanto já estava pago", () => {
     render(
       <CommitmentNote
         commitment={{ kind: "FORCED", sharePaid: 0.68, anchorTimestampMs: 680000, completedAtMs: 845000, pathStartItemName: "Adaga Serrilhada", pathStartTimestampMs: 700000 }}
       />,
     );
     const note = screen.getByTestId("commitment-note");
-    expect(note).toHaveTextContent("A decisão começa em 11:20; o caminho começou com Adaga Serrilhada em 11:40 e o item ficou pronto em 14:05.");
-    expect(note).toHaveTextContent("68% do preço já estava pago");
-    expect(note).toHaveTextContent("a compra já estava decidida");
+    expect(note).toHaveTextContent("Quando você decidiu: decisão em 11:20 · começou com Adaga Serrilhada em 11:40 · pronto em 14:05 · 68% já pago.");
+    expect(note).toHaveTextContent("Já estava decidido");
   });
 });

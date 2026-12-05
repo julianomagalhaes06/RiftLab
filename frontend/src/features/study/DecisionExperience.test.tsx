@@ -25,8 +25,8 @@ describe("Analisar como padrão, praticar opcionalmente", () => {
   it("compara diretamente com objetivo equilibrado sem criar tentativa ou exigir resposta", async () => {
     mock.on("POST", /^\/api\/v1\/analyses$/, () => json(201, result));
     open();
-    await screen.findByText("1. Gume do Infinito");
-    expect(screen.getByText("Faltam 2000 de ouro.")).toBeInTheDocument();
+    await screen.findByText("Gume do Infinito");
+    expect(screen.getByText(/faltam 2000 de ouro/)).toBeInTheDocument();
     expect(screen.queryByText(/Qual destas você compraria/)).not.toBeInTheDocument();
     expect(mock.callsTo("POST", /learning-attempts/)).toHaveLength(0);
     expect(mock.callsTo("POST", /^\/api\/v1\/analyses$/)[0].body).toEqual({ decisionId, objective: { priority: "BALANCED" } });
@@ -47,7 +47,7 @@ describe("Analisar como padrão, praticar opcionalmente", () => {
     open();
     await screen.findByText("Não há comparação disponível para esta decisão.");
     expect(screen.getByText("Não há regras de itens para o patch desta partida.")).toBeInTheDocument();
-    expect(screen.queryByText("1. Gume do Infinito")).not.toBeInTheDocument();
+    expect(screen.queryByText("Gume do Infinito")).not.toBeInTheDocument();
   });
 
   it("permite repetir uma análise que falhou", async () => {
@@ -57,7 +57,7 @@ describe("Analisar como padrão, praticar opcionalmente", () => {
     const retry = await screen.findByRole("button", { name: "Tentar análise novamente" });
     failed = false;
     fireEvent.click(retry);
-    await screen.findByText("1. Gume do Infinito");
+    await screen.findByText("Gume do Infinito");
     expect(mock.callsTo("POST", /^\/api\/v1\/analyses$/)).toHaveLength(2);
   });
 

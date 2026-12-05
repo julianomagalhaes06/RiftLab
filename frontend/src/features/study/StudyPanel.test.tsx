@@ -85,10 +85,11 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
     fireEvent.click(screen.getByRole("button", { name: /Revelar/ }));
     await screen.findByRole("heading", { name: "Comparação" });
     expect(screen.getByText("sua escolha")).toBeInTheDocument();
-    expect(screen.getByText(/compra feita na partida \(histórico\)/)).toBeInTheDocument();
-    expect(screen.getByText(/subiu pela prioridade do objetivo/)).toBeInTheDocument();
-    // A fonte de cada evidência fica na dica e no texto para leitores de tela, sem código cru visível.
-    expect(screen.getByText(/Fonte: candidates.remainingCost/)).toHaveClass("sr-only");
+    expect(screen.getByText(/comprado na partida/)).toBeInTheDocument();
+    expect(screen.getByText(/subiu pelo objetivo/)).toBeInTheDocument();
+    // O custo restante vira a linha discreta do cartão; nenhum código de fonte aparece na tela.
+    expect(screen.getByText(/faltam 1200 de ouro · comprado na partida|faltam 1200 de ouro/)).toBeInTheDocument();
+    expect(screen.queryByText("candidates.remainingCost")).toBeNull();
     expect(screen.getByText(/não são probabilidades/)).toBeInTheDocument();
   });
 
@@ -101,7 +102,7 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
     await screen.findByText("Thornmail");
     fireEvent.click(screen.getByRole("button", { name: /Revelar/ }));
     await screen.findByRole("heading", { name: "Comparação" });
-    expect(screen.getByText(/versão ativa foi recusada porque o arquivo não confere com o hash/)).toBeInTheDocument();
+    expect(screen.getByText(/versão ativa do registro de modelos foi recusada porque o arquivo não confere com o hash/)).toBeInTheDocument();
   });
   it("identifica a popularidade herdada pela versão e origem recebidas da API", async () => {
     const inherited = {

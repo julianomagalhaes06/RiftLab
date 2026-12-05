@@ -61,8 +61,8 @@ for (const locale of ["pt-BR", "en-US"]) {
       expect(answeredItemId).toBe(3031);
       expect(calls.count("POST /api/v1/learning-attempts/:id/reveal")).toBe(0);
       await page.getByRole("button", { name: "Revelar comparação" }).click();
-      await expect(page.getByText("1. Gume do Infinito", { exact: true })).toBeVisible();
-      await expect(page.getByText(/Faltam 150 de ouro/)).toBeVisible();
+      await expect(page.locator(".comparison-list").getByText("Gume do Infinito", { exact: true })).toBeVisible();
+      await expect(page.getByText(/faltam 150 de ouro/)).toBeVisible();
       await expect(page.locator(".comparison-list img")).toHaveAttribute("src", "https://ddragon.leagueoflegends.com/cdn/16.19.1/img/item/3031.png");
       await inventoryIcon.evaluate((image) => image.dispatchEvent(new Event("error")));
       await expect(page.locator("section[aria-labelledby='inventory-heading'] .item-icon").first()).toHaveAttribute("data-state", "fallback");
