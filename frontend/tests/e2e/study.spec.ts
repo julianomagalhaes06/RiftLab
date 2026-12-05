@@ -227,6 +227,11 @@ test("360 px: objetivo por texto, estudo, comparação e assistente sem rolagem 
   await expect(page.getByRole("link", { name: /Baixar HTML/ })).toHaveCount(0);
   await noHorizontalScroll(page);
   await page.screenshot({ path: `${evidence}/assistente-360.png` });
+  // O botão clicado sumiu e o foco voltou à caixa de texto; Esc fecha e devolve à bolinha.
+  await expect(assistant.getByLabel("Mensagem para o assistente")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(assistant).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Abrir assistente" })).toBeFocused();
 });
 
 test("teclado: texto → confirmar → escolher → responder → revelar, com foco visível em cada passo", async ({

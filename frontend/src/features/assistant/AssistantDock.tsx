@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import {
   api,
@@ -68,11 +68,28 @@ export function AssistantDock({ questionAnalysisId, objective, onObjective }: As
   const fab = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const log = useRef<HTMLOListElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
 
   useEffect(() => () => controller.current?.abort(), []);
   useEffect(() => {
     if (open) input.current?.focus();
   }, [open]);
+  // Esc fecha de qualquer lugar: um botão clicado fica desativado enquanto aplica e o foco
+  // escapa para a página, então o atalho não pode depender de o foco estar no painel.
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      fab.current?.focus();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
+  // Terminada a espera, se o foco saiu do painel (botão desativado), ele volta para a caixa de texto.
+  useEffect(() => {
+    if (open && busy === null && panel.current && !panel.current.contains(document.activeElement)) input.current?.focus();
+  }, [open, busy]);
   useEffect(() => {
     const element = log.current;
     if (element) element.scrollTop = element.scrollHeight;
@@ -164,13 +181,6 @@ export function AssistantDock({ questionAnalysisId, objective, onObjective }: As
     send(text);
   }
 
-  function onPanelKey(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === "Escape") {
-      event.stopPropagation();
-      close();
-    }
-  }
-
   const started = messages.some((message) => message.role === "user");
   // As quatro prioridades aparecem numa mensagem só: a última que as oferece (o "não entendi"
   // mais recente ou, sem ele, a saudação), para não repetir grupos iguais na conversa.
@@ -201,7 +211,7 @@ export function AssistantDock({ questionAnalysisId, objective, onObjective }: As
   return createPortal(
     <>
       {open ? (
-        <div id={panelId} className="assistant-panel" role="dialog" aria-modal="false" aria-labelledby={titleId} onKeyDown={onPanelKey}>
+        <div id={panelId} className="assistant-panel" role="dialog" aria-modal="false" aria-labelledby={titleId} ref={panel}>
           <div className="assistant-panel__head">
             <span className="assistant-panel__avatar" aria-hidden="true"><GameIcon name="chat" size={18} /></span>
             <div>

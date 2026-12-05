@@ -82,6 +82,12 @@ describe("Assistente da decisão", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sobrevivência" }));
     expect(await screen.findByText("Pronto: a comparação agora usa o objetivo Sobrevivência.")).toBeInTheDocument();
     expect(onObjective).toHaveBeenCalledWith({ priority: "SURVIVAL" });
+    // O botão clicado ficou desativado durante a espera: o foco volta à caixa de texto e o Esc,
+    // de qualquer lugar, fecha o chat e devolve o foco à bolinha.
+    expect(screen.getByLabelText("Mensagem para o assistente")).toHaveFocus();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Assistente" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Abrir assistente" })).toHaveFocus();
     expect(mock.callsTo("POST", /objectives\/interpret/)).toHaveLength(0);
   });
 });
