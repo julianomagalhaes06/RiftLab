@@ -67,6 +67,8 @@ describe("Assistente da decisão", () => {
     render(<AssistantDock questionAnalysisId={ANALYSIS} onObjective={onObjective} />);
     openWith("dano e vida ao mesmo tempo");
     expect(await screen.findByText(/não fala da compra\. O objetivo não mudou\./)).toBeInTheDocument();
+    // As prioridades passam da saudação para o "não entendi": um grupo só na conversa.
+    expect(screen.getAllByRole("button", { name: "Dano" })).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Responder como pergunta" }));
     expect(await screen.findByText("Nenhum fato desta decisão responde diretamente. Este é o resumo.")).toBeInTheDocument();
     expect(onObjective).not.toHaveBeenCalled();

@@ -172,6 +172,9 @@ export function AssistantDock({ questionAnalysisId, objective, onObjective }: As
   }
 
   const started = messages.some((message) => message.role === "user");
+  // As quatro prioridades aparecem numa mensagem só: a última que as oferece (o "não entendi"
+  // mais recente ou, sem ele, a saudação), para não repetir grupos iguais na conversa.
+  const lastFallback = messages.reduce<number | null>((last, message) => (message.role === "assistant" && message.kind === "fallback" ? message.id : last), null);
   const directOptions = canObjective ? (
     <div className="assistant-panel__direct" role="group" aria-label="Escolher o objetivo direto">
       {OBJECTIVES.map((option) => (
@@ -213,7 +216,7 @@ export function AssistantDock({ questionAnalysisId, objective, onObjective }: As
           <ol ref={log} className="objective-chat__log assistant-panel__log" aria-live="polite" aria-label="Conversa com o assistente">
             <li className="objective-chat__msg objective-chat__msg--assistant">
               <p>{greeting}</p>
-              {directOptions}
+              {lastFallback === null ? directOptions : null}
             </li>
             {messages.map((message) => (
               <li key={message.id} className={`objective-chat__msg objective-chat__msg--${message.role}`}>
@@ -244,7 +247,7 @@ export function AssistantDock({ questionAnalysisId, objective, onObjective }: As
                 ) : message.kind === "fallback" ? (
                   <>
                     <p>{message.text} O objetivo não mudou. Escolha uma opção ou escreva de outro jeito.</p>
-                    {directOptions}
+                    {message.id === lastFallback ? directOptions : null}
                     {canAsk ? (
                       <div className="objective-chat__actions">
                         <button type="button" className="button button--secondary" disabled={busy !== null} onClick={() => void ask(message.phrase)}>
