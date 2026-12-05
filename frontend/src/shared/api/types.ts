@@ -1245,6 +1245,34 @@ export interface components {
          * @enum {string}
          */
         BudgetSource: "UNKNOWN" | "FRAME_ESTIMATE" | "USER_PROVIDED";
+        /**
+         * CaseBreakdown
+         * @description Situações parecidas como dado: quantas decisões, qual situação, os itens mais comprados
+         *     (com a fração) e o item em foco, para a tela mostrar barras em vez da frase.
+         */
+        CaseBreakdown: {
+            focus?: components["schemas"]["CaseItemShare"] | null;
+            /** Items */
+            items?: components["schemas"]["CaseItemShare"][];
+            /** Sample */
+            sample: number;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "champion" | "role";
+            /** Situation */
+            situation: string;
+        };
+        /** CaseItemShare */
+        CaseItemShare: {
+            /** Itemid */
+            itemId: number;
+            /** Name */
+            name: string;
+            /** Share */
+            share: number;
+        };
         /** CatalogCurrent */
         CatalogCurrent: {
             /** Datadragonversion */
@@ -1766,6 +1794,7 @@ export interface components {
         };
         /** ExplanationFact */
         ExplanationFact: {
+            breakdown?: components["schemas"]["CaseBreakdown"] | null;
             /** Id */
             id: string;
             /**

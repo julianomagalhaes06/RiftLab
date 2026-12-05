@@ -337,61 +337,140 @@ fieldset legend {
   color: var(--ntext-subtle);
 }
 
-.late-explanation__answer {
+/* Por que esta recomendação (05/12/2026): blocos curtos com ícone e as situações parecidas em
+   barras, no lugar de frases longas em lista. */
+.late-why__grid {
   display: grid;
-  gap: var(--space-2);
-  margin: 0;
-  padding-left: 1.1rem;
-  color: var(--ntext);
-  line-height: 1.5;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-2);
 }
 
-.late-explanation__form {
-  margin-top: var(--space-3);
-}
-
-.late-explanation__ask {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.late-explanation__ask input {
-  flex: 1 1 16rem;
-  min-width: 0;
-}
-
-.late-explanation__thinking {
-  margin: var(--space-2) 0 0;
-  color: var(--ntext-muted);
-  font-size: .875rem;
-}
-
-.late-explanation__reply {
+.late-why__block {
+  container-type: inline-size;
   display: grid;
+  align-content: start;
   gap: var(--space-2);
-  margin-top: var(--space-3);
   padding: var(--space-3);
-  border-left: 3px solid var(--accent-strong);
+  border: 1px solid var(--nline);
+  border-radius: var(--radius-sm);
   background: var(--n2);
 }
 
-.late-explanation__question {
-  margin: 0;
-  color: var(--ntext-muted);
-  font-style: italic;
+.late-why__block--tip {
+  border-left: 3px solid var(--gold-deep);
 }
 
-.late-explanation__note {
+.late-why__label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   margin: 0;
-  font-size: .8125rem;
+  color: var(--ntext);
+  font-size: .875rem;
+  font-weight: 600;
+}
+
+.late-why__label svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.late-why__block--tip .late-why__label svg {
+  color: var(--gold-text);
+}
+
+.late-why__sub {
+  margin: calc(var(--space-1) * -1) 0 0;
   color: var(--ntext-subtle);
+  font-size: .8125rem;
 }
 
-.late-explanation__facts {
+.late-why__list {
   display: grid;
-  gap: var(--space-1);
+  gap: var(--space-2);
+  margin: 0;
   padding-left: 1.1rem;
   color: var(--ntext-muted);
   font-size: .875rem;
+  line-height: 1.5;
+}
+
+.late-why__text {
+  margin: 0;
+  color: var(--ntext-muted);
+  font-size: .875rem;
+  line-height: 1.5;
+}
+
+.share-bars {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.share-bars__row {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 9rem) minmax(48px, 1fr) 3rem;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ntext-muted);
+  font-size: .8125rem;
+}
+
+.share-bars__icon .item-icon,
+.share-bars__icon .item-icon img {
+  width: 28px;
+  height: 28px;
+}
+
+.share-bars__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.share-bars__track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--nline);
+  overflow: hidden;
+}
+
+.share-bars__fill {
+  --share: 0%; /* cada linha define a fração no estilo do elemento */
+  display: block;
+  width: var(--share);
+  height: 100%;
+  border-radius: 999px;
+  background: var(--nline-strong);
+}
+
+.share-bars__value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.share-bars__row.is-focus {
+  color: var(--ntext);
+  font-weight: 600;
+}
+
+.share-bars__row.is-focus .share-bars__fill {
+  background: var(--accent-strong);
+}
+
+/* Bloco estreito (celular): nome e porcentagem numa linha, barra embaixo, sem cortar o nome. */
+@container (max-width: 360px) {
+  .share-bars__row {
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    grid-template-areas: "icon name value" "icon track track";
+    row-gap: 4px;
+  }
+  .share-bars__icon { grid-area: icon; }
+  .share-bars__name { grid-area: name; white-space: normal; }
+  .share-bars__track { grid-area: track; }
+  .share-bars__value { grid-area: value; }
 }

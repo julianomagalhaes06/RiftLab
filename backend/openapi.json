@@ -759,6 +759,85 @@
         "title": "BudgetSource",
         "type": "string"
       },
+      "CaseBreakdown": {
+        "additionalProperties": false,
+        "description": "Situações parecidas como dado: quantas decisões, qual situação, os itens mais comprados\n(com a fração) e o item em foco, para a tela mostrar barras em vez da frase.",
+        "properties": {
+          "focus": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CaseItemShare"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CaseItemShare"
+            },
+            "maxItems": 3,
+            "title": "Items",
+            "type": "array"
+          },
+          "sample": {
+            "minimum": 1.0,
+            "title": "Sample",
+            "type": "integer"
+          },
+          "scope": {
+            "enum": [
+              "champion",
+              "role"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "situation": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Situation",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sample",
+          "scope",
+          "situation"
+        ],
+        "title": "CaseBreakdown",
+        "type": "object"
+      },
+      "CaseItemShare": {
+        "additionalProperties": false,
+        "properties": {
+          "itemId": {
+            "minimum": 0.0,
+            "title": "Itemid",
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "share": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Share",
+            "type": "number"
+          }
+        },
+        "required": [
+          "itemId",
+          "name",
+          "share"
+        ],
+        "title": "CaseItemShare",
+        "type": "object"
+      },
       "CatalogCurrent": {
         "additionalProperties": false,
         "properties": {
@@ -2130,6 +2209,16 @@
       "ExplanationFact": {
         "additionalProperties": false,
         "properties": {
+          "breakdown": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CaseBreakdown"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "maxLength": 120,
             "minLength": 1,

@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from riftlab.knowledge.base import Bm25, KnowledgeBase
@@ -32,9 +32,19 @@ class Fact:
     kind: str
     title: str
     text: str
+    # Só nas situações parecidas (CASE): amostra, situação e as porcentagens, para a tela.
+    breakdown: Mapping[str, Any] | None = field(default=None, compare=False, hash=False)
 
-    def to_payload(self) -> dict[str, str]:
-        return {"id": self.id, "kind": self.kind, "title": self.title, "text": self.text}
+    def to_payload(self) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "id": self.id,
+            "kind": self.kind,
+            "title": self.title,
+            "text": self.text,
+        }
+        if self.breakdown is not None:
+            payload["breakdown"] = dict(self.breakdown)
+        return payload
 
 
 def gather_facts(
@@ -104,7 +114,9 @@ def gather_facts(
     for candidate in focus:
         case = kb.case_fact(champion_id, role, ordinal, context, int(candidate["itemId"]), names)
         if case is not None:
-            facts.append(Fact(case["id"], "CASE", case["title"], case["text"]))
+            facts.append(
+                Fact(case["id"], "CASE", case["title"], case["text"], case.get("breakdown"))
+            )
     for candidate in focus:
         chunk = kb.chunks.get(f"item:{candidate['itemId']}")
         if chunk is not None:

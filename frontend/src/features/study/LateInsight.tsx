@@ -1,7 +1,8 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { api, type AnalysisCandidate, type AnalysisLate, type ExplanationResult } from "../../shared/api/client";
-import { ErrorNotice } from "../../shared/ui/ErrorNotice";
+import type { components } from "../../shared/api/types";
 import { GameIcon } from "../../shared/ui/GameIcon";
+import { ItemIcon } from "../../shared/ui/ItemIcon";
 import { formatGameTime } from "../matches/format";
 
 /**
@@ -9,6 +10,9 @@ import { formatGameTime } from "../matches/format";
  * quando a escolha foi feita. Tudo vem do servidor; a tela só traduz. Desde 01/12/2026 a tela
  * mostra o dado e uma frase curta; a metodologia fica no "Como ler esta comparação".
  */
+
+type ExplanationFact = components["schemas"]["ExplanationFact"];
+type CaseBreakdown = components["schemas"]["CaseBreakdown"];
 
 const percent = (value: number | null | undefined) =>
   value == null ? null : `${Math.round(value * 100)}%`;
@@ -31,110 +35,107 @@ export function LateChance({ candidate, late }: { candidate: AnalysisCandidate; 
   );
 }
 
-function Sentences({ result }: { result: ExplanationResult }) {
-  const titles = new Map((result.facts ?? []).map((fact) => [fact.id, fact.title]));
+type Explained = { text: string; sources: string[]; fact?: ExplanationFact };
+
+function sourceTitle(sentence: Explained): string {
+  return `Fonte: ${sentence.fact?.title ?? sentence.sources.join("; ")}`;
+}
+
+/** Situações parecidas como barras: ícone, nome, barra relativa ao mais comprado e a porcentagem;
+ * o item do cartão fica destacado (e entra no fim quando não está entre os três). */
+function CaseBars({ breakdown, title }: { breakdown: CaseBreakdown; title: string }) {
+  const rows = [...(breakdown.items ?? [])];
+  const focus = breakdown.focus;
+  if (focus && !rows.some((row) => row.itemId === focus.itemId)) rows.push(focus);
+  const top = Math.max(...rows.map((row) => row.share), 0.0001);
   return (
-    <ul className="late-explanation__answer">
-      {(result.sentences ?? []).map((sentence) => {
-        const sources = sentence.sources.map((id) => titles.get(id) ?? id).join("; ");
-        return (
-          <li key={sentence.text} title={`Fonte: ${sources}`}>
-            {sentence.text}<span className="sr-only"> Fonte: {sources}</span>
+    <div className="late-why__block" title={`Fonte: ${title}`}>
+      <p className="late-why__label">
+        <GameIcon name="users" size={16} />
+        Em {breakdown.sample} partidas parecidas
+      </p>
+      <p className="late-why__sub">
+        {breakdown.situation} · {breakdown.scope === "champion" ? "deste campeão" : "da mesma rota"}
+      </p>
+      <ul className="share-bars">
+        {rows.map((row) => (
+          <li key={row.itemId} className={focus?.itemId === row.itemId ? "share-bars__row is-focus" : "share-bars__row"}>
+            <span className="share-bars__icon"><ItemIcon itemId={row.itemId} /></span>
+            <span className="share-bars__name">{row.name}</span>
+            <span className="share-bars__track" aria-hidden="true">
+              <span className="share-bars__fill" style={{ "--share": `${(row.share / top) * 100}%` } as CSSProperties} />
+            </span>
+            <span className="share-bars__value">{percent(row.share)}</span>
           </li>
-        );
-      })}
-    </ul>
+        ))}
+      </ul>
+    </div>
   );
 }
 
-function answerNote(result: ExplanationResult): string {
-  const codes = result.reasonCodes ?? [];
-  if (result.status === "SELECTED") return "Fatos escolhidos pelo modelo local, entre os desta decisão, para a sua pergunta.";
-  if (codes.includes("QUESTION_NOT_COVERED")) return "Nenhum fato desta decisão responde diretamente a essa pergunta. Este é o resumo dos fatos.";
-  if (codes.includes("TIMEOUT")) return "O modelo local não respondeu a tempo. Este é o resumo dos fatos.";
-  if (codes.includes("MODEL_DISABLED")) return "O modelo local está desligado. Este é o resumo dos fatos.";
-  return "O modelo local não conseguiu escolher os fatos. Este é o resumo dos fatos.";
-}
-
-/** Por que esta recomendação: o resumo dos fatos aparece sozinho; uma pergunta livre pede ao
- * modelo local que escolha os fatos que respondem a ela (ele não redige texto). */
+/** Por que esta recomendação: três blocos curtos (o que pesou nesta partida, partidas parecidas
+ * em barras e uma dica), montados dos fatos da decisão. Perguntas vão para o assistente. */
 export function LateExplanation({ analysisId }: { analysisId: string }) {
   const [summary, setSummary] = useState<{ analysisId: string; result: ExplanationResult } | null>(null);
-  const [answer, setAnswer] = useState<{ question: string; result: ExplanationResult } | null>(null);
-  const [asking, setAsking] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-  const [question, setQuestion] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
     api.explainAnalysis(analysisId, null, controller.signal)
       .then((result) => { if (!controller.signal.aborted) setSummary({ analysisId, result }); })
-      .catch(() => undefined); // sem resumo, a pergunta continua disponível
+      .catch(() => undefined); // sem resumo, a comparação continua completa
     return () => controller.abort();
   }, [analysisId]);
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    const text = question.trim();
-    if (!text) return;
-    setAsking(true);
-    setError(null);
-    try {
-      setAnswer({ question: text, result: await api.explainAnalysis(analysisId, text) });
-    } catch (caught) {
-      setError(caught);
-    } finally {
-      setAsking(false);
-    }
+  const result = summary?.analysisId === analysisId ? summary.result : null;
+  if (!result) {
+    return (
+      <section className="section late-why" aria-labelledby="late-why-heading">
+        <h4 id="late-why-heading">Por que esta recomendação?</h4>
+        <p className="muted" role="status">Juntando os fatos desta decisão…</p>
+      </section>
+    );
   }
-
-  const base = summary?.analysisId === analysisId ? summary.result : null;
-  const facts = (answer?.result ?? base)?.facts ?? [];
+  const facts = new Map((result.facts ?? []).map((fact) => [fact.id, fact]));
+  const sentences: Explained[] = (result.sentences ?? []).map((sentence) => ({
+    ...sentence,
+    fact: facts.get(sentence.sources[0]),
+  }));
+  const triggers = sentences.filter((sentence) => sentence.fact?.kind === "TRIGGER");
+  const similar = sentences.find((sentence) => sentence.fact?.kind === "CASE");
+  const tip = sentences.find((sentence) => sentence.fact?.kind === "CARD");
+  const headline = sentences.find((sentence) => sentence.fact?.kind === "ANALYSIS");
   return (
-    <section className="section late-explanation" aria-labelledby="late-explanation-heading" aria-busy={asking}>
-      <h4 id="late-explanation-heading">Por que esta recomendação?</h4>
-      {base ? <Sentences result={base} /> : <p className="muted" role="status">Juntando os fatos desta decisão…</p>}
-      <form className="field late-explanation__form" onSubmit={submit}>
-        <label htmlFor="late-question">Pergunte sobre esta decisão</label>
-        <div className="late-explanation__ask">
-          <input
-            id="late-question"
-            type="text"
-            maxLength={300}
-            value={question}
-            placeholder="Ex.: por que não um item de Resistência Mágica?"
-            onChange={(event) => setQuestion(event.target.value)}
-          />
-          <button type="submit" className="button" disabled={asking || !question.trim()}>
-            Perguntar
-          </button>
-        </div>
-      </form>
-      {asking ? (
-        <p className="late-explanation__thinking" role="status">
-          O modelo local está escolhendo os fatos que respondem à sua pergunta…
-        </p>
-      ) : null}
-      {answer && !asking ? (
-        <div className="late-explanation__reply" aria-live="polite">
-          <p className="late-explanation__question">“{answer.question}”</p>
-          <Sentences result={answer.result} />
-          <p className="late-explanation__note">{answerNote(answer.result)}</p>
-        </div>
-      ) : null}
-      {facts.length > 0 ? (
-        <details className="how-to-read">
-          <summary>Fatos considerados ({facts.length})</summary>
-          <ul className="late-explanation__facts">
-            {facts.map((fact) => (
-              <li key={fact.id}>
-                <strong>{fact.title}:</strong> {fact.text}
-              </li>
-            ))}
-          </ul>
-        </details>
-      ) : null}
-      {error ? <ErrorNotice error={error} /> : null}
+    <section className="section late-why" aria-labelledby="late-why-heading">
+      <h4 id="late-why-heading">Por que esta recomendação?</h4>
+      <div className="late-why__grid">
+        {triggers.length > 0 ? (
+          <div className="late-why__block">
+            <p className="late-why__label"><GameIcon name="crosshair" size={16} />O que pesou nesta partida</p>
+            <ul className="late-why__list">
+              {triggers.map((sentence) => (
+                <li key={sentence.text} title={sourceTitle(sentence)}>
+                  {sentence.text}<span className="sr-only"> {sourceTitle(sentence)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        {similar?.fact?.breakdown ? (
+          <CaseBars breakdown={similar.fact.breakdown} title={similar.fact.title} />
+        ) : similar ? (
+          <div className="late-why__block" title={sourceTitle(similar)}>
+            <p className="late-why__label"><GameIcon name="users" size={16} />Em partidas parecidas</p>
+            <p className="late-why__text">{similar.text}</p>
+          </div>
+        ) : null}
+        {tip ? (
+          <div className="late-why__block late-why__block--tip" title={sourceTitle(tip)}>
+            <p className="late-why__label"><GameIcon name="book" size={16} />Dica</p>
+            <p className="late-why__text">{tip.text}</p>
+          </div>
+        ) : null}
+        {triggers.length === 0 && !similar && !tip && headline ? <p className="late-why__text">{headline.text}</p> : null}
+      </div>
     </section>
   );
 }

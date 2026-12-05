@@ -74,6 +74,13 @@ def test_cases_keep_only_cells_with_minimum_sample(tmp_path: Path):
     assert (
         fact is not None and "Em 20 decisões parecidas" in fact["text"] and "100%" in fact["text"]
     )
+    assert fact["breakdown"] == {  # os mesmos números da frase, como dado para as barras
+        "sample": 20,
+        "scope": "champion",
+        "situation": fact["text"].split("(")[1].split(")")[0],
+        "items": [{"itemId": 20, "name": "Item X", "share": 1.0}],
+        "focus": {"itemId": 20, "name": "Item X", "share": 1.0},
+    }
     assert "card:antiheal" in kb.chunks
 
 

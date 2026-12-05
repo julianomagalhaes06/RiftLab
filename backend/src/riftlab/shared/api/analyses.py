@@ -176,11 +176,29 @@ class ExplanationRequest(CamelModel):
     question: str | None = Field(default=None, min_length=1, max_length=300)
 
 
+class CaseItemShare(CamelModel):
+    item_id: int = Field(ge=0)
+    name: str = Field(min_length=1, max_length=120)
+    share: float = Field(ge=0, le=1)
+
+
+class CaseBreakdown(CamelModel):
+    """Situações parecidas como dado: quantas decisões, qual situação, os itens mais comprados
+    (com a fração) e o item em foco, para a tela mostrar barras em vez da frase."""
+
+    sample: int = Field(ge=1)
+    scope: Literal["champion", "role"]
+    situation: str = Field(min_length=1, max_length=200)
+    items: list[CaseItemShare] = Field(default_factory=list, max_length=3)
+    focus: CaseItemShare | None = None
+
+
 class ExplanationFact(CamelModel):
     id: str = Field(min_length=1, max_length=120)
     kind: Literal["ANALYSIS", "TRIGGER", "CARD", "CASE", "ITEM", "ABILITY"]
     title: str = Field(min_length=1, max_length=200)
     text: str = Field(min_length=1, max_length=2000)
+    breakdown: CaseBreakdown | None = None
 
 
 class ExplanationSentence(CamelModel):
@@ -205,6 +223,8 @@ class ExplanationResult(CamelModel):
 
 __all__ = [
     "MINIMUM_ANALYSIS_REASON_CODES",
+    "CaseBreakdown",
+    "CaseItemShare",
     "ExplanationFact",
     "ExplanationRequest",
     "ExplanationResult",

@@ -354,6 +354,21 @@ class KnowledgeBase:
                 "title": f"Situações parecidas ({label})",
                 "text": f"Em {n} decisões parecidas {label} como {ordinal}º item principal "
                 f"({situation}), os mais comprados foram {listed}.{focus}",
+                # Os mesmos números em forma de dado: a tela desenha barras em vez da frase.
+                "breakdown": {
+                    "sample": n,
+                    "scope": scope,
+                    "situation": situation,
+                    "items": [
+                        {"itemId": i, "name": self.item_name(i, names.get(i)), "share": c / n}
+                        for i, c in top
+                    ],
+                    "focus": {
+                        "itemId": item_id,
+                        "name": self.item_name(item_id, names.get(item_id)),
+                        "share": share,
+                    },
+                },
             }
         return None
 

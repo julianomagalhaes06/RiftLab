@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMockApi, json, type MockApi } from "../../test/mockApi";
 import { CommitmentNote, LateChance, LateExplanation } from "./LateInsight";
@@ -57,30 +57,49 @@ describe("LateInsight (CC-1504/1505)", () => {
     expect(text).toContain("214 decisões deste campeão");
   });
 
-  it("o resumo dos fatos aparece sozinho e a pergunta mostra os fatos escolhidos pelo modelo", async () => {
-    const selected = { ...SUMMARY, provider: "LOCAL_MODEL", status: "SELECTED" };
-    mock.on("POST", /\/explanation$/, (call) => json(200, (call.body as { question?: string })?.question ? selected : SUMMARY));
-    const { container } = render(<LateExplanation analysisId={ANALYSIS} />);
-    await waitFor(() => expect(container.querySelector(".late-explanation__answer")).not.toBeNull());
-    const summary = container.querySelector(".late-explanation__answer") as HTMLElement;
-    expect(within(summary).getByText(FACT.text).closest("li")).toHaveAttribute("title", "Fonte: Gatilho de Lembrete Mortal");
-    expect(screen.queryByRole("button", { name: "Explicar com as fontes" })).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Pergunte sobre esta decisão"), { target: { value: "por que não armadura?" } });
-    fireEvent.click(screen.getByRole("button", { name: "Perguntar" }));
-    expect(await screen.findByText("“por que não armadura?”")).toBeInTheDocument();
-    expect(screen.getByText(/Fatos escolhidos pelo modelo local/)).toBeInTheDocument();
-    expect(mock.calls.filter((c) => c.path.endsWith("/explanation")).at(-1)?.body).toEqual({ question: "por que não armadura?" });
-  });
-
-  it("diz quando nenhum fato responde ou o modelo não respondeu", async () => {
-    const uncovered = { ...SUMMARY, reasonCodes: ["QUESTION_NOT_COVERED"] };
-    mock.on("POST", /\/explanation$/, (call) => json(200, (call.body as { question?: string })?.question ? uncovered : SUMMARY));
-    const { container } = render(<LateExplanation analysisId={ANALYSIS} />);
-    await waitFor(() => expect(container.querySelector(".late-explanation__answer")).not.toBeNull());
-    fireEvent.change(screen.getByLabelText("Pergunte sobre esta decisão"), { target: { value: "qual skin?" } });
-    fireEvent.click(screen.getByRole("button", { name: "Perguntar" }));
-    expect(await screen.findByText(/Nenhum fato desta decisão responde/)).toBeInTheDocument();
-    await waitFor(() => expect(mock.calls.filter((c) => c.path.endsWith("/explanation"))).toHaveLength(2));
+  it("mostra o porquê em blocos: o que pesou, partidas parecidas em barras e uma dica", async () => {
+    const caseFact = {
+      id: "case:role:4:cura:3065",
+      kind: "CASE",
+      title: "Situações parecidas (da mesma rota)",
+      text: "Em 200 decisões parecidas da mesma rota como 4º item principal (inimigos com cura), os mais comprados foram Dança da Morte (8%), Presságio de Randuin (6%), Ampulheta de Zhonya (6%). Semblante Espiritual apareceu em 5%.",
+      breakdown: {
+        sample: 200,
+        scope: "role",
+        situation: "inimigos com cura",
+        items: [
+          { itemId: 6333, name: "Dança da Morte", share: 0.08 },
+          { itemId: 3143, name: "Presságio de Randuin", share: 0.06 },
+          { itemId: 3157, name: "Ampulheta de Zhonya", share: 0.06 },
+        ],
+        focus: { itemId: 3065, name: "Semblante Espiritual", share: 0.05 },
+      },
+    };
+    const card = { id: "card:hp_vs_burst", kind: "CARD", title: "Vida contra explosão", text: "Vida aumenta o dano necessário para abater você." };
+    const analysis = { id: "analysis:summary", kind: "ANALYSIS", title: "Resultado", text: "Para esta partida, o 4º item principal mais indicado é Semblante Espiritual (23%)." };
+    mock.on("POST", /\/explanation$/, () => json(200, {
+      ...SUMMARY,
+      sentences: [
+        { text: analysis.text, sources: [analysis.id] },
+        { text: FACT.text, sources: [FACT.id] },
+        { text: card.text, sources: [card.id] },
+        { text: caseFact.text, sources: [caseFact.id] },
+      ],
+      facts: [analysis, FACT, card, caseFact],
+    }));
+    render(<LateExplanation analysisId={ANALYSIS} />);
+    expect(await screen.findByText("O que pesou nesta partida")).toBeInTheDocument();
+    expect(screen.getByText(FACT.text).closest("li")).toHaveAttribute("title", "Fonte: Gatilho de Lembrete Mortal");
+    expect(screen.getByText("Em 200 partidas parecidas")).toBeInTheDocument();
+    expect(screen.getByText("inimigos com cura · da mesma rota")).toBeInTheDocument();
+    const focus = screen.getByText("Semblante Espiritual").closest("li") as HTMLElement;
+    expect(focus).toHaveClass("is-focus");
+    expect(within(focus).getByText("5%")).toBeInTheDocument();
+    expect(screen.getByText("Dica")).toBeInTheDocument();
+    // O resumo repetiria o cartão do 1º item, e a frase longa virou barras.
+    expect(screen.queryByText(analysis.text)).not.toBeInTheDocument();
+    expect(screen.queryByText(caseFact.text)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Pergunte sobre esta decisão")).not.toBeInTheDocument();
   });
 
   it("depois de revelar, diz numa linha quando a escolha foi feita e quanto já estava pago", () => {
