@@ -122,12 +122,12 @@ test.describe("Demonstração ponta a ponta na stack real", () => {
     // Estudo (CC-304/305): escolher antes de revelar; sem custo nem histórico antes.
     await page.getByRole("button", { name: "Confirmar objetivo e começar" }).click();
     await expect(page.getByLabel("Item Composto Sintético")).toBeVisible();
-    await expect(page.locator("body")).not.toContainText(/Faltam \d+ de ouro|histórico/);
+    await expect(page.locator("body")).not.toContainText(/[Ff]altam \d+ de ouro|histórico|comprado na partida/);
     await page.getByLabel("Item Composto Sintético").check();
     await page.getByRole("button", { name: "Responder" }).click();
     await page.getByRole("button", { name: "Revelar comparação" }).click();
     await expect(page.getByRole("heading", { name: "Comparação" })).toBeVisible();
-    await expect(page.getByText("Faltam 150 de ouro para completar o item.")).toBeVisible();
+    await expect(page.getByText(/faltam 150 de ouro/)).toBeVisible();
     await expect(page.getByText(/comprado na partida/)).toBeVisible();
     await expect(page.locator(".comparison-list .tag-chosen")).toBeVisible();
     await expect(page.getByText("Objetivo: Sobrevivência", { exact: true })).toBeVisible();
