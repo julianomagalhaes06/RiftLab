@@ -1,40 +1,54 @@
 import { useEffect, useRef, useState } from "react";
-import { api, reportUrl, type AnalysisResult } from "../../shared/api/client";
+import { api, type AnalysisResult, type ObjectiveForm } from "../../shared/api/client";
 import { ErrorNotice } from "../../shared/ui/ErrorNotice";
 import { useRouter } from "../../shared/router/context";
 import { GlossaryDisclosure } from "../review/components/GlossaryDisclosure";
 import { GameIcon } from "../../shared/ui/GameIcon";
 import { useSlowWait } from "../../shared/hooks/useSlowWait";
-import { Comparison, Reanalysis, Scenario, StudyPanel } from "./StudyPanel";
+import { AssistantDock } from "../assistant/AssistantDock";
+import { objectiveLabel, objectiveOrigin } from "../objectives/objectiveText";
+import { Comparison, Scenario, StudyPanel } from "./StudyPanel";
 
-/** Ao trocar de momento, a comparação anterior fica até a nova chegar (sem esvaziar o painel) e só
- * esmaece numa espera longa. Cada visita a um momento usa uma chave de idempotência nova; tentar de
- * novo reaproveita a da visita. */
+/** Ao trocar de momento ou de objetivo, a comparação anterior fica até a nova chegar (sem esvaziar
+ * o painel) e só esmaece numa espera longa. Cada visita (momento + objetivo) usa uma chave de
+ * idempotência nova; tentar de novo reaproveita a da visita. O objetivo muda pelo assistente. */
 function DirectAnalysis({ decisionId }: { decisionId: string }) {
-  const [loaded, setLoaded] = useState<{ decisionId: string; result: AnalysisResult } | null>(null);
-  const [failure, setFailure] = useState<{ decisionId: string; error: unknown } | null>(null);
+  const [objective, setObjective] = useState<ObjectiveForm>({ priority: "BALANCED" });
+  const visitKey = `${decisionId}|${objective.priority}|${objective.parserVersion ?? ""}`;
+  const [loaded, setLoaded] = useState<{ visitKey: string; result: AnalysisResult } | null>(null);
+  const [failure, setFailure] = useState<{ visitKey: string; error: unknown } | null>(null);
   const [retry, setRetry] = useState(0);
-  const visit = useRef<{ decisionId: string; requestKey: string } | null>(null);
+  const visit = useRef<{ visitKey: string; requestKey: string } | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (visit.current?.decisionId !== decisionId) visit.current = { decisionId, requestKey: crypto.randomUUID() };
+    if (visit.current?.visitKey !== visitKey) visit.current = { visitKey, requestKey: crypto.randomUUID() };
     const { requestKey } = visit.current;
     const controller = new AbortController();
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]);
-    api.createObjectiveAnalysis(decisionId, { priority: "BALANCED" }, requestKey, signal)
-      .then((data) => { if (!controller.signal.aborted) setLoaded({ decisionId, result: data }); })
-      .catch((caught: unknown) => { if (!controller.signal.aborted) setFailure({ decisionId, error: caught }); });
+    api.createObjectiveAnalysis(decisionId, objective, requestKey, signal)
+      .then((data) => { if (!controller.signal.aborted) setLoaded({ visitKey, result: data }); })
+      .catch((caught: unknown) => { if (!controller.signal.aborted) setFailure({ visitKey, error: caught }); });
     return () => controller.abort();
-  }, [decisionId, retry]);
-  const current = loaded?.decisionId === decisionId ? loaded.result : null;
-  const error = failure?.decisionId === decisionId ? failure.error : null;
+  }, [decisionId, objective, visitKey, retry]);
+  // Trocar de momento volta ao objetivo equilibrado (cada decisão começa do zero).
+  const [objectiveDecision, setObjectiveDecision] = useState(decisionId);
+  if (objectiveDecision !== decisionId) {
+    setObjectiveDecision(decisionId);
+    setObjective({ priority: "BALANCED" });
+  }
+  const current = loaded?.visitKey === visitKey ? loaded.result : null;
+  const error = failure?.visitKey === visitKey ? failure.error : null;
   const stale = !current && !error ? loaded?.result ?? null : null;
   const result = current ?? stale;
-  const slow = useSlowWait(stale !== null, decisionId);
+  const slow = useSlowWait(stale !== null, visitKey);
+  const applyObjective = async (next: ObjectiveForm) => {
+    setObjective(next);
+    return `Pronto: a comparação agora usa o objetivo ${objectiveLabel(next.priority)}.`;
+  };
   return <section className="surface match-panel study-panel" aria-labelledby="direct-analysis-heading" aria-busy={!current && !error} data-waiting={slow}>
     <div className="study-panel__head">
       <h3 id="direct-analysis-heading">Análise da decisão</h3>
-      <p>As alternativas para este momento, sem exercício. Objetivo inicial: equilíbrio.</p>
+      <p>As alternativas para este momento, sem exercício. Para mudar o objetivo ou perguntar algo, use o assistente.</p>
     </div>
     {/* O "Como ler esta comparação" (critério, referência e versões) fica dentro da comparação. */}
     <GlossaryDisclosure />
@@ -42,18 +56,17 @@ function DirectAnalysis({ decisionId }: { decisionId: string }) {
     {stale ? <p role="status" className="sr-only">Analisando as alternativas deste momento…</p> : null}
     {error ? <ErrorNotice error={error} retryLabel="Tentar análise novamente" onRetry={() => { setFailure(null); setRetry((value) => value + 1); }} /> : null}
     {result && !error ? <>
-      <Comparison comparison={result} headingRef={heading} objectiveSource="padrão equilibrado da análise" />
-      {/* E se...: outro ouro ou outro objetivo, cada um num cartão; a comparação acima não muda.
-          Os cartões são da análise mostrada: trocar de momento os zera (key). */}
-      <div className="what-if" key={result.analysisId}>
-        <Reanalysis decisionId={result.decisionId} comparison={result} />
+      <Comparison comparison={result} headingRef={heading} objectiveSource={objectiveOrigin(result.objective)} />
+      {/* E se...: outro ouro; o objetivo muda pelo assistente. Trocar de momento zera o cartão (key). */}
+      <div className="what-if what-if--single" key={result.analysisId}>
         <Scenario decisionId={result.decisionId} comparison={result} />
       </div>
-      <div className="actions study-panel__downloads">
-        <a className="button button--secondary" href={reportUrl(result.analysisId, "html")} download>Baixar análise HTML</a>
-        <a className="button button--secondary" href={reportUrl(result.analysisId, "json")} download>Baixar análise JSON</a>
-      </div>
     </> : null}
+    <AssistantDock
+      questionAnalysisId={result?.late && (result.candidates ?? []).length > 0 ? result.analysisId : null}
+      objective={objective}
+      onObjective={applyObjective}
+    />
   </section>;
 }
 

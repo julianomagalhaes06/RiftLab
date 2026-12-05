@@ -29,7 +29,7 @@ credenciais, dados identificáveis de jogadores e volumes do banco continuam loc
 
 A interface distingue recomendação disponível, suporte limitado, estado incompatível e evidência insuficiente. Ouro estimado e ouro informado manualmente têm identificação própria.
 
-**Analisar partida** é o modo padrão da tela de decisão: não exige adivinhar um item nem cria tentativa de aprendizagem. **Praticar decisão** é uma experiência separada e opcional, também acessível por `?mode=practice`, que preserva a escolha antes da revelação. Depois de ver uma comparação, use outra decisão para praticar sem influência. A análise direta começa com objetivo equilibrado e permite reanalisar com outra prioridade; popularidade e compra histórica não são apresentadas como garantia do melhor item.
+**Analisar partida** é o modo padrão da tela de decisão: não exige adivinhar um item nem cria tentativa de aprendizagem. **Praticar decisão** é uma experiência separada e opcional, também acessível por `?mode=practice`, que preserva a escolha antes da revelação. Depois de ver uma comparação, use outra decisão para praticar sem influência. A análise direta começa com objetivo equilibrado e o assistente (bolinha no canto da tela) troca a prioridade ou responde perguntas sobre a decisão; popularidade e compra histórica não são apresentadas como garantia do melhor item.
 
 ## Escopo inicial
 

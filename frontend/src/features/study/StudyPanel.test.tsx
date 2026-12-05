@@ -261,7 +261,7 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
       budget: { gold: 1500, source: "USER_PROVIDED" },
     });
   });
-  it("reanalisar com objetivo de texto confirmado cria análise separada e mantém a comparação", async () => {
+  it("depois de revelar, o assistente interpreta outro objetivo e responde a nova ordem sem trocar a comparação", async () => {
     mock.on("POST", /^\/api\/v1\/learning-attempts$/, () => json(201, attempt()));
     mock.on("POST", /\/reveal$/, () => json(200, attempt({ status: "REVEALED", analysisId: COMPARISON.analysisId, comparison: COMPARISON, historicalItemId: 3031 })));
     mock.on("POST", /^\/api\/v1\/objectives\/interpret$/, () =>
@@ -273,20 +273,26 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
     render(<StudyPanel decisionId={DECISION} />);
     fireEvent.click(screen.getByRole("button", { name: /Confirmar objetivo/ }));
     await screen.findByText("Thornmail");
+    // Antes de revelar não há assistente: perguntar entregaria a resposta do exercício.
+    expect(screen.queryByRole("button", { name: "Abrir assistente" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Revelar/ }));
-    await screen.findByRole("heading", { name: "Reanalisar com outro objetivo" });
-    fireEvent.change(screen.getByLabelText(/descreva em uma frase/), { target: { value: "quero bater mais" } });
-    fireEvent.click(screen.getByRole("button", { name: "Interpretar texto" }));
+    await screen.findByRole("heading", { name: "Comparação" });
+    expect(screen.queryByRole("heading", { name: "Reanalisar com outro objetivo" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Abrir assistente" }));
+    fireEvent.change(screen.getByLabelText("Mensagem para o assistente"), { target: { value: "quero bater mais" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
     fireEvent.click(await screen.findByRole("button", { name: "Usar este objetivo" }));
-    fireEvent.click(screen.getByRole("button", { name: "Reanalisar" }));
-    await screen.findByText(/Nova análise — objetivo Dano \(de texto confirmado \(interpretador rules_v1\)\)/);
+    expect(await screen.findByText("Com o objetivo Dano, a ordem seria: 1. Infinity Edge · 2. Thornmail. A sua comparação não muda.")).toBeInTheDocument();
     expect(mock.callsTo("POST", /^\/api\/v1\/analyses$/)[0].body).toEqual({
       decisionId: DECISION,
       objective: { priority: "DAMAGE", parserVersion: "rules_v1" },
     });
     expect(screen.getByRole("heading", { name: "Comparação" })).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole("dialog", { name: "Assistente" }), { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Assistente" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Abrir assistente" })).toHaveFocus();
   });
-  it("depois da comparação: reflexão uma vez, links de exportação e julgamento com abstenção", async () => {
+  it("depois da comparação: reflexão uma vez, sem downloads crus e julgamento com abstenção", async () => {
     mock.on("POST", /^\/api\/v1\/learning-attempts$/, () => json(201, attempt()));
     mock.on("POST", /\/reveal$/, () => json(200, attempt({ status: "REVEALED", analysisId: COMPARISON.analysisId, comparison: COMPARISON, historicalItemId: 3031 })));
     mock.on("POST", /\/reflection$/, () =>
@@ -307,9 +313,8 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
     expect(screen.getByText("<b>mais magos</b>")).toBeInTheDocument(); // texto, não HTML
     expect(mock.callsTo("POST", /\/reflection$/)[0].body).toEqual({ reflection: "<b>mais magos</b>" });
 
-    const html = screen.getByRole("link", { name: /Baixar HTML/ });
-    expect(html).toHaveAttribute("href", `/api/v1/analyses/${COMPARISON.analysisId}/report?format=html&attemptId=${ATTEMPT}`);
-    expect(screen.getByRole("link", { name: /Baixar JSON/ })).toHaveAttribute("download");
+    // Os downloads HTML/JSON saíram da tela (05/12/2026); o relatório continua na API.
+    expect(screen.queryByRole("link", { name: /Baixar (HTML|JSON)/ })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByText("Avaliação de revisor (opcional)"));
     fireEvent.change(screen.getByLabelText("Nota"), { target: { value: "abstain" } });

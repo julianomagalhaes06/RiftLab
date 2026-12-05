@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 
 /**
@@ -64,12 +63,13 @@ test.describe("Roteiro da demonstração (stack de demonstração semeada)", () 
 
   test("relatório exportado abre sem rede e não traz identificadores", async ({ page }) => {
     await openDecision(page, "DEMO-0009");
+    const revealResponse = page.waitForResponse((response) => /\/learning-attempts\/[^/]+\/reveal$/.test(new URL(response.url()).pathname));
     await revealByForm(page);
-    const [download] = await Promise.all([
-      page.waitForEvent("download"),
-      page.getByRole("link", { name: /Baixar HTML/ }).click(),
-    ]);
-    const html = await readFile(await download.path(), "utf-8");
+    const revealed = (await (await revealResponse).json()) as { analysisId: string; attemptId: string };
+    // Sem botão de download na decisão (05/12/2026): o relatório continua na API e em "Ver relatório".
+    const report = await page.request.get(`/api/v1/analyses/${revealed.analysisId}/report?format=html&attemptId=${revealed.attemptId}`);
+    expect(report.ok()).toBe(true);
+    const html = await report.text();
     expect(html).toContain("default-src 'none'");
     expect(html).not.toContain("<script");
     expect(html).not.toContain("DEMO-0009");

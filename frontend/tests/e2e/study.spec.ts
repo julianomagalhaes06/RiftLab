@@ -52,7 +52,7 @@ async function noHorizontalScroll(page: Page) {
   expect(widths.document).toBeLessThanOrEqual(widths.viewport);
 }
 
-test("texto confirmado → estudo → comparação → reflexão → relatório, sem rede externa", async ({ page }) => {
+test("texto confirmado → estudo → comparação → reflexão → assistente, sem rede externa", async ({ page }) => {
   const external = await blockExternal(page);
   const api = await mockApi(page);
   await page.goto(decisionUrl);
@@ -88,17 +88,17 @@ test("texto confirmado → estudo → comparação → reflexão → relatório,
   await page.getByRole("button", { name: "Registrar reflexão" }).click();
   await expect(page.getByText(/Sua reflexão registrada/)).toBeFocused();
 
-  // O download real (arquivo salvo e aberto) é coberto pelo real-stack; aqui, link e conteúdo.
-  const htmlLink = page.getByRole("link", { name: /Baixar HTML/ });
-  await expect(htmlLink).toHaveAttribute("download", "");
-  const href = (await htmlLink.getAttribute("href")) ?? "";
-  expect(href).toMatch(/\/report\?format=html&attemptId=/);
-  const report = await page.evaluate(async (url) => (await fetch(url)).text(), href);
-  expect(report).toContain("Relatório de análise de compra");
-  await expect(page.getByRole("link", { name: "Baixar JSON" })).toHaveAttribute(
-    "href",
-    /\/report\?format=json&attemptId=/,
-  );
+  // Downloads crus saíram da decisão (05/12/2026); o relatório segue na API (real-stack cobre).
+  await expect(page.getByRole("link", { name: /Baixar (HTML|JSON)/ })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Reanalisar com outro objetivo" })).toHaveCount(0);
+  // O assistente acompanha a rolagem: continua na tela no fim da página.
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await page.getByRole("button", { name: "Abrir assistente" }).click();
+  const assistant = page.getByRole("dialog", { name: "Assistente" });
+  await expect(assistant.getByLabel("Mensagem para o assistente")).toBeFocused();
+  await page.screenshot({ path: `${evidence}/assistente-1280.png` });
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Abrir assistente" })).toBeFocused();
 
   const created = api.calls.indexOf("POST /api/v1/learning-attempts");
   expect(created).toBeGreaterThan(api.calls.indexOf("POST /api/v1/objectives/interpret"));
@@ -193,7 +193,7 @@ test("erro ao revelar: mensagem acessível e nova tentativa", async ({ page }) =
   expect(reveals).toBe(1);
 });
 
-test("360 px: objetivo por texto, estudo, comparação, reanálise e exportação sem rolagem horizontal", async ({
+test("360 px: objetivo por texto, estudo, comparação e assistente sem rolagem horizontal", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 780 });
@@ -216,14 +216,17 @@ test("360 px: objetivo por texto, estudo, comparação, reanálise e exportaçã
   await expect(page.getByRole("heading", { name: "Comparação" })).toBeVisible();
   await noHorizontalScroll(page);
 
-  await page.locator("#reanalysis-text").fill("prefiro aguentar o burst do que bater mais");
-  await page.getByRole("button", { name: "Interpretar texto" }).last().click();
-  await page.getByRole("button", { name: "Usar este objetivo" }).click();
-  await page.getByRole("button", { name: "Reanalisar" }).click();
-  await expect(page.getByText(/Nova análise — objetivo Sobrevivência \(de texto confirmado/)).toBeVisible();
-  await expect(page.getByRole("link", { name: /Baixar HTML/ })).toBeVisible();
+  await page.getByRole("button", { name: "Abrir assistente" }).click();
+  const assistant = page.getByRole("dialog", { name: "Assistente" });
+  await assistant.getByLabel("Mensagem para o assistente").fill("prefiro aguentar o burst do que bater mais");
+  await assistant.getByRole("button", { name: "Enviar" }).click();
+  await assistant.getByRole("button", { name: "Usar este objetivo" }).click();
+  await expect(assistant.getByText(/Com o objetivo Sobrevivência, a ordem seria: 1\./)).toBeVisible();
+  const panel = await assistant.boundingBox();
+  expect(panel && panel.x >= 0 && panel.x + panel.width <= 360).toBe(true);
+  await expect(page.getByRole("link", { name: /Baixar HTML/ })).toHaveCount(0);
   await noHorizontalScroll(page);
-  await page.screenshot({ path: `${evidence}/comparacao-reanalise-360.png`, fullPage: true });
+  await page.screenshot({ path: `${evidence}/assistente-360.png` });
 });
 
 test("teclado: texto → confirmar → escolher → responder → revelar, com foco visível em cada passo", async ({

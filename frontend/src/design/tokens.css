@@ -87,6 +87,7 @@
   --win-tint-soft: rgba(61, 214, 140, .10);
   --loss-tint-soft: rgba(242, 102, 122, .10);
   --shadow-soft: rgb(0 0 0 / .16);
+  --shadow-float: rgb(0 0 0 / .45); /* elemento flutuante (assistente da decisão) */
   --toast-shadow: rgb(0 0 0 / .55);
   --sheen: rgb(255 255 255 / .38);
   --sheen-soft: rgb(255 255 255 / .14);

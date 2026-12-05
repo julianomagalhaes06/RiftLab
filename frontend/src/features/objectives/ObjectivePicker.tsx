@@ -4,7 +4,7 @@ import {
   type ObjectiveForm,
   type ObjectiveInterpretation,
 } from "../../shared/api/client";
-import { OBJECTIVES, TEXT_LIMIT, objectiveLabel, objectiveOrigin } from "./objectiveText";
+import { NEEDS_INPUT_TEXT, OBJECTIVES, PROVIDER_TEXT, TEXT_LIMIT, objectiveLabel, objectiveOrigin } from "./objectiveText";
 import "./objective-chat.css";
 
 /**
@@ -15,19 +15,6 @@ import "./objective-chat.css";
  */
 
 const CLIENT_TIMEOUT_MS = 16000;
-
-const PROVIDER_TEXT: Readonly<Record<string, string>> = {
-  RULES: "regras fixas, sem modelo de linguagem",
-  LOCAL_MODEL: "modelo de linguagem local",
-};
-
-const NEEDS_INPUT_TEXT: Readonly<Record<string, string>> = {
-  TIMEOUT: "A interpretação demorou demais.",
-  PROVIDER_ERROR: "O interpretador não respondeu.",
-  INVALID_MODEL_OUTPUT: "O interpretador devolveu uma resposta fora do formato aceito.",
-  AMBIGUOUS_OR_OUT_OF_SCOPE:
-    "O texto cita mais de uma prioridade sem dizer qual vem primeiro, só exclui opções ou não fala da compra.",
-};
 
 interface Props {
   idPrefix: string;

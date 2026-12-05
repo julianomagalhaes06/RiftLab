@@ -387,7 +387,7 @@
 .how-to-read > summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-weight: 600; font-size: .875rem; cursor: pointer; }
 .how-to-read[open] > summary { margin-bottom: 8px; }
 
-.comparison-list > .comparison-card { display: grid; gap: 10px; align-content: start; padding: 16px; border: 1px solid var(--nline); border-radius: var(--radius-sm); background: var(--n2); }
+.comparison-list > .comparison-card { container-type: inline-size; display: grid; gap: 10px; align-content: start; padding: 16px; border: 1px solid var(--nline); border-radius: var(--radius-sm); background: var(--n2); }
 .comparison-list > .comparison-card--top { border-color: var(--gold-deep); background: linear-gradient(180deg, var(--gold-surface), var(--n2) 60%); }
 .comparison-card__head { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
 .comparison-card__rank { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid var(--nline2); border-radius: 50%; color: var(--ntext-muted); font: 600 .8125rem var(--font-display); }
@@ -417,6 +417,7 @@
 .what-if { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 20px; }
 .what-if > .section { margin: 0; padding: 16px; border: 1px solid var(--nline); border-radius: var(--radius-sm); background: var(--n1); }
 .what-if > .section h4 { margin-top: 0; }
+.what-if--single { grid-template-columns: minmax(0, 1fr); max-width: 560px; }
 .study-panel__downloads { justify-content: flex-end; margin-top: 16px; }
 
 @media (max-width: 900px) {
@@ -495,4 +496,14 @@
 @media (max-width: 480px) {
   .comparison-card__head { grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; }
   .comparison-card__rank { display: none; }
+}
+
+/* Sub-motivos de inelegibilidade em linguagem humana, ao lado do motivo (05/12/2026). */
+.reasons__detail { color: var(--ntext-subtle); }
+
+/* Cartão estreito (3 colunas no computador): a chance desce para a linha de baixo, para o nome
+   do item não quebrar no meio da palavra (05/12/2026). */
+@container (max-width: 440px) {
+  .comparison-card__head { grid-template-columns: auto auto minmax(0, 1fr); }
+  .comparison-card__chance { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 8px; justify-items: start; text-align: left; }
 }

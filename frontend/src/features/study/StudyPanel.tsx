@@ -10,7 +10,8 @@ import {
 } from "../../shared/api/client";
 import { ErrorNotice } from "../../shared/ui/ErrorNotice";
 import { ObjectivePicker } from "../objectives/ObjectivePicker";
-import { ExportLinks, Reflection, ReviewerFeedback } from "../reports/AfterComparison";
+import { Reflection, ReviewerFeedback } from "../reports/AfterComparison";
+import { AssistantDock } from "../assistant/AssistantDock";
 import { objectiveLabel, objectiveOrigin } from "../objectives/objectiveText";
 import { GlossaryDisclosure } from "../review/components/GlossaryDisclosure";
 import { useItemName } from "../../shared/hooks/useItemName";
@@ -318,63 +319,6 @@ export function Scenario({ decisionId, comparison }: { decisionId: string; compa
  * Reanalisar com outro objetivo (UC03): a nova análise aparece separada e a comparação
  * anterior continua na tela; falha ou timeout da interpretação não a apagam.
  */
-export function Reanalysis({ decisionId, comparison }: { decisionId: string; comparison: AnalysisResult | null }) {
-  const name = useItemName();
-  const [objective, setObjective] = useState<ObjectiveForm>(
-    comparison?.objective ?? { priority: "BALANCED" },
-  );
-  const [result, setResult] = useState<AnalysisResult | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-  if (!comparison || (comparison.candidates ?? []).length === 0) {
-    return null;
-  }
-  return (
-    <section className="section" aria-labelledby="reanalysis-heading">
-      <h4 id="reanalysis-heading">Reanalisar com outro objetivo</h4>
-      <p className="muted">
-        A nova análise fica separada; a comparação acima não muda. O objetivo só reordena as
-        alternativas legais pelos atributos do catálogo.
-      </p>
-      <ObjectivePicker idPrefix="reanalysis" value={objective} onChange={setObjective} />
-      <div className="actions">
-        <button
-          type="button"
-          className="button button--secondary"
-          disabled={busy}
-          onClick={() => {
-            setBusy(true);
-            setError(null);
-            api
-              .createObjectiveAnalysis(decisionId, objective, crypto.randomUUID())
-              .then(setResult)
-              .catch(setError)
-              .finally(() => setBusy(false));
-          }}
-        >
-          Reanalisar
-        </button>
-      </div>
-      {error ? <ErrorNotice error={error} /> : null}
-      {result ? (
-        <>
-          <p className="muted">
-            Nova análise — objetivo {objectiveLabel(result.objective.priority)} (
-            {objectiveOrigin(result.objective)}):
-          </p>
-          <ol className="comparison-list">
-            {(result.candidates ?? []).map((candidate) => (
-              <li key={candidate.itemId}>
-                <span className="item-with-icon"><ItemIcon itemId={candidate.itemId} /><span>{candidate.rank}. {name(candidate)}</span></span>
-              </li>
-            ))}
-          </ol>
-        </>
-      ) : null}
-    </section>
-  );
-}
-
 /** Progresso local descritivo (CC-505): contagens, sem nota nem estimativa de habilidade. */
 function Progress() {
   const [progress, setProgress] = useState<LearningProgress | null>(null);
@@ -595,10 +539,24 @@ export function StudyPanel({ decisionId }: { decisionId: string }) {
       {error ? <ErrorNotice error={error} /> : null}
       {revealed ? <Comparison comparison={attempt.comparison ?? null} selectedItemId={attempt.selectedItemId} historicalItemId={attempt.historicalItemId} headingRef={comparisonHeading} commitment={attempt.commitment} /> : null}
       {revealed ? <Scenario decisionId={decisionId} comparison={attempt.comparison ?? null} /> : null}
-      {revealed ? <Reanalysis decisionId={decisionId} comparison={attempt.comparison ?? null} /> : null}
+
       {revealed ? <Reflection attempt={attempt} onSaved={setAttempt} /> : null}
-      {revealed ? <ExportLinks attempt={attempt} /> : null}
+
       {revealed ? <ReviewerFeedback attempt={attempt} /> : null}
+      {/* Assistente só depois de revelar: perguntar antes entregaria a resposta do exercício. */}
+      {revealed && attempt.comparison && (attempt.comparison.candidates ?? []).length > 0 ? (
+        <AssistantDock
+          questionAnalysisId={attempt.comparison.late ? attempt.comparison.analysisId : null}
+          objective={attempt.objective ?? undefined}
+          onObjective={async (next) => {
+            const other = await api.createObjectiveAnalysis(decisionId, next, crypto.randomUUID());
+            const order = (other.candidates ?? []).slice(0, 3).map((candidate) => `${candidate.rank}. ${name(candidate)}`);
+            return order.length > 0
+              ? `Com o objetivo ${objectiveLabel(next.priority)}, a ordem seria: ${order.join(" · ")}. A sua comparação não muda.`
+              : `Com o objetivo ${objectiveLabel(next.priority)}, não há alternativas para comparar.`;
+          }}
+        />
+      ) : null}
     </section>
   );
 }

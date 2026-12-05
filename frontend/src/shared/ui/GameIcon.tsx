@@ -16,6 +16,8 @@ const PATHS = {
   sword: <><path d="M14 4h6v6L9 21l-2-2-2 2-2-2 2-2-2-2L14 4Z" /></>,
   map: <><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z" /><path d="M9 4v14M15 6v14" /></>,
   arrow: <path d="M5 12h14M13 6l6 6-6 6" />,
+  chat: <><path d="M4 5h16v11H9l-5 4V5Z" /><path d="M8 9.5h8M8 12.5h5" /></>,
+  close: <path d="M6 6l12 12M18 6 6 18" />,
 } as const;
 
 export type GameIconName = keyof typeof PATHS;

@@ -181,16 +181,31 @@ sempre com contorno `accent` de 3 px.
   - Abaixo do título do cartão, uma linha discreta com o ouro que falta e "comprado na partida";
     depois, até dois motivos, e o resto em "+N motivos".
   - "Quando você decidiu" vira uma linha com ícone de relógio.
-  - A explicação aparece sozinha. A pergunta livre mostra uma espera em texto e uma legenda
-    dizendo de onde veio a resposta; as fontes ficam na dica e para leitores de tela.
+  - "Por que esta recomendação?" (05/12/2026) em até três blocos lado a lado (empilham no
+    celular): **O que pesou nesta partida** (os gatilhos), **Em N partidas parecidas** (barras com
+    ícone, nome e porcentagem; o item do cartão em roxo) e **Dica** (borda dourada). A frase de
+    resumo sai quando há blocos, porque repete o cartão do 1º item. As fontes ficam na dica e
+    para leitores de tela. Não há mais pergunta nem "Fatos considerados" aqui.
   - Critério, origem do objetivo, resumo do modelo, referência herdada, motivos técnicos, nota da
     pontuação e versões ficam no "Como ler esta comparação".
   - No celular (≤ 480 px), a posição sai da vista: a ordem dos cartões já a mostra, e o leitor de
     tela lê "1º".
   - Em "Da Riot até esta análise", o título e a frase de abertura ficam à vista e os passos (com o
     evento bruto em JSON) ficam em "Ver o caminho do dado, passo a passo".
+- **Assistente da decisão** (`features/assistant/AssistantDock.tsx`, 05/12/2026): bolinha fixa
+  que acompanha a rolagem (canto inferior direito; no computador com a palavra "Assistente", no
+  celular só o círculo de 56 px acima das abas). Abre um chat não modal (Esc fecha e o foco volta
+  à bolinha), renderizado no `body` para ficar acima de painéis e rodapé. Faz duas coisas:
+  trocar o objetivo (na Análise, a própria comparação é refeita; no Praticar, só depois de
+  revelar, o chat mostra a nova ordem e a comparação revelada não muda) e responder perguntas
+  sobre a decisão de late game (frases com "?" ou que começam com "por que", "qual", "vale" etc.).
+  As sugestões aparecem só antes da primeira mensagem; as quatro prioridades ficam dentro da
+  saudação e da mensagem de "não entendi". Substitui o cartão "Reanalisar com outro objetivo" e a
+  caixa "Pergunte sobre esta decisão". Os botões "Baixar HTML/JSON" e o bloco "Detalhes técnicos"
+  saíram da decisão; o relatório segue em "Ver relatório" (Minhas decisões) e na API, e os
+  sub-motivos de inelegibilidade aparecem em linguagem humana ao lado do motivo.
 - **Assistente de objetivo** (`features/objectives/ObjectivePicker.tsx`): conversa no lugar do
-  formulário. A pessoa escreve ou clica numa sugestão; o interpretador (regras ou o modelo local)
+  formulário, antes de começar a praticar. A pessoa escreve ou clica numa sugestão; o interpretador (regras ou o modelo local)
   propõe UMA das quatro prioridades e ela confirma; sem entender, pede para escolher uma opção.
   As quatro prioridades seguem como escolha direta (rádios com cara de botão). A LLM só traduz o
   objetivo; nunca recomenda item nem mexe em preço ou atributo.

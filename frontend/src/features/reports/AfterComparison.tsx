@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
   api,
-  reportUrl,
   type FeedbackResult,
   type LearningAttempt,
 } from "../../shared/api/client";
@@ -84,29 +83,6 @@ export function Reflection({
         </div>
       )}
       {error ? <ErrorNotice error={error} /> : null}
-    </section>
-  );
-}
-
-export function ExportLinks({ attempt }: { attempt: LearningAttempt }) {
-  if (!attempt.analysisId) {
-    return null;
-  }
-  return (
-    <section className="section" aria-labelledby="export-heading">
-      <h4 id="export-heading">Exportar relatório</h4>
-      <p className="muted">
-        Inclui contexto antes da compra, objetivo, alternativas, versões, limites, sua resposta
-        inicial, pistas e reflexão. Sem identificadores de partida ou de jogador.
-      </p>
-      <div className="actions">
-        <a className="button button--secondary" href={reportUrl(attempt.analysisId, "html", attempt.attemptId)} download>
-          Baixar HTML (abre sem internet)
-        </a>
-        <a className="button button--secondary" href={reportUrl(attempt.analysisId, "json", attempt.attemptId)} download>
-          Baixar JSON
-        </a>
-      </div>
     </section>
   );
 }

@@ -261,7 +261,7 @@ describe("importar partida: formulário de partida real", () => {
 });
 
 describe("decisão reconstruída com regras herdadas", () => {
-  it("avisa de onde vieram as regras e mostra a origem nos detalhes técnicos", async () => {
+  it("avisa de onde vieram as regras, sem bloco de detalhes técnicos", async () => {
     setup(`/decisions/${DECISION_1}`, (mock) => {
       mock.on("GET", /^\/api\/v1\/decisions\/.+$/, () =>
         json(
@@ -282,8 +282,8 @@ describe("decisão reconstruída com regras herdadas", () => {
 
     const note = await screen.findByText(/regras confirmadas no patch 16\.19, aplicadas por herança/);
     await waitFor(() => expect(note).toHaveTextContent("ao patch 16.20"));
-    fireEvent.click(screen.getByText("Detalhes técnicos"));
-    expect(screen.getByText("herdadas do patch 16.19 (sem confirmação própria nesta fila)")).toBeInTheDocument();
+    // Versões e identificadores internos saíram da tela (05/12/2026): o aviso acima já diz a origem.
+    expect(screen.queryByText("Detalhes técnicos")).not.toBeInTheDocument();
   });
 
   it("decisão Flex com regras herdadas avisa que foram medidas em Solo/Duo", async () => {
@@ -308,7 +308,7 @@ describe("decisão reconstruída com regras herdadas", () => {
     await waitFor(() => expect(note).toHaveTextContent("medidas em Solo/Duo; o Flex ainda não tem amostra suficiente"));
   });
 
-  it("confirmação própria de uma fila aparece com a fila nos detalhes técnicos", async () => {
+  it("regras confirmadas no próprio patch não geram aviso nem bloco técnico", async () => {
     setup(`/decisions/${DECISION_1}`, (mock) => {
       mock.on("GET", /^\/api\/v1\/decisions\/.+$/, () =>
         json(
@@ -326,8 +326,7 @@ describe("decisão reconstruída com regras herdadas", () => {
     });
     await screen.findByRole("heading", { name: /^Decisão em 7:52/ });
     expect(screen.queryByText(/aplicadas por herança/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByText("Detalhes técnicos"));
-    expect(screen.getByText("confirmadas neste patch na fila Solo/Duo")).toBeInTheDocument();
+    expect(screen.queryByText("Detalhes técnicos")).not.toBeInTheDocument();
   });
 
   it("não mostra o aviso quando as regras são do próprio patch", async () => {

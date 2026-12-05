@@ -184,8 +184,9 @@ test("detalhe da decisão (nome longo, orçamento antigo, técnicos abertos) cab
 
   await page.goto(`/decisions/${DECISION_1}`);
   await expect(page.getByText(LONG_ITEM)).toBeVisible();
-  await page.getByText("Detalhes técnicos").click(); // abre o bloco recolhível
-  await expect(page.getByText("decision_selection_v1")).toBeVisible();
+  // Sem bloco técnico (05/12/2026): versões internas não aparecem para quem usa.
+  await expect(page.getByText("Detalhes técnicos")).toHaveCount(0);
+  await expect(page.getByText("decision_selection_v1")).toHaveCount(0);
 
   await expectNoHorizontalOverflow(page, "detalhe da decisão");
   await expectInsideViewport(page, /Voltar às decisões da partida/, "link");

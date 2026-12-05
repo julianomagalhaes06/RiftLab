@@ -46,7 +46,10 @@ vitória.
 - **Partida ao vivo:** os dois times da partida em andamento, na ordem das rotas, com
   campeão, feitiços, runas e elo de cada jogador. A página do jogador avisa quando ele está
   jogando naquele momento.
-- **Relatório:** exportação da análise com as evidências e os limites considerados.
+- **Assistente da decisão:** bolinha no canto da tela que abre um chat para trocar o objetivo ou
+  perguntar sobre a compra; as respostas vêm dos fatos da partida.
+- **Relatório:** exportação da análise com as evidências e os limites considerados, em Minhas
+  decisões ("Ver relatório") e na API.
 
 ## Como funciona
 

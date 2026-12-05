@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 
 /**
@@ -125,21 +124,29 @@ test.describe("Demonstração ponta a ponta na stack real", () => {
     await expect(page.locator("body")).not.toContainText(/[Ff]altam \d+ de ouro|histórico|comprado na partida/);
     await page.getByLabel("Item Composto Sintético").check();
     await page.getByRole("button", { name: "Responder" }).click();
-    await page.getByRole("button", { name: "Revelar comparação" }).click();
+    const [revealResponse] = await Promise.all([
+      page.waitForResponse((response) => /\/learning-attempts\/[^/]+\/reveal$/.test(new URL(response.url()).pathname)),
+      page.getByRole("button", { name: "Revelar comparação" }).click(),
+    ]);
+    const revealed = (await revealResponse.json()) as { analysisId: string; attemptId: string };
     await expect(page.getByRole("heading", { name: "Comparação" })).toBeVisible();
     await expect(page.getByText(/faltam 150 de ouro/)).toBeVisible();
     await expect(page.getByText(/comprado na partida/)).toBeVisible();
     await expect(page.locator(".comparison-list .tag-chosen")).toBeVisible();
     await expect(page.getByText("Objetivo: Sobrevivência", { exact: true })).toBeVisible();
 
-    // Reanalisar (CC-504): texto ambíguo cai no formulário sem mudar nada; o formulário reanalisa
-    await page.getByLabel(/descreva em uma frase/).fill("quero dano e vida");
-    await page.getByRole("button", { name: "Interpretar texto" }).click();
-    await expect(page.getByText(/o objetivo selecionado não mudou/)).toBeVisible();
-    await page.getByLabel(/Dano/).check();
-    await page.getByRole("button", { name: "Reanalisar" }).click();
-    await expect(page.getByText(/Nova análise — objetivo Dano \(escolhido no formulário\)/)).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Comparação" })).toBeVisible();
+    // Assistente (05/12/2026, substitui o "Reanalisar"): texto ambíguo não muda nada; a opção
+    // direta mostra no chat a ordem com outro objetivo, sem trocar a comparação revelada.
+    await page.getByRole("button", { name: "Abrir assistente" }).click();
+    const assistant = page.getByRole("dialog", { name: "Assistente" });
+    await assistant.getByLabel("Mensagem para o assistente").fill("quero dano e vida");
+    await assistant.getByRole("button", { name: "Enviar" }).click();
+    await expect(assistant.getByText(/O objetivo não mudou\./)).toBeVisible();
+    await assistant.getByRole("button", { name: "Dano", exact: true }).click();
+    await expect(assistant.getByText(/Com o objetivo Dano, a ordem seria: 1\./)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(assistant).toHaveCount(0);
+    await expect(page.getByText("Objetivo: Sobrevivência", { exact: true })).toBeVisible();
 
     // Reflexão, julgamento e relatório (CC-505): o HTML baixado abre sem rede e escapa texto
     const hostile = '<img src=x onerror="alert(1)">';
@@ -152,11 +159,10 @@ test.describe("Demonstração ponta a ponta na stack real", () => {
     await page.getByLabel("Pseudônimo do revisor").fill("revisor-e2e");
     await page.getByRole("button", { name: "Registrar julgamento" }).click();
     await expect(page.getByText(/abstenção \(revisor [0-9a-f]{12}\)/)).toBeVisible();
-    const [download] = await Promise.all([
-      page.waitForEvent("download"),
-      page.getByRole("link", { name: /Baixar HTML/ }).click(),
-    ]);
-    const reportHtml = await readFile(await download.path(), "utf-8");
+    // O botão de download saiu da decisão (05/12/2026); o relatório segue na API e em "Ver relatório".
+    const report = await page.request.get(`/api/v1/analyses/${revealed.analysisId}/report?format=html&attemptId=${revealed.attemptId}`);
+    expect(report.ok()).toBe(true);
+    const reportHtml = await report.text();
     expect(reportHtml).toContain("Resposta inicial");
     expect(reportHtml).toContain("Item Composto Sintético");
     expect(reportHtml).toContain("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;");

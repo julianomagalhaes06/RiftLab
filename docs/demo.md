@@ -48,14 +48,16 @@ Tudo o que aparece na tela é sintético e marcado como DEMO. Nenhuma chamada sa
 4. **Abstenção (DEMO-0011).** A decisão aparece como "Inelegível para análise". O inventário
    ficou incerto porque o jogador destruiu um item que não tinha; não há alternativas
    inventadas.
-5. **Objetivo por texto.** Digitar "não quero dano, quero aguentar mais", interpretar,
-   confirmar e reanalisar: a nova análise fica separada da anterior.
+5. **Objetivo por texto.** Antes de praticar, digitar "não quero dano, quero aguentar mais",
+   interpretar e confirmar. Depois de revelar, abrir o **Assistente** (bolinha no canto) e pedir
+   outro objetivo: o chat mostra a nova ordem e a comparação revelada não muda.
    - Depois, rodar `scripts/demo.sh parser-offline`, digitar de novo e mostrar o "interpretador
      não respondeu", com o formulário seguindo.
    - Rodar `scripts/demo.sh parser-rules` para voltar.
 6. **Reflexão, transferência e relatório.**
    - Registrar uma reflexão.
-   - Baixar o HTML e rodar `python3 scripts/verify_report.py relatorio.html`.
+   - Em **Minhas decisões**, abrir "Ver relatório" (a tela da decisão não tem mais botões de
+     download) e rodar `python3 scripts/verify_report.py relatorio.html`.
    - Mostrar o relatório abrindo sem rede.
 7. **Remoção.** Em DEMO-0008, "Remover esta partida": prévia, limites declarados e confirmação
    digitando o id.

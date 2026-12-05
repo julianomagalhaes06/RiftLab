@@ -150,19 +150,6 @@ function Level({ decision }: { decision: DecisionState }) {
   );
 }
 
-const QUEUE_TEXT: Readonly<Record<number, string>> = { 420: "Solo/Duo", 440: "Flex" };
-
-function rulesLabel(
-  application: DecisionState["versions"]["reconstructionRules"],
-  patch?: string | null,
-  queue?: number | null,
-): string {
-  const where = queue ? ` na fila ${QUEUE_TEXT[queue] ?? queue}` : "";
-  if (application === "INHERITED") return `herdadas do patch ${patch ?? "anterior"}${where} (sem confirmação própria nesta fila)`;
-  if (application === "VALIDATED") return `confirmadas neste patch${where}`;
-  return "nenhuma (reconstrução conservadora)";
-}
-
 /** Regras de reconstrução herdadas: a análise é possível, mas com regras confirmadas em
  * outro patch. Mostrado sempre que a reconstrução usou herança, elegível ou não. */
 function InheritedRules({ decision, patch, queue }: { decision: DecisionState; patch: string | null; queue?: number | null }) {
@@ -222,46 +209,6 @@ function ObservedRuleHealth({ decision }: { decision: DecisionState }) {
       limite superior de Wilson {upper == null ? "indisponível" : `${(upper * 100).toFixed(1)}%`}.
       Isso não suspende regras confirmadas.
     </p>
-  );
-}
-
-function TechnicalDetails({ decision }: { decision: DecisionState }) {
-  const versions = decision.versions;
-  const subReasons = (decision.reasons ?? []).flatMap((reason) =>
-    (reason.subReasons ?? []).map((sub) => `${reason.code}: ${subReasonText(sub)}`),
-  );
-  const rows: Array<[string, string]> = [
-    ["Reconstrução", String(versions.reconstructionVersion)],
-    ["Seleção", versions.selectionVersion],
-    ["Esquema de features", versions.featureSchemaVersion],
-    ["Recorte", versions.scopeVersion],
-    ["Catálogo", versions.catalogId ?? "sem catálogo"],
-    ["Regras de curadoria", versions.curationRulesVersion ?? "—"],
-    ["Classificação de itens", versions.classificationVersion ?? "—"],
-    ["Regras de reconstrução", rulesLabel(versions.reconstructionRules, versions.reconstructionRulesPatch, versions.reconstructionRulesQueue)],
-  ];
-  return (
-    <details className="details">
-      <summary>Detalhes técnicos</summary>
-      <dl className="details__list">
-        {rows.map(([label, value]) => (
-          <div key={label} className="details__row">
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
-      {subReasons.length > 0 ? (
-        <>
-          <p className="details__title">Sub-motivos de inelegibilidade</p>
-          <ul>
-            {subReasons.map((text) => (
-              <li key={text}>{text}</li>
-            ))}
-          </ul>
-        </>
-      ) : null}
-    </details>
   );
 }
 
@@ -480,7 +427,12 @@ export function DecisionDetailPage({ decisionId }: { decisionId: string }) {
           <p>Por que esta compra não pode ser analisada:</p>
           <ul className="reasons">
             {reasons.map((reason) => (
-              <li key={reason.code}>{reasonText(reason.code)}</li>
+              <li key={reason.code}>
+                {reasonText(reason.code)}
+                {(reason.subReasons ?? []).length > 0 ? (
+                  <span className="reasons__detail"> ({(reason.subReasons ?? []).map(subReasonText).join("; ")})</span>
+                ) : null}
+              </li>
             ))}
           </ul>
         </div>
@@ -507,7 +459,6 @@ export function DecisionDetailPage({ decisionId }: { decisionId: string }) {
           )
         ) : null}
       </ItemNames>
-      <TechnicalDetails decision={decision} />
     </section>
   );
 }

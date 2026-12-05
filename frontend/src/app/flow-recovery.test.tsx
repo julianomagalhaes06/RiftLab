@@ -340,7 +340,7 @@ describe("decisões: erros e estados", () => {
     expect(document.body).not.toHaveTextContent(/\b0 de ouro/);
   });
 
-  it("inventário incerto avisa; versões ficam no bloco recolhível 'detalhes técnicos'", async () => {
+  it("inventário incerto avisa e o motivo vem em linguagem humana, sem versões internas", async () => {
     setup(`/decisions/${DECISION_ID}`, (mock) =>
       mock.on("GET", /^\/api\/v1\/decisions\/.+$/, () =>
         json(200, decisionState({
@@ -351,12 +351,11 @@ describe("decisões: erros e estados", () => {
     );
 
     expect(await screen.findByText(/Inventário incerto: os itens abaixo são o melhor estado reconstruído/)).toBeInTheDocument();
-    const summary = screen.getByText("Detalhes técnicos");
-    const details = summary.closest("details") as HTMLDetailsElement;
-    expect(details.open).toBe(false); // recolhido por padrão
-    expect(details).toHaveTextContent("decision_selection_v1");
-    expect(details).toHaveTextContent("INVENTORY_UNCERTAIN: item desconhecido no catálogo");
-    expect(details).toHaveTextContent("11111111-1111-4111-8111-111111111111");
+    const reasons = screen.getByText("Por que esta compra não pode ser analisada:").closest("div") as HTMLElement;
+    expect(reasons).toHaveTextContent("item desconhecido no catálogo");
+    expect(reasons).not.toHaveTextContent("INVENTORY_UNCERTAIN");
+    expect(screen.queryByText("Detalhes técnicos")).not.toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent("decision_selection_v1");
   });
 
   it("decisão inexistente (404) mostra a mensagem e o caminho de volta", async () => {

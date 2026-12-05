@@ -11,7 +11,11 @@ for (const width of [360, 1280]) {
     await expect(page.getByText(/Qual destas você compraria/)).toHaveCount(0);
     expect(calls.count("POST /api/v1/learning-attempts")).toBe(0);
     expect(calls.count("POST /api/v1/analyses")).toBe(1);
-    await expect(page.getByRole("link", { name: "Baixar análise HTML" })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Baixar análise/ })).toHaveCount(0);
+    const fab = page.getByRole("button", { name: "Abrir assistente" });
+    await expect(fab).toBeVisible();
+    const box = await fab.boundingBox();
+    expect(box && box.width >= 44 && box.height >= 44).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.screenshot({ path: `../.private/validation/analysis-mode/analise-${width}.png`, fullPage: true });
     const practice = page.getByRole("button", { name: "Praticar decisão", exact: true });

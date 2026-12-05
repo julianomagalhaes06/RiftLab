@@ -1,0 +1,211 @@
+/* Assistente flutuante da decisão (05/12/2026): bolinha fixa que acompanha a rolagem e abre um
+   chat com o modelo. No celular, fica acima das abas fixas de baixo (68 px). */
+.assistant-fab {
+  position: fixed;
+  z-index: 30;
+  right: 24px;
+  bottom: 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 56px;
+  min-height: 56px;
+  padding: 0 20px 0 16px;
+  border: 1px solid var(--accent);
+  border-radius: 28px;
+  background: var(--accent-strong);
+  color: var(--on-accent);
+  font: 600 .9375rem var(--font-body);
+  box-shadow: 0 8px 24px var(--shadow-float);
+  cursor: pointer;
+  transition: scale 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.assistant-fab:active {
+  scale: 0.96;
+}
+
+.assistant-fab:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.assistant-fab.is-open {
+  padding: 0;
+  justify-content: center;
+  width: 56px;
+  border-color: var(--nline-strong);
+  background: var(--n2);
+  color: var(--ntext);
+}
+
+.assistant-fab.is-open .assistant-fab__label {
+  display: none;
+}
+
+.assistant-panel {
+  position: fixed;
+  z-index: 30;
+  right: 24px;
+  bottom: 92px;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-auto-rows: auto;
+  gap: 10px;
+  width: min(400px, calc(100vw - 32px));
+  max-height: min(620px, calc(100vh - 140px));
+  padding: 16px;
+  border: 1px solid var(--nline2);
+  border-radius: var(--radius-md);
+  background: var(--n1);
+  box-shadow: 0 12px 32px var(--shadow-float);
+  animation: assistant-in 0.2s ease-out;
+}
+
+@keyframes assistant-in {
+  from { opacity: 0; translate: 0 8px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+.assistant-panel__head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.assistant-panel__avatar {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--accent-surface);
+  color: var(--accent);
+}
+
+.assistant-panel__title {
+  margin: 0;
+  color: var(--ntext);
+  font-weight: 700;
+  font-size: .9375rem;
+}
+
+.assistant-panel__sub {
+  margin: 2px 0 0;
+  color: var(--ntext-subtle);
+  font-size: .75rem;
+}
+
+.assistant-panel__close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ntext-muted);
+  cursor: pointer;
+}
+
+.assistant-panel__close:hover {
+  color: var(--ntext);
+}
+
+.assistant-panel__close:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+
+.assistant-panel__log {
+  max-height: none;
+  min-height: 120px;
+  overflow-y: auto;
+}
+
+.assistant-panel__answer {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.assistant-panel__wait {
+  margin: -4px 0 0;
+  color: var(--ntext-subtle);
+  font-size: .75rem;
+}
+
+.assistant-panel__direct {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.assistant-panel__option {
+  position: relative;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--nline-strong);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ntext-muted);
+  font: 600 .8125rem var(--font-body);
+  cursor: pointer;
+}
+
+.assistant-panel__option::after {
+  content: "";
+  position: absolute;
+  inset: -7px -1px;
+}
+
+.assistant-panel__option[aria-pressed="true"] {
+  border-color: var(--accent-strong);
+  background: var(--accent-surface);
+  color: var(--ntext);
+}
+
+.assistant-panel__option:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.assistant-panel__option:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+@media (max-width: 960px) {
+  .assistant-fab {
+    right: 16px;
+    bottom: calc(68px + 16px + env(safe-area-inset-bottom));
+    padding: 0;
+    width: 56px;
+    justify-content: center;
+  }
+
+  .assistant-fab__label {
+    display: none;
+  }
+
+  .assistant-panel {
+    right: 16px;
+    left: 16px;
+    width: auto;
+    bottom: calc(68px + 84px + env(safe-area-inset-bottom));
+    max-height: calc(100vh - 68px - 84px - 24px - env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .assistant-panel {
+    animation: none;
+  }
+
+  .assistant-fab {
+    transition: none;
+  }
+}
