@@ -31,7 +31,8 @@ def test_openapi_only_announces_real_routes() -> None:
     (busca, perfil e sincronização) no CC-1101; perfil da conta e catálogo atual no CC-1202;
     partida ao vivo no CC-1211; aviso de jogando agora no CC-1213; contas locais e sessão
     (Sprint 2, #10), visitante (#14) e vínculo da conta Riot pelo ícone (#12); Bastidores do
-    administrador e caminho da Riot até a decisão (15/11/2026)."""
+    administrador e caminho da Riot até a decisão (15/11/2026); diário de reflexões
+    (06/12/2026)."""
     schema = _current_schema()
     assert set(schema["paths"].keys()) == {
         "/health/live",
@@ -58,6 +59,13 @@ def test_openapi_only_announces_real_routes() -> None:
         "/api/v1/catalog/current",
         "/api/v1/players/{player_id}/sync",
         "/api/v1/dashboard",
+        "/api/v1/journal",
+        "/api/v1/journal/revisit",
+        "/api/v1/journal/patterns",
+        "/api/v1/journal/export",
+        "/api/v1/journal/{attempt_id}",
+        "/api/v1/journal/{attempt_id}/notes",
+        "/api/v1/journal/{attempt_id}/revisit",
         "/api/v1/admin/backstage",
         "/api/v1/champions/patterns",
         "/api/v1/analyses",

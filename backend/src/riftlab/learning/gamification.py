@@ -6,7 +6,8 @@ Regras:
 - Uma decisão conta como estudada quando a tentativa foi respondida (não pulada) ou revelada.
 - XP por decisão (a melhor tentativa de cada uma; repetir a mesma decisão não soma de novo):
   estudar 20, escolher o melhor item do desafio +15 (06/12/2026, só tentativas com nota),
-  revelar a comparação +10, revelar sem usar dica +10, escrever a reflexão +15.
+  revelar a comparação +10, revelar sem usar dica +10, escrever a reflexão +15, e cada
+  revisita do diário +5 (até 3 por reflexão, 06/12/2026). Apagar o texto no diário mantém o XP.
 - Nível: do nível L para L+1 são 100 + 50 × (L − 1) de XP (100, 150, 200, ...).
 - Sequência: dias seguidos (horário de Brasília) com ao menos uma decisão estudada; vale até o
   fim do dia seguinte ao último estudo.
@@ -22,12 +23,12 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from riftlab.decisions.models import DecisionPointModel
 from riftlab.ingestion.models import ParticipantModel
-from riftlab.learning.models import LearningAttemptModel
+from riftlab.learning.models import JournalNoteModel, LearningAttemptModel
 
 TIMEZONE = ZoneInfo("America/Sao_Paulo")
 XP_STUDY = 20
@@ -35,6 +36,8 @@ XP_REVEAL = 10
 XP_NO_HINT = 10
 XP_REFLECTION = 15
 XP_BEST = 15
+XP_REVISIT = 5
+REVISIT_LIMIT = 3  # as revisitas do diário (3, 10 e 30 dias)
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,6 +54,7 @@ class AttemptFact:
     reflected: bool
     lost: bool  # a decisão é de uma partida que o participante perdeu
     best: bool = False  # escolheu o melhor item do desafio (study_v2)
+    revisits: int = 0  # revisitas respondidas no diário
 
     @property
     def studied(self) -> bool:
@@ -73,6 +77,7 @@ class AttemptFact:
                 points += XP_NO_HINT
         if self.reflected:
             points += XP_REFLECTION
+            points += XP_REVISIT * self.revisits
         return points
 
     @property
@@ -263,6 +268,12 @@ async def gamification(
     now: datetime | None = None,
 ) -> dict[str, Any]:
     """Só as tentativas do usuário da sessão (como o progresso, #11); sem sessão, as sem dono."""
+    revisits = (
+        select(JournalNoteModel.attempt_id, func.count().label("revisit_count"))
+        .where(JournalNoteModel.kind == "REVISIT")
+        .group_by(JournalNoteModel.attempt_id)
+        .subquery()
+    )
     async with session_factory() as session:
         rows = (
             await session.execute(
@@ -272,8 +283,9 @@ async def gamification(
                     LearningAttemptModel.status,
                     LearningAttemptModel.skipped,
                     LearningAttemptModel.hint_level,
-                    LearningAttemptModel.reflection,
+                    LearningAttemptModel.reflected_at,
                     LearningAttemptModel.selected_item_id,
+                    revisits.c.revisit_count,
                     LearningAttemptModel.options,
                     DecisionPointModel.match_id,
                     DecisionPointModel.participant_id,
@@ -285,6 +297,7 @@ async def gamification(
                     (ParticipantModel.match_id == DecisionPointModel.match_id)
                     & (ParticipantModel.participant_id == DecisionPointModel.participant_id),
                 )
+                .outerjoin(revisits, revisits.c.attempt_id == LearningAttemptModel.id)
                 .where(LearningAttemptModel.user_id.is_not_distinct_from(owner))
             )
         ).all()
@@ -297,7 +310,8 @@ async def gamification(
                 status=row.status,
                 skipped=row.skipped,
                 hint_level=row.hint_level,
-                reflected=row.reflection is not None,
+                reflected=row.reflected_at is not None,
+                revisits=min(row.revisit_count or 0, REVISIT_LIMIT),
                 lost=row.win is False,
                 best=row.selected_item_id is not None
                 and any(

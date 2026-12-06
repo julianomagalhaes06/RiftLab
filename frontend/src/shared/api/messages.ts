@@ -69,6 +69,8 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
     "Esta tentativa já tem uma resposta (ou reflexão) registrada; para mudar, comece uma nova tentativa.",
   ATTEMPT_NOT_REVEALED: "A reflexão só pode ser registrada depois de ver a comparação.",
   HINTS_DISABLED: "No modo sem pistas (transferência) as pistas ficam desligadas.",
+  JOURNAL_NOTE_LIMIT: "Esta entrada já tem o máximo de 20 notas.",
+  JOURNAL_REVISIT_NOT_DUE: "Esta reflexão ainda não está na hora de ser revisitada.",
   FEEDBACK_EXISTS:
     "Este revisor já registrou outro julgamento para esta alternativa com esta rubrica; julgamentos não são alterados.",
   IDEMPOTENCY_CONFLICT:

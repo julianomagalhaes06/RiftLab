@@ -9,6 +9,7 @@ const entries = [
   { name: "panel", href: "/painel", label: "Painel", icon: "panel", account: true, admin: false },
   { name: "champions", href: "/campeoes", label: "Campeões", icon: "champions", account: false, admin: false },
   { name: "history", href: "/historico", label: "Histórico", icon: "history", account: true, admin: false },
+  { name: "journal", href: "/diario", label: "Diário", icon: "journal", account: true, admin: false },
   { name: "backstage", href: "/bastidores", label: "Bastidores", icon: "backstage", account: true, admin: true },
 ] as const;
 
@@ -19,6 +20,7 @@ function NavIcon({ kind }: { kind: typeof entries[number]["icon"] }) {
     case "panel": return <svg {...common}><rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /><rect x="14" y="14" width="7" height="7" /></svg>;
     case "champions": return <svg {...common}><path d="M12 2 20 6v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6l8-4Z" /><path d="m9 12 2 2 4-4" /></svg>;
     case "history": return <svg {...common}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.5 2" /></svg>;
+    case "journal": return <svg {...common}><path d="M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6z" /><path d="M6 3v18" /><path d="M10 8h5" /><path d="M10 12h5" /></svg>;
     case "backstage": return <svg {...common}><path d="M4 18V9" /><path d="M10 18V5" /><path d="M16 18v-6" /><path d="M22 18H2" /></svg>;
   }
 }

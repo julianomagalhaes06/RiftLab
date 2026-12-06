@@ -1,4 +1,7 @@
-"""CC-304/505: learning attempts (OPEN → ANSWERED → REVEALED, monotonic) and reflection."""
+"""CC-304/505: learning attempts (OPEN → ANSWERED → REVEALED, monotonic) and reflection.
+
+Diário (06/12/2026): notas posteriores e revisitas de cada entrada (`learning_journal_notes`) e
+o apagamento do texto de uma entrada (`journal_erased_at`), que preserva o XP já ganho."""
 
 from __future__ import annotations
 
@@ -45,3 +48,32 @@ class LearningAttemptModel(UuidPkMixin, CreatedAtMixin, Base):
     user_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True
     )
+    # Diário: quando o texto (porquê, reflexão e notas) foi apagado a pedido da pessoa.
+    journal_erased_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class JournalNoteModel(UuidPkMixin, CreatedAtMixin, Base):
+    """Nota posterior (NOTE) ou revisita (REVISIT, com "mantenho"/"mudei de ideia") de uma
+    entrada do diário. O texto original da reflexão nunca muda; isto só acrescenta."""
+
+    __tablename__ = "learning_journal_notes"
+    __table_args__ = (
+        CheckConstraint("kind IN ('NOTE', 'REVISIT')", name="journal_note_kind"),
+        CheckConstraint(
+            "(kind = 'NOTE' AND stance IS NULL AND text IS NOT NULL)"
+            " OR (kind = 'REVISIT' AND stance IN ('KEEP', 'CHANGED'))",
+            name="journal_note_shape",
+        ),
+    )
+
+    attempt_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("learning_attempts.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    kind: Mapped[str] = mapped_column(String(10), nullable=False)
+    stance: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    text: Mapped[str | None] = mapped_column(String(1000), nullable=True)

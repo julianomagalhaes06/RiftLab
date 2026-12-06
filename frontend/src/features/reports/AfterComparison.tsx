@@ -110,7 +110,7 @@ export function Reflection({
           <div className="learn-card__footer">
             <p id="reflection-meta" className="learn-card__meta">
               <GameIcon name="lock" size={14} />
-              <span>{text.length}/{REFLECTION_LIMIT} caracteres. Registrada uma vez; fica só neste computador.</span>
+              <span>{text.length}/{REFLECTION_LIMIT} caracteres. Registrada uma vez; fica no seu Diário, onde você pode acrescentar notas.</span>
             </p>
             <div className="learn-card__actions">
               <span className="practice-xp">+15 XP</span>

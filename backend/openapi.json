@@ -2844,6 +2844,709 @@
         "title": "JobRow",
         "type": "object"
       },
+      "JournalChampionFacet": {
+        "additionalProperties": false,
+        "properties": {
+          "championId": {
+            "title": "Championid",
+            "type": "integer"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "championId",
+          "name",
+          "count"
+        ],
+        "title": "JournalChampionFacet",
+        "type": "object"
+      },
+      "JournalEntry": {
+        "additionalProperties": false,
+        "description": "Uma entrada: retrato do momento, escolha e nota, o porquê de antes e a reflexão de\ndepois (texto original, nunca editado), temas automáticos, notas e a próxima revisita.",
+        "properties": {
+          "attemptId": {
+            "format": "uuid",
+            "title": "Attemptid",
+            "type": "string"
+          },
+          "bestItemId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bestitemid"
+          },
+          "bestName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bestname"
+          },
+          "champion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LearningHintChampion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "decisionId": {
+            "format": "uuid",
+            "title": "Decisionid",
+            "type": "string"
+          },
+          "enemies": {
+            "items": {
+              "$ref": "#/components/schemas/LearningHintChampion"
+            },
+            "title": "Enemies",
+            "type": "array"
+          },
+          "grade": {
+            "anyOf": [
+              {
+                "enum": [
+                  "BEST",
+                  "GOOD",
+                  "WEAK",
+                  "SKIPPED"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grade"
+          },
+          "matchId": {
+            "title": "Matchid",
+            "type": "string"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/JournalNote"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "objective": {
+            "title": "Objective",
+            "type": "string"
+          },
+          "participantId": {
+            "title": "Participantid",
+            "type": "integer"
+          },
+          "rationale": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rationale"
+          },
+          "reflectedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reflectedat"
+          },
+          "reflection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reflection"
+          },
+          "revisit": {
+            "$ref": "#/components/schemas/JournalRevisit"
+          },
+          "selectedItemId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selecteditemid"
+          },
+          "selectedName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selectedname"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "boolean"
+          },
+          "themes": {
+            "items": {
+              "$ref": "#/components/schemas/JournalThemeTag"
+            },
+            "title": "Themes",
+            "type": "array"
+          },
+          "timestampMs": {
+            "minimum": 0.0,
+            "title": "Timestampms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "attemptId",
+          "decisionId",
+          "matchId",
+          "participantId",
+          "createdAt",
+          "timestampMs",
+          "objective",
+          "skipped",
+          "revisit"
+        ],
+        "title": "JournalEntry",
+        "type": "object"
+      },
+      "JournalErased": {
+        "additionalProperties": false,
+        "properties": {
+          "erased": {
+            "minimum": 0.0,
+            "title": "Erased",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "erased"
+        ],
+        "title": "JournalErased",
+        "type": "object"
+      },
+      "JournalFacet": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label",
+          "count"
+        ],
+        "title": "JournalFacet",
+        "type": "object"
+      },
+      "JournalFacets": {
+        "additionalProperties": false,
+        "properties": {
+          "champions": {
+            "items": {
+              "$ref": "#/components/schemas/JournalChampionFacet"
+            },
+            "title": "Champions",
+            "type": "array"
+          },
+          "grades": {
+            "items": {
+              "$ref": "#/components/schemas/JournalFacet"
+            },
+            "title": "Grades",
+            "type": "array"
+          },
+          "objectives": {
+            "items": {
+              "$ref": "#/components/schemas/JournalFacet"
+            },
+            "title": "Objectives",
+            "type": "array"
+          },
+          "themes": {
+            "items": {
+              "$ref": "#/components/schemas/JournalFacet"
+            },
+            "title": "Themes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "champions",
+          "objectives",
+          "grades",
+          "themes"
+        ],
+        "title": "JournalFacets",
+        "type": "object"
+      },
+      "JournalInsight": {
+        "additionalProperties": false,
+        "properties": {
+          "dimension": {
+            "enum": [
+              "OBJECTIVE",
+              "THEME",
+              "CHAMPION"
+            ],
+            "title": "Dimension",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "STRONGER",
+              "WEAKER"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "dimension",
+          "key",
+          "text"
+        ],
+        "title": "JournalInsight",
+        "type": "object"
+      },
+      "JournalMonth": {
+        "additionalProperties": false,
+        "properties": {
+          "best": {
+            "title": "Best",
+            "type": "integer"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "count",
+          "best"
+        ],
+        "title": "JournalMonth",
+        "type": "object"
+      },
+      "JournalNote": {
+        "additionalProperties": false,
+        "description": "Nota posterior (NOTE) ou revisita (REVISIT: KEEP = mantenho, CHANGED = mudei de ideia).",
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "NOTE",
+              "REVISIT"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "noteId": {
+            "format": "uuid",
+            "title": "Noteid",
+            "type": "string"
+          },
+          "stance": {
+            "anyOf": [
+              {
+                "enum": [
+                  "KEEP",
+                  "CHANGED"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stance"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": [
+          "noteId",
+          "kind",
+          "createdAt"
+        ],
+        "title": "JournalNote",
+        "type": "object"
+      },
+      "JournalNoteRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "JournalNoteRequest",
+        "type": "object"
+      },
+      "JournalPage": {
+        "additionalProperties": false,
+        "properties": {
+          "entries": {
+            "description": "Entradas do diário inteiro.",
+            "minimum": 0.0,
+            "title": "Entries",
+            "type": "integer"
+          },
+          "facets": {
+            "$ref": "#/components/schemas/JournalFacets"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/JournalEntry"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "description": "Entradas que passam nos filtros.",
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "entries",
+          "facets"
+        ],
+        "title": "JournalPage",
+        "type": "object"
+      },
+      "JournalPatternGroup": {
+        "additionalProperties": false,
+        "properties": {
+          "best": {
+            "title": "Best",
+            "type": "integer"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "dimension": {
+            "enum": [
+              "OBJECTIVE",
+              "THEME",
+              "CHAMPION"
+            ],
+            "title": "Dimension",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "rate": {
+            "title": "Rate",
+            "type": "number"
+          }
+        },
+        "required": [
+          "dimension",
+          "key",
+          "label",
+          "count",
+          "best",
+          "rate"
+        ],
+        "title": "JournalPatternGroup",
+        "type": "object"
+      },
+      "JournalPatterns": {
+        "additionalProperties": false,
+        "description": "Contagens das próprias respostas com nota. INSUFFICIENT abaixo de `needed`.",
+        "properties": {
+          "best": {
+            "title": "Best",
+            "type": "integer"
+          },
+          "graded": {
+            "title": "Graded",
+            "type": "integer"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/JournalPatternGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "insights": {
+            "items": {
+              "$ref": "#/components/schemas/JournalInsight"
+            },
+            "title": "Insights",
+            "type": "array"
+          },
+          "minGroup": {
+            "title": "Mingroup",
+            "type": "integer"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/JournalMonth"
+            },
+            "title": "Months",
+            "type": "array"
+          },
+          "needed": {
+            "title": "Needed",
+            "type": "integer"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate"
+          },
+          "status": {
+            "enum": [
+              "INSUFFICIENT",
+              "READY"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "graded",
+          "best",
+          "needed",
+          "minGroup",
+          "groups",
+          "insights",
+          "months"
+        ],
+        "title": "JournalPatterns",
+        "type": "object"
+      },
+      "JournalRevisit": {
+        "additionalProperties": false,
+        "properties": {
+          "done": {
+            "minimum": 0.0,
+            "title": "Done",
+            "type": "integer"
+          },
+          "dueAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dueat"
+          },
+          "total": {
+            "minimum": 1.0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "done",
+          "total"
+        ],
+        "title": "JournalRevisit",
+        "type": "object"
+      },
+      "JournalRevisitQueue": {
+        "additionalProperties": false,
+        "properties": {
+          "due": {
+            "minimum": 0.0,
+            "title": "Due",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/JournalEntry"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "nextDueAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextdueat"
+          }
+        },
+        "required": [
+          "items",
+          "due"
+        ],
+        "title": "JournalRevisitQueue",
+        "type": "object"
+      },
+      "JournalRevisitRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "stance": {
+            "enum": [
+              "KEEP",
+              "CHANGED"
+            ],
+            "title": "Stance",
+            "type": "string"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": [
+          "stance"
+        ],
+        "title": "JournalRevisitRequest",
+        "type": "object"
+      },
+      "JournalThemeTag": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              "MAGIC_DAMAGE",
+              "PHYSICAL_DAMAGE",
+              "HEALING",
+              "TANKS",
+              "HARD_CC",
+              "ASSASSINS",
+              "LOW_GOLD",
+              "LATE_GAME"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "label"
+        ],
+        "title": "JournalThemeTag",
+        "type": "object"
+      },
       "KindStats": {
         "additionalProperties": false,
         "properties": {
@@ -9030,6 +9733,627 @@
         "summary": "Retry Import Route",
         "tags": [
           "imports"
+        ]
+      }
+    },
+    "/api/v1/journal": {
+      "delete": {
+        "description": "Apaga o diário inteiro; pede `confirm=true` para não acontecer por engano.",
+        "operationId": "delete_journal_api_v1_journal_delete",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "confirm",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Confirm",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalErased"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Delete Journal",
+        "tags": [
+          "journal"
+        ]
+      },
+      "get": {
+        "description": "Entradas do mais recente ao mais antigo, com filtros e facetas do diário inteiro.",
+        "operationId": "get_journal_api_v1_journal_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "champion",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Champion"
+            }
+          },
+          {
+            "in": "query",
+            "name": "objective",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "BALANCED",
+                    "SURVIVAL",
+                    "DAMAGE",
+                    "UTILITY"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Objective"
+            }
+          },
+          {
+            "in": "query",
+            "name": "grade",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "BEST",
+                    "GOOD",
+                    "WEAK",
+                    "SKIPPED"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Grade"
+            }
+          },
+          {
+            "in": "query",
+            "name": "theme",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "MAGIC_DAMAGE",
+                    "PHYSICAL_DAMAGE",
+                    "HEALING",
+                    "TANKS",
+                    "HARD_CC",
+                    "ASSASSINS",
+                    "LOW_GOLD",
+                    "LATE_GAME"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Theme"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 3650,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Days"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 1000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Get Journal",
+        "tags": [
+          "journal"
+        ]
+      }
+    },
+    "/api/v1/journal/export": {
+      "get": {
+        "description": "O diário (com os mesmos filtros) em Markdown, para baixar.",
+        "operationId": "export_journal_api_v1_journal_export_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "champion",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Champion"
+            }
+          },
+          {
+            "in": "query",
+            "name": "objective",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "BALANCED",
+                    "SURVIVAL",
+                    "DAMAGE",
+                    "UTILITY"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Objective"
+            }
+          },
+          {
+            "in": "query",
+            "name": "grade",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "BEST",
+                    "GOOD",
+                    "WEAK",
+                    "SKIPPED"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Grade"
+            }
+          },
+          {
+            "in": "query",
+            "name": "theme",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "MAGIC_DAMAGE",
+                    "PHYSICAL_DAMAGE",
+                    "HEALING",
+                    "TANKS",
+                    "HARD_CC",
+                    "ASSASSINS",
+                    "LOW_GOLD",
+                    "LATE_GAME"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Theme"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 3650,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/markdown": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Export Journal",
+        "tags": [
+          "journal"
+        ]
+      }
+    },
+    "/api/v1/journal/patterns": {
+      "get": {
+        "description": "Padrões das próprias respostas com nota; INSUFFICIENT abaixo do mínimo.",
+        "operationId": "get_patterns_api_v1_journal_patterns_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalPatterns"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Patterns",
+        "tags": [
+          "journal"
+        ]
+      }
+    },
+    "/api/v1/journal/revisit": {
+      "get": {
+        "description": "Reflexões com revisita vencida (3, 10 e 30 dias) e quando vence a próxima.",
+        "operationId": "get_revisits_api_v1_journal_revisit_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalRevisitQueue"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Revisits",
+        "tags": [
+          "journal"
+        ]
+      }
+    },
+    "/api/v1/journal/{attempt_id}": {
+      "delete": {
+        "description": "Apaga o texto da entrada (porquê, reflexão e notas); o XP já ganho fica.",
+        "operationId": "delete_entry_api_v1_journal__attempt_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Delete Entry",
+        "tags": [
+          "journal"
+        ]
+      }
+    },
+    "/api/v1/journal/{attempt_id}/notes": {
+      "post": {
+        "operationId": "post_note_api_v1_journal__attempt_id__notes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JournalNoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalEntry"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Post Note",
+        "tags": [
+          "journal"
+        ]
+      }
+    },
+    "/api/v1/journal/{attempt_id}/revisit": {
+      "post": {
+        "operationId": "post_revisit_api_v1_journal__attempt_id__revisit_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JournalRevisitRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalEntry"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Post Revisit",
+        "tags": [
+          "journal"
         ]
       }
     },

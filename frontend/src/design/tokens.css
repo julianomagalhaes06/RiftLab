@@ -42,6 +42,15 @@
   --nline-soft: #1f2228;
   /* Borda de controle (campo, seleção, botão secundário): ≥ 3:1 sobre n0/n1 (WCAG 1.4.11). */
   --nline-strong: #656b76;
+  /* Barra de rolagem do site (06/12/2026): fina, trilho transparente, alça neutra que acende no
+     hover e fica roxa ao arrastar. */
+  --scrollbar-thumb: var(--nline2);
+  --scrollbar-thumb-hover: var(--nline-strong);
+  --scrollbar-thumb-active: var(--accent-strong);
+  /* Impressão / PDF do diário: tinta escura em papel claro. */
+  --print-ink: #111111;
+  --print-paper: #ffffff;
+  --print-line: #cccccc;
   --ntext: #ecedef;
   --ntext-muted: #b4b8c1;
   --ntext-subtle: #8c919b;

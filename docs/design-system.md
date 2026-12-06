@@ -441,6 +441,21 @@ Revisão de 06/12/2026 com a skill ui-ux-pro-max (`features/study/StudyPanel.tsx
   - No desktop os itens ficam lado a lado; no celular, um por linha, sem moldura dupla, para
     caberem dois chips por linha em 360 px.
 
+## Diário (06/12/2026)
+
+- `features/journal/`, estilos em `journal.css`. As abas reaproveitam `learn-tabs`; no celular, ícone sobre o rótulo, com o número num selo.
+- Entrada em cartão: retrato do momento no topo, chips de tema, escolha com o selo da nota (Melhor em verde, Boa em roxo, Serve menos em ouro, Não sei neutro), antes e depois lado a lado (empilhados no celular), notas numa linha do tempo e ações discretas no rodapé (Acrescentar nota, Abrir a decisão, Apagar em vermelho).
+- Busca e filtros num bloco só. No celular, os filtros recolhem atrás do botão "Filtros (n)".
+- Revisitar: um cartão por vez, "Mantenho" ou "Mudei de ideia" como opções grandes (48 px) e o comentário opcional só depois de escolher.
+- Padrões: a taxa geral em destaque; destaques com ▲/▼ e a contagem; barras por grupo com a marca da média; colunas por mês (desafios e, em verde, com a melhor opção).
+- Apagar pede confirmação num `<dialog>` com o foco no Cancelar e diz que o XP fica.
+- Impressão: só as entradas, com tinta e papel dos tokens `--print-ink`, `--print-paper` e `--print-line`.
+- Topo: com seis áreas (conta administradora), as abas ficam sem ícone de 961 a 1400 px, para caber numa linha.
+
+## Barra de rolagem (06/12/2026)
+
+Fina (10 px), trilho transparente e alça em pílula, sem setas. A alça usa `--scrollbar-thumb` (nline2), passa a `--scrollbar-thumb-hover` (nline-strong) no hover e a `--scrollbar-thumb-active` (roxo) ao arrastar. Chromium e Safari usam as pseudo-classes `::-webkit-scrollbar`; o Firefox usa `scrollbar-width: thin` e `scrollbar-color`, só quando as pseudo-classes não existem, porque as duas juntas anulam as do Chromium.
+
 ## Ativos
 
 - Retratos e ícones de invocador: Data Dragon da Riot, na versão do catálogo.

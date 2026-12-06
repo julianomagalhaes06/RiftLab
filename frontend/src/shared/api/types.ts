@@ -466,6 +466,144 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/journal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Journal
+         * @description Entradas do mais recente ao mais antigo, com filtros e facetas do diário inteiro.
+         */
+        get: operations["get_journal_api_v1_journal_get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Journal
+         * @description Apaga o diário inteiro; pede `confirm=true` para não acontecer por engano.
+         */
+        delete: operations["delete_journal_api_v1_journal_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/journal/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Journal
+         * @description O diário (com os mesmos filtros) em Markdown, para baixar.
+         */
+        get: operations["export_journal_api_v1_journal_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/journal/patterns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Patterns
+         * @description Padrões das próprias respostas com nota; INSUFFICIENT abaixo do mínimo.
+         */
+        get: operations["get_patterns_api_v1_journal_patterns_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/journal/revisit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Revisits
+         * @description Reflexões com revisita vencida (3, 10 e 30 dias) e quando vence a próxima.
+         */
+        get: operations["get_revisits_api_v1_journal_revisit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/journal/{attempt_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Entry
+         * @description Apaga o texto da entrada (porquê, reflexão e notas); o XP já ganho fica.
+         */
+        delete: operations["delete_entry_api_v1_journal__attempt_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/journal/{attempt_id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Note */
+        post: operations["post_note_api_v1_journal__attempt_id__notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/journal/{attempt_id}/revisit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Revisit */
+        post: operations["post_revisit_api_v1_journal__attempt_id__revisit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/learning-attempts": {
         parameters: {
             query?: never;
@@ -2054,6 +2192,251 @@ export interface components {
              * Format: date-time
              */
             updatedAt: string;
+        };
+        /** JournalChampionFacet */
+        JournalChampionFacet: {
+            /** Championid */
+            championId: number;
+            /** Count */
+            count: number;
+            /** Name */
+            name: string;
+        };
+        /**
+         * JournalEntry
+         * @description Uma entrada: retrato do momento, escolha e nota, o porquê de antes e a reflexão de
+         *     depois (texto original, nunca editado), temas automáticos, notas e a próxima revisita.
+         */
+        JournalEntry: {
+            /**
+             * Attemptid
+             * Format: uuid
+             */
+            attemptId: string;
+            /** Bestitemid */
+            bestItemId?: number | null;
+            /** Bestname */
+            bestName?: string | null;
+            champion?: components["schemas"]["LearningHintChampion"] | null;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /**
+             * Decisionid
+             * Format: uuid
+             */
+            decisionId: string;
+            /** Enemies */
+            enemies?: components["schemas"]["LearningHintChampion"][];
+            /** Grade */
+            grade?: ("BEST" | "GOOD" | "WEAK" | "SKIPPED") | null;
+            /** Matchid */
+            matchId: string;
+            /** Notes */
+            notes?: components["schemas"]["JournalNote"][];
+            /** Objective */
+            objective: string;
+            /** Participantid */
+            participantId: number;
+            /** Rationale */
+            rationale?: string | null;
+            /** Reflectedat */
+            reflectedAt?: string | null;
+            /** Reflection */
+            reflection?: string | null;
+            revisit: components["schemas"]["JournalRevisit"];
+            /** Selecteditemid */
+            selectedItemId?: number | null;
+            /** Selectedname */
+            selectedName?: string | null;
+            /** Skipped */
+            skipped: boolean;
+            /** Themes */
+            themes?: components["schemas"]["JournalThemeTag"][];
+            /** Timestampms */
+            timestampMs: number;
+        };
+        /** JournalErased */
+        JournalErased: {
+            /** Erased */
+            erased: number;
+        };
+        /** JournalFacet */
+        JournalFacet: {
+            /** Count */
+            count: number;
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /** JournalFacets */
+        JournalFacets: {
+            /** Champions */
+            champions: components["schemas"]["JournalChampionFacet"][];
+            /** Grades */
+            grades: components["schemas"]["JournalFacet"][];
+            /** Objectives */
+            objectives: components["schemas"]["JournalFacet"][];
+            /** Themes */
+            themes: components["schemas"]["JournalFacet"][];
+        };
+        /** JournalInsight */
+        JournalInsight: {
+            /**
+             * Dimension
+             * @enum {string}
+             */
+            dimension: "OBJECTIVE" | "THEME" | "CHAMPION";
+            /** Key */
+            key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "STRONGER" | "WEAKER";
+            /** Text */
+            text: string;
+        };
+        /** JournalMonth */
+        JournalMonth: {
+            /** Best */
+            best: number;
+            /** Count */
+            count: number;
+            /** Month */
+            month: string;
+        };
+        /**
+         * JournalNote
+         * @description Nota posterior (NOTE) ou revisita (REVISIT: KEEP = mantenho, CHANGED = mudei de ideia).
+         */
+        JournalNote: {
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "NOTE" | "REVISIT";
+            /**
+             * Noteid
+             * Format: uuid
+             */
+            noteId: string;
+            /** Stance */
+            stance?: ("KEEP" | "CHANGED") | null;
+            /** Text */
+            text?: string | null;
+        };
+        /** JournalNoteRequest */
+        JournalNoteRequest: {
+            /** Text */
+            text: string;
+        };
+        /** JournalPage */
+        JournalPage: {
+            /**
+             * Entries
+             * @description Entradas do diário inteiro.
+             */
+            entries: number;
+            facets: components["schemas"]["JournalFacets"];
+            /** Items */
+            items: components["schemas"]["JournalEntry"][];
+            /**
+             * Total
+             * @description Entradas que passam nos filtros.
+             */
+            total: number;
+        };
+        /** JournalPatternGroup */
+        JournalPatternGroup: {
+            /** Best */
+            best: number;
+            /** Count */
+            count: number;
+            /**
+             * Dimension
+             * @enum {string}
+             */
+            dimension: "OBJECTIVE" | "THEME" | "CHAMPION";
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Rate */
+            rate: number;
+        };
+        /**
+         * JournalPatterns
+         * @description Contagens das próprias respostas com nota. INSUFFICIENT abaixo de `needed`.
+         */
+        JournalPatterns: {
+            /** Best */
+            best: number;
+            /** Graded */
+            graded: number;
+            /** Groups */
+            groups: components["schemas"]["JournalPatternGroup"][];
+            /** Insights */
+            insights: components["schemas"]["JournalInsight"][];
+            /** Mingroup */
+            minGroup: number;
+            /** Months */
+            months: components["schemas"]["JournalMonth"][];
+            /** Needed */
+            needed: number;
+            /** Rate */
+            rate?: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "INSUFFICIENT" | "READY";
+        };
+        /** JournalRevisit */
+        JournalRevisit: {
+            /** Done */
+            done: number;
+            /** Dueat */
+            dueAt?: string | null;
+            /** Total */
+            total: number;
+        };
+        /** JournalRevisitQueue */
+        JournalRevisitQueue: {
+            /** Due */
+            due: number;
+            /** Items */
+            items: components["schemas"]["JournalEntry"][];
+            /** Nextdueat */
+            nextDueAt?: string | null;
+        };
+        /** JournalRevisitRequest */
+        JournalRevisitRequest: {
+            /**
+             * Stance
+             * @enum {string}
+             */
+            stance: "KEEP" | "CHANGED";
+            /** Text */
+            text?: string | null;
+        };
+        /** JournalThemeTag */
+        JournalThemeTag: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "MAGIC_DAMAGE" | "PHYSICAL_DAMAGE" | "HEALING" | "TANKS" | "HARD_CC" | "ASSASSINS" | "LOW_GOLD" | "LATE_GAME";
+            /** Label */
+            label: string;
         };
         /** KindStats */
         KindStats: {
@@ -4712,6 +5095,304 @@ export interface operations {
                 };
             };
             /** @description job_id não é um UUID válido. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    get_journal_api_v1_journal_get: {
+        parameters: {
+            query?: {
+                champion?: number | null;
+                objective?: ("BALANCED" | "SURVIVAL" | "DAMAGE" | "UTILITY") | null;
+                grade?: ("BEST" | "GOOD" | "WEAK" | "SKIPPED") | null;
+                theme?: ("MAGIC_DAMAGE" | "PHYSICAL_DAMAGE" | "HEALING" | "TANKS" | "HARD_CC" | "ASSASSINS" | "LOW_GOLD" | "LATE_GAME") | null;
+                q?: string | null;
+                days?: number | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalPage"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    delete_journal_api_v1_journal_delete: {
+        parameters: {
+            query?: {
+                confirm?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalErased"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    export_journal_api_v1_journal_export_get: {
+        parameters: {
+            query?: {
+                champion?: number | null;
+                objective?: ("BALANCED" | "SURVIVAL" | "DAMAGE" | "UTILITY") | null;
+                grade?: ("BEST" | "GOOD" | "WEAK" | "SKIPPED") | null;
+                theme?: ("MAGIC_DAMAGE" | "PHYSICAL_DAMAGE" | "HEALING" | "TANKS" | "HARD_CC" | "ASSASSINS" | "LOW_GOLD" | "LATE_GAME") | null;
+                q?: string | null;
+                days?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/markdown": unknown;
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    get_patterns_api_v1_journal_patterns_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalPatterns"];
+                };
+            };
+        };
+    };
+    get_revisits_api_v1_journal_revisit_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalRevisitQueue"];
+                };
+            };
+        };
+    };
+    delete_entry_api_v1_journal__attempt_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    post_note_api_v1_journal__attempt_id__notes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JournalNoteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalEntry"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    post_revisit_api_v1_journal__attempt_id__revisit_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JournalRevisitRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalEntry"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;

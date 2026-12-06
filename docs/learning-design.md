@@ -21,6 +21,28 @@ Iniciantes e jogadores de elos mais baixos que querem compreender decisões de i
 7. Registrar reflexão: o que mudaria se a ameaça ou o orçamento fosse diferente? Começos de frase opcionais ajudam a sair do branco e a escrever algo específico (andaime que pode ser retirado depois). A reflexão fica no modal "Continue aprendendo", numa aba ao lado de "Entender a resposta". O cenário "e se o ouro fosse outro?" saiu do desafio (06/12/2026), por render pouco aprendizado e lotar a tela; ele continua no modo Analisar decisão.
 8. Apresentar cenário independente do conjunto didático para tentativa sem dicas e acompanhar evolução local.
 
+## Diário de reflexões (06/12/2026)
+
+- Página Diário no menu (`/diario`), em três abas com endereço próprio: Entradas, Revisitar (`?aba=revisitar`) e Padrões (`?aba=padroes`).
+- Uma entrada é uma tentativa respondida com algo escrito: o porquê de antes, a reflexão de depois, ou os dois. Ela mostra:
+  - o retrato do momento: campeão, minuto, data, objetivo e inimigos;
+  - a escolha, a nota do veredito e o melhor item, quando é outro;
+  - antes e depois lado a lado;
+  - os temas automáticos, tirados dos mesmos números das pistas: dano mágico ou físico, cura, tanques, muito controle, assassinos, pouco ouro (o ouro não fecha nenhuma opção) e fim de jogo (30 min ou mais).
+- O texto original nunca muda. A pessoa acrescenta notas datadas (até 20 por entrada).
+- Revisitas por repetição espaçada:
+  - vencem 3, 10 e 30 dias depois da reflexão (ou da revisita anterior);
+  - a pessoa responde "mantenho" ou "mudei de ideia", com comentário opcional;
+  - cada revisita vale +5 XP.
+- Padrões, contados sobre todas as respostas com nota:
+  - só aparecem com 10 desafios;
+  - cada grupo (tema, objetivo, campeão) precisa de 5;
+  - um destaque só é citado quando o acerto do grupo se afasta 15 pontos ou mais da média, sempre com a contagem ("1 de 6, contra 50% no geral");
+  - não são nota nem estimativa de habilidade.
+- Busca no texto e filtros por campeão, objetivo, nota, tema e período.
+- Exportar em Markdown, com os mesmos filtros e o texto do usuário escapado como citação. Para PDF, a impressão do navegador, que imprime só as entradas.
+- Apagar uma entrada ou o diário inteiro, com confirmação. Somem o porquê, a reflexão e as notas; o XP já ganho fica, e a reflexão apagada não pode ser reescrita.
+
 ## Fronteira de integração
 
 Somente Match-V5 para partidas concluídas e cenários didáticos curados. Emenda de 28/09/2026 (decisão do usuário, conceito C): League-V4 é permitido **somente em leitura e somente para a conta do próprio usuário**, para exibir o elo oficial em Minha posição; não há consulta de elo de terceiros, escada, pódio nem comparação entre jogadores, e o elo não é usado como feature de modelo nem como avaliação do aluno. Nenhum uso de Live Client Data, Spectator para estado corrente, leitura de memória, interceptação de tráfego, captura de tela da partida ativa, overlay ou automação de teclado/mouse/compras. O programa pode estar aberto enquanto alguém joga, mas não oferece acompanhamento da partida em andamento. Não há formulário de estado de uma partida ao vivo: edição de orçamento é exclusivamente cenário derivado de uma partida encerrada/didática e recebe essa identificação.

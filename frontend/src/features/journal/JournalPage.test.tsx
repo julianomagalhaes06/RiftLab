@@ -1,0 +1,211 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import App from "../../app/App";
+import { parseRoute, routeToPath } from "../../shared/router/routes";
+import { createMockApi, json, type MockApi } from "../../test/mockApi";
+
+const ATTEMPT = "11111111-1111-4111-8111-111111111111";
+const DECISION = "22222222-2222-4222-8222-222222222222";
+
+function entry(overrides: Record<string, unknown> = {}) {
+  return {
+    attemptId: ATTEMPT,
+    decisionId: DECISION,
+    matchId: "BR1_123",
+    participantId: 3,
+    createdAt: "2026-12-01T15:00:00Z",
+    reflectedAt: "2026-12-01T15:05:00Z",
+    timestampMs: 852_000,
+    objective: "SURVIVAL",
+    champion: { championId: 82, name: "Mordekaiser", dataDragonVersion: null, imageFile: null },
+    enemies: [{ championId: 103, name: "Ahri", dataDragonVersion: null, imageFile: null }],
+    selectedItemId: 3075,
+    selectedName: "Thornmail",
+    skipped: false,
+    grade: "GOOD",
+    bestItemId: 3065,
+    bestName: "Spirit Visage",
+    rationale: "Eles têm muito físico",
+    reflection: "Com mais magos, eu iria de Semblante",
+    themes: [{ code: "MAGIC_DAMAGE", label: "Dano mágico" }],
+    notes: [],
+    revisit: { done: 0, total: 3, dueAt: "2026-12-04T15:05:00Z" },
+    ...overrides,
+  };
+}
+
+const FACETS = {
+  champions: [{ championId: 82, name: "Mordekaiser", count: 1 }],
+  objectives: [{ value: "SURVIVAL", label: "Sobrevivência", count: 1 }],
+  grades: [{ value: "GOOD", label: "Boa", count: 1 }],
+  themes: [{ value: "MAGIC_DAMAGE", label: "Dano mágico", count: 1 }],
+};
+
+function page(items: unknown[], overrides: Record<string, unknown> = {}) {
+  return { items, total: items.length, entries: items.length, facets: FACETS, ...overrides };
+}
+
+function at(path: string): MockApi {
+  window.history.replaceState(null, "", path);
+  const api = createMockApi();
+  api.on("GET", /^\/api\/v1\/journal\/revisit$/, () => json(200, { items: [], due: 0, nextDueAt: null }));
+  vi.stubGlobal("fetch", api.fetch);
+  return api;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  window.history.replaceState(null, "", "/");
+});
+
+describe("Diário: rota", () => {
+  it("abas com endereço próprio", () => {
+    expect(parseRoute("/diario", "")).toEqual({ name: "journal", tab: "entries" });
+    expect(parseRoute("/diario", "?aba=padroes")).toEqual({ name: "journal", tab: "patterns" });
+    expect(parseRoute("/diario", "?aba=xyz")).toEqual({ name: "journal", tab: "entries" });
+    expect(routeToPath({ name: "journal", tab: "revisit" })).toBe("/diario?aba=revisitar");
+    expect(routeToPath({ name: "journal", tab: "entries" })).toBe("/diario");
+  });
+});
+
+describe("Diário: entradas", () => {
+  it("retrato do momento, escolha e nota, antes e depois, notas datadas e filtros", async () => {
+    const api = at("/diario");
+    api.on("GET", /^\/api\/v1\/journal$/, ({ search }) =>
+      json(200, search.get("grade") === "GOOD" ? page([], { entries: 1 }) : page([entry()])),
+    );
+    api.on("POST", /\/api\/v1\/journal\/[^/]+\/notes$/, () =>
+      json(200, entry({ notes: [{ noteId: "n1", kind: "NOTE", stance: null, text: "A cura deles pesou.", createdAt: "2026-12-06T12:00:00Z" }] })),
+    );
+    render(<App />);
+
+    const card = await screen.findByRole("article", { name: "Mordekaiser aos 14:12" });
+    expect(screen.getByRole("link", { name: /Diário/ })).toHaveAttribute("aria-current", "page");
+    expect(within(card).getByText(/Objetivo Sobrevivência/)).toBeInTheDocument();
+    expect(within(card).getByRole("list", { name: "Inimigos: Ahri" })).toBeInTheDocument();
+    expect(within(card).getByText("Dano mágico")).toBeInTheDocument();
+    expect(within(card).getByText("Boa")).toBeInTheDocument();
+    expect(within(card).getByText(/Melhor nesta partida/)).toHaveTextContent("Spirit Visage");
+    expect(within(card).getByText("Eles têm muito físico")).toBeInTheDocument();
+    expect(within(card).getByText("Com mais magos, eu iria de Semblante")).toBeInTheDocument();
+    expect(within(card).getByRole("link", { name: "Abrir a decisão" })).toHaveAttribute("href", `/decisions/${DECISION}`);
+    expect(screen.getByRole("tab", { name: /Entradas/ })).toHaveAttribute("aria-selected", "true");
+
+    fireEvent.click(within(card).getByRole("button", { name: /Acrescentar nota/ }));
+    fireEvent.change(within(card).getByLabelText("Nota de hoje"), { target: { value: "  A cura deles pesou.  " } });
+    fireEvent.click(within(card).getByRole("button", { name: "Salvar nota" }));
+    expect(await within(card).findByText("A cura deles pesou.", { selector: "p" })).toBeInTheDocument();
+    expect(api.callsTo("POST", /\/notes$/)[0].body).toEqual({ text: "A cura deles pesou." });
+    // O original não muda: a reflexão continua a mesma.
+    expect(within(card).getByText("Com mais magos, eu iria de Semblante")).toBeInTheDocument();
+
+    // A exportação usa os mesmos filtros da tela.
+    fireEvent.change(screen.getByLabelText("Nota"), { target: { value: "GOOD" } });
+    expect(await screen.findByText("Nenhuma entrada com esses filtros.")).toBeInTheDocument();
+    expect(api.callsTo("GET", /^\/api\/v1\/journal$/).at(-1)?.search.get("grade")).toBe("GOOD");
+    expect(screen.getByRole("link", { name: "Baixar em Markdown" })).toHaveAttribute("href", "/api/v1/journal/export?grade=GOOD");
+    fireEvent.click(screen.getByRole("button", { name: "Limpar filtros (1)" }));
+    expect(await screen.findByRole("article", { name: "Mordekaiser aos 14:12" })).toBeInTheDocument();
+  });
+
+  it("apagar pede confirmação, foca o cancelar e diz que o XP fica", async () => {
+    const api = at("/diario");
+    let erased = false;
+    api.on("GET", /^\/api\/v1\/journal$/, () => json(200, erased ? page([]) : page([entry()])));
+    api.on("DELETE", /^\/api\/v1\/journal\/[^/]+$/, () => {
+      erased = true;
+      return new Response(null, { status: 204 });
+    });
+    render(<App />);
+    const card = await screen.findByRole("article", { name: "Mordekaiser aos 14:12" });
+    fireEvent.click(within(card).getByRole("button", { name: "Apagar" }));
+    const dialog = screen.getByRole("dialog", { name: "Apagar esta entrada?" });
+    expect(within(dialog).getByText(/O XP que você já ganhou fica/)).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Apagar entrada" }));
+    expect(await screen.findByText("Seu diário começa no primeiro desafio")).toBeInTheDocument();
+    expect(api.callsTo("DELETE", /^\/api\/v1\/journal\//)).toHaveLength(1);
+  });
+
+  it("diário vazio leva ao Histórico", async () => {
+    const api = at("/diario");
+    api.on("GET", /^\/api\/v1\/journal$/, () => json(200, page([])));
+    render(<App />);
+    expect(await screen.findByText("Seu diário começa no primeiro desafio")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ir ao Histórico" })).toHaveAttribute("href", "/historico");
+  });
+});
+
+describe("Diário: revisitar", () => {
+  it("uma reflexão por vez: mantenho ou mudei de ideia, comentário opcional e +5 XP", async () => {
+    const api = at("/diario?aba=revisitar");
+    let done = false;
+    api.on("GET", /^\/api\/v1\/journal\/revisit$/, () =>
+      json(200, done ? { items: [], due: 0, nextDueAt: "2026-12-16T15:05:00Z" } : { items: [entry()], due: 1, nextDueAt: null }),
+    );
+    api.on("POST", /\/api\/v1\/journal\/[^/]+\/revisit$/, () => {
+      done = true;
+      return json(200, entry({ revisit: { done: 1, total: 3, dueAt: "2026-12-16T15:05:00Z" } }));
+    });
+    api.on("GET", /^\/api\/v1\/learning-attempts\/gamification/, () => json(404, {}));
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: "1 reflexão para revisitar" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Revisitar/ })).toHaveAttribute("aria-selected", "true");
+    const card = screen.getByRole("article", { name: "Reflexão para revisitar" });
+    expect(within(card).getByText("Com mais magos, eu iria de Semblante")).toBeInTheDocument();
+    const submit = within(card).getByRole("button", { name: /Registrar revisita/ });
+    expect(submit).toBeDisabled();
+    fireEvent.click(within(card).getByLabelText(/Mudei de ideia/));
+    fireEvent.change(within(card).getByLabelText("O que mudou? (opcional)"), { target: { value: "Hoje eu iria de Zhonya" } });
+    fireEvent.click(submit);
+    expect(await screen.findByRole("heading", { name: "Revisitas em dia" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Revisita registrada · +5 XP");
+    expect(screen.getByText(/A próxima revisita vence em 16\/12\/2026/)).toBeInTheDocument();
+    expect(api.callsTo("POST", /\/revisit$/)[0].body).toEqual({ stance: "CHANGED", text: "Hoje eu iria de Zhonya" });
+  });
+});
+
+describe("Diário: padrões", () => {
+  it("abaixo do mínimo diz quantos faltam, sem conclusão", async () => {
+    const api = at("/diario?aba=padroes");
+    api.on("GET", /^\/api\/v1\/journal\/patterns$/, () =>
+      json(200, { status: "INSUFFICIENT", graded: 4, best: 2, needed: 10, minGroup: 5, groups: [], insights: [], months: [] }),
+    );
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "Os padrões aparecem com 10 desafios respondidos" })).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "Desafios com nota" })).toHaveAttribute("aria-valuenow", "4");
+    expect(screen.getByText(/Você tem 4 de 10\. Faltam 6\./)).toBeInTheDocument();
+  });
+
+  it("com amostra: taxa geral, destaques com contagem e barras por grupo", async () => {
+    const api = at("/diario?aba=padroes");
+    api.on("GET", /^\/api\/v1\/journal\/patterns$/, () =>
+      json(200, {
+        status: "READY",
+        graded: 12,
+        best: 6,
+        needed: 10,
+        minGroup: 5,
+        rate: 0.5,
+        groups: [{ dimension: "THEME", key: "MAGIC_DAMAGE", label: "Dano mágico", count: 6, best: 1, rate: 0.167 }],
+        insights: [
+          {
+            kind: "WEAKER",
+            dimension: "THEME",
+            key: "MAGIC_DAMAGE",
+            text: "Você acha a melhor opção menos vezes quando o time inimigo tem muito dano mágico: 1 de 6 (17%), contra 50% no geral.",
+          },
+        ],
+        months: [{ month: "2026-12", count: 12, best: 6 }],
+      }),
+    );
+    render(<App />);
+    expect(await screen.findByText("50%")).toBeInTheDocument();
+    expect(screen.getByText(/6 de 12/)).toBeInTheDocument();
+    expect(screen.getByText(/menos vezes quando o time inimigo tem muito dano mágico: 1 de 6/)).toBeInTheDocument();
+    const bars = screen.getByRole("heading", { name: "Por tema do contexto" }).parentElement as HTMLElement;
+    expect(within(bars).getByText("1 de 6 · 17%")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("dez/26")).toBeInTheDocument());
+  });
+});

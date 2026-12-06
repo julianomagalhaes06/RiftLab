@@ -5,12 +5,14 @@ import { DecisionDetailPage } from "../features/matches/DecisionDetailPage";
 import { HistoryPage } from "../features/history/HistoryPage";
 import { DecisionLibraryPage } from "../features/study/DecisionLibraryPage";
 import { MyEvolutionPage } from "../features/study/MyEvolutionPage";
+import { JournalPage } from "../features/journal/JournalPage";
 import { BackstagePage } from "../features/backstage/BackstagePage";
 import { EntryPage } from "../features/imports/EntryPage";
 import { ImportProgressPage } from "../features/imports/ImportProgressPage";
 import { MatchPage } from "../features/matches/MatchPage";
 import { ReviewPrototype } from "../features/review/ReviewPrototype";
 import "../features/review/review.css";
+import "../features/journal/journal.css";
 import { useRouter } from "../shared/router/context";
 import { Link } from "../shared/router/Link";
 import { RouterProvider } from "../shared/router/RouterProvider";
@@ -49,6 +51,7 @@ const TITLES: Record<Route["name"], string> = {
   history: "Histórico — RiftLab",
   decisionLibrary: "Biblioteca de decisões — RiftLab",
   myEvolution: "Minha evolução — RiftLab",
+  journal: "Diário — RiftLab",
   backstage: "Bastidores — RiftLab",
   historyMatch: "Contexto da partida — RiftLab",
   import: "Importação — RiftLab",
@@ -69,6 +72,7 @@ const ACCOUNT_AREAS: ReadonlySet<Route["name"]> = new Set([
   "import",
   "decisionLibrary",
   "myEvolution",
+  "journal",
   "backstage",
 ]);
 
@@ -95,6 +99,8 @@ function renderPage(route: Route): ReactNode {
       return <DecisionLibraryPage />;
     case "myEvolution":
       return <MyEvolutionPage />;
+    case "journal":
+      return <JournalPage tab={route.tab} />;
     case "backstage":
       return <BackstagePage />;
     case "historyMatch":

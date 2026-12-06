@@ -15,6 +15,7 @@ from riftlab.api.routes.champions import router as champions_router
 from riftlab.api.routes.decisions import router as decisions_router
 from riftlab.api.routes.health import router as health_router
 from riftlab.api.routes.imports import router as imports_router
+from riftlab.api.routes.journal import router as journal_router
 from riftlab.api.routes.learning import router as learning_router
 from riftlab.api.routes.matches import router as matches_router
 from riftlab.api.routes.objectives import router as objectives_router
@@ -106,6 +107,7 @@ def create_app(
     app.include_router(backstage_router)
     app.include_router(analyses_router)
     app.include_router(learning_router)
+    app.include_router(journal_router)
     app.include_router(objectives_router)
     register_exception_handlers(app)
 

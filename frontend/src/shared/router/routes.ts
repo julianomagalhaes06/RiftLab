@@ -21,6 +21,7 @@
  *   /conta                              conta local e vínculo da conta Riot (Sprint 2, #12)
  *   /estudo/biblioteca                   biblioteca de decisões (tentativas de qualquer partida)
  *   /estudo/evolucao                     minha evolução (tentativas e reflexões por semana)
+ *   /diario?aba=revisitar|padroes        diário de reflexões (entradas, revisitas e padrões)
  *   /prototipo                           protótipo ilustrativo do CC-102 (dados fictícios)
  */
 export type Route =
@@ -36,6 +37,7 @@ export type Route =
   | { name: "history" }
   | { name: "decisionLibrary" }
   | { name: "myEvolution" }
+  | { name: "journal"; tab: JournalTab }
   | { name: "backstage" }
   | { name: "historyMatch"; matchId: string; participantId: number | null }
   | { name: "import"; jobId: string }
@@ -53,6 +55,10 @@ export type Route =
   | { name: "live"; gameName: string; tagLine: string }
   | { name: "prototype" }
   | { name: "notFound"; path: string };
+
+export type JournalTab = "entries" | "revisit" | "patterns";
+const JOURNAL_TABS: Record<string, JournalTab> = { revisitar: "revisit", padroes: "patterns" };
+const JOURNAL_SLUGS: Record<JournalTab, string | null> = { entries: null, revisit: "revisitar", patterns: "padroes" };
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REAL_MATCH_ID_PATTERN = /^BR1_[0-9]{1,20}$/;
@@ -131,6 +137,9 @@ export function parseRoute(pathname: string, search = ""): Route {
   if (trimmed === "/historico") return { name: "history" };
   if (trimmed === "/estudo/biblioteca") return { name: "decisionLibrary" };
   if (trimmed === "/estudo/evolucao") return { name: "myEvolution" };
+  if (trimmed === "/diario") {
+    return { name: "journal", tab: JOURNAL_TABS[new URLSearchParams(search).get("aba") ?? ""] ?? "entries" };
+  }
   if (trimmed === "/bastidores") return { name: "backstage" };
   const parts = trimmed.split("/").slice(1).map(safeDecode);
   const [head, id, ...rest] = parts;
@@ -211,6 +220,10 @@ export function routeToPath(route: Route): string {
       return "/estudo/biblioteca";
     case "myEvolution":
       return "/estudo/evolucao";
+    case "journal": {
+      const slug = JOURNAL_SLUGS[route.tab];
+      return slug ? `/diario?aba=${slug}` : "/diario";
+    }
     case "backstage":
       return "/bastidores";
     case "historyMatch": {

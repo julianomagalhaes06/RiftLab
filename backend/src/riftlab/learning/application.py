@@ -510,6 +510,8 @@ async def reflect_attempt(
         row = await _load(session, attempt_id, owner, lock=True)
         if row.status != "REVEALED":
             raise ConflictError("ATTEMPT_NOT_REVEALED")
+        if row.journal_erased_at is not None:
+            raise ConflictError("ATTEMPT_LOCKED")  # texto apagado no diário: não reescreve
         if row.reflection is None:
             row.reflection = reflection
             row.reflected_at = datetime.now(UTC)
@@ -544,7 +546,7 @@ async def progress(
             "skipped": sum(r.skipped for r in part),
             "revealed": sum(r.status == "REVEALED" for r in part),
             "usedHints": sum(r.hint_level > 0 for r in part),
-            "reflections": sum(r.reflection is not None for r in part),
+            "reflections": sum(r.reflected_at is not None for r in part),
         }
 
     return {"study": count("STUDY"), "transfer": count("TRANSFER")}

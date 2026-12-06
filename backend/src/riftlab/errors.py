@@ -238,6 +238,8 @@ def register_exception_handlers(app: FastAPI) -> None:
                 "ATTEMPT_LOCKED",
                 "ATTEMPT_NOT_REVEALED",
                 "HINTS_DISABLED",
+                "JOURNAL_NOTE_LIMIT",
+                "JOURNAL_REVISIT_NOT_DUE",
                 "FEEDBACK_EXISTS",
                 "MATCH_PURGED",
             }

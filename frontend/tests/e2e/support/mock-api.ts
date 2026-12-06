@@ -292,6 +292,13 @@ export type RouteKey =
   | "POST /api/v1/objectives/interpret"
   | "GET /api/v1/learning-attempts/progress"
   | "GET /api/v1/learning-attempts/gamification"
+  | "GET /api/v1/journal"
+  | "GET /api/v1/journal/revisit"
+  | "GET /api/v1/journal/patterns"
+  | "POST /api/v1/journal/:id/notes"
+  | "POST /api/v1/journal/:id/revisit"
+  | "DELETE /api/v1/journal/:id"
+  | "DELETE /api/v1/journal"
   | "POST /api/v1/learning-attempts"
   | "POST /api/v1/learning-attempts/:id/hint"
   | "POST /api/v1/learning-attempts/:id/answer"
@@ -341,6 +348,13 @@ const PATTERNS: Array<[RouteKey, string, RegExp]> = [
   ["POST /api/v1/objectives/interpret", "POST", /^\/api\/v1\/objectives\/interpret$/],
   ["GET /api/v1/learning-attempts/progress", "GET", /^\/api\/v1\/learning-attempts\/progress$/],
   ["GET /api/v1/learning-attempts/gamification", "GET", /^\/api\/v1\/learning-attempts\/gamification$/],
+  ["GET /api/v1/journal/revisit", "GET", /^\/api\/v1\/journal\/revisit$/],
+  ["GET /api/v1/journal/patterns", "GET", /^\/api\/v1\/journal\/patterns$/],
+  ["GET /api/v1/journal", "GET", /^\/api\/v1\/journal$/],
+  ["POST /api/v1/journal/:id/notes", "POST", /^\/api\/v1\/journal\/[^/]+\/notes$/],
+  ["POST /api/v1/journal/:id/revisit", "POST", /^\/api\/v1\/journal\/[^/]+\/revisit$/],
+  ["DELETE /api/v1/journal/:id", "DELETE", /^\/api\/v1\/journal\/[^/]+$/],
+  ["DELETE /api/v1/journal", "DELETE", /^\/api\/v1\/journal$/],
   ["POST /api/v1/learning-attempts", "POST", /^\/api\/v1\/learning-attempts$/],
   ["POST /api/v1/learning-attempts/:id/hint", "POST", /^\/api\/v1\/learning-attempts\/[^/]+\/hint$/],
   ["POST /api/v1/learning-attempts/:id/answer", "POST", /^\/api\/v1\/learning-attempts\/[^/]+\/answer$/],
@@ -404,6 +418,14 @@ function studyHandlers(): Partial<Record<RouteKey, Handler>> {
   };
   return {
     "GET /api/v1/learning-attempts/gamification": ({ url }) => ok(gamification(url.searchParams.get("matchId"))),
+    // Diário (06/12/2026): vazio por padrão; o journal.spec.ts monta as entradas.
+    "GET /api/v1/journal": () => ok({ items: [], total: 0, entries: 0, facets: { champions: [], objectives: [], grades: [], themes: [] } }),
+    "GET /api/v1/journal/revisit": () => ok({ items: [], due: 0, nextDueAt: null }),
+    "GET /api/v1/journal/patterns": () => ok({ status: "INSUFFICIENT", graded: 0, best: 0, needed: 10, minGroup: 5, groups: [], insights: [], months: [] }),
+    "POST /api/v1/journal/:id/notes": () => problem(404, "RESOURCE_NOT_FOUND"),
+    "POST /api/v1/journal/:id/revisit": () => problem(404, "RESOURCE_NOT_FOUND"),
+    "DELETE /api/v1/journal/:id": () => ({ status: 204, body: null }),
+    "DELETE /api/v1/journal": () => ok({ erased: 0 }),
     "GET /api/v1/learning-attempts/progress": () =>
       ok({ study: { attempts: 0, reflections: 0, usedHints: 0 }, transfer: { attempts: 0, reflections: 0 } }),
     "POST /api/v1/learning-attempts": ({ body }) => {

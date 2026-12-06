@@ -75,6 +75,25 @@ export type DecisionTrace = Schemas["DecisionTrace"];
 export type TraceEvent = Schemas["TraceEvent"];
 export type RiotCallRow = Schemas["RiotCallRow"];
 export type AttemptMode = NonNullable<Schemas["LearningAttemptCreateRequest"]["mode"]>;
+export type JournalEntry = Schemas["JournalEntry"];
+export type JournalNote = Schemas["JournalNote"];
+export type JournalPage = Schemas["JournalPage"];
+export type JournalFacets = Schemas["JournalFacets"];
+export type JournalRevisitQueue = Schemas["JournalRevisitQueue"];
+export type JournalPatterns = Schemas["JournalPatterns"];
+export type JournalGrade = NonNullable<JournalEntry["grade"]>;
+export type JournalThemeCode = Schemas["JournalThemeTag"]["code"];
+export type JournalStance = Schemas["JournalRevisitRequest"]["stance"];
+
+/** Filtros do diário (mesmos na listagem e na exportação). */
+export interface JournalFilters {
+  champion?: number | null;
+  objective?: ObjectivePriority | null;
+  grade?: JournalGrade | null;
+  theme?: JournalThemeCode | null;
+  q?: string | null;
+  days?: number | null;
+}
 
 export interface PageParams {
   cursor?: string | null;
@@ -158,6 +177,14 @@ export interface ApiClient {
   getGamification(matchId?: string | null, signal?: AbortSignal): Promise<LearningGamification>;
   /** Biblioteca de decisões / minha evolução: tentativas do dono da sessão, mais recente primeiro. */
   listAttempts(params?: PageParams, signal?: AbortSignal): Promise<LearningAttemptPage>;
+  /** Diário de reflexões (06/12/2026): entradas filtradas, com facetas do diário inteiro. */
+  listJournal(filters: JournalFilters & { limit?: number; offset?: number }, signal?: AbortSignal): Promise<JournalPage>;
+  getJournalRevisits(signal?: AbortSignal): Promise<JournalRevisitQueue>;
+  getJournalPatterns(signal?: AbortSignal): Promise<JournalPatterns>;
+  addJournalNote(attemptId: string, text: string, signal?: AbortSignal): Promise<JournalEntry>;
+  revisitJournal(attemptId: string, stance: JournalStance, text: string | null, signal?: AbortSignal): Promise<JournalEntry>;
+  eraseJournalEntry(attemptId: string, signal?: AbortSignal): Promise<void>;
+  eraseJournal(signal?: AbortSignal): Promise<{ erased: number }>;
   submitFeedback(
     analysisId: string,
     feedback: FeedbackRequest,
@@ -200,6 +227,24 @@ function studied<T>(promise: Promise<T>): Promise<T> {
   return promise.then((result) => {
     window.dispatchEvent(new Event(STUDY_EVENT));
     return result;
+  });
+}
+
+/** Endereço da exportação em Markdown do diário (link de download, mesmos filtros da tela). */
+export function journalExportUrl(filters: JournalFilters): string {
+  return `/api/v1/journal/export${journalQuery(filters)}`;
+}
+
+function journalQuery(filters: JournalFilters & { limit?: number; offset?: number }): string {
+  return queryString({
+    champion: filters.champion,
+    objective: filters.objective,
+    grade: filters.grade,
+    theme: filters.theme,
+    q: filters.q?.trim() || undefined,
+    days: filters.days,
+    limit: filters.limit,
+    offset: filters.offset,
   });
 }
 
@@ -352,6 +397,15 @@ export function createApiClient(fetchImpl?: typeof fetch): ApiClient {
       request("GET", `/api/v1/learning-attempts${queryString({ cursor: params.cursor, limit: params.limit })}`, {
         signal,
       }),
+    listJournal: (filters, signal) => request("GET", `/api/v1/journal${journalQuery(filters)}`, { signal }),
+    getJournalRevisits: (signal) => request("GET", "/api/v1/journal/revisit", { signal }),
+    getJournalPatterns: (signal) => request("GET", "/api/v1/journal/patterns", { signal }),
+    addJournalNote: (attemptId, text, signal) =>
+      request("POST", `/api/v1/journal/${enc(attemptId)}/notes`, { body: { text }, signal }),
+    revisitJournal: (attemptId, stance, text, signal) =>
+      studied(request("POST", `/api/v1/journal/${enc(attemptId)}/revisit`, { body: { stance, text }, signal })),
+    eraseJournalEntry: (attemptId, signal) => request("DELETE", `/api/v1/journal/${enc(attemptId)}`, { signal }),
+    eraseJournal: (signal) => request("DELETE", "/api/v1/journal?confirm=true", { signal }),
     submitFeedback: (analysisId, feedback, idempotencyKey, signal) =>
       request("POST", `/api/v1/analyses/${enc(analysisId)}/feedback`, {
         body: feedback,
