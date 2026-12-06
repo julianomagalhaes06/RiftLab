@@ -11,12 +11,13 @@ import {
 const MATCH_ID = "BR1_3120345678";
 
 test.describe("saúde das regras herdadas", () => {
-  async function openDecision(page: Page, health: "SUSPENDED" | "UNVERIFIED", retainedReject = false) {
+  async function openDecision(page: Page, health: "SUSPENDED" | "UNVERIFIED", retainedReject = false, mainAccept = false) {
     const calls = await mockApi(page, {
       "GET /api/v1/matches/:id": () => ok(matchDetail({ matchId: MATCH_ID, patch: "16.20" })),
       "GET /api/v1/matches/:id/decisions": () =>
         ok({
-          items: [decisionSummary({ eligible: true, reconstructionRulesHealth: health })],
+          items: [decisionSummary({ eligible: true, reconstructionRulesHealth: health,
+            ...(mainAccept ? { reconstructionRulesMainVerdict: "ACCEPT" } : {}) })],
           nextCursor: null,
         }),
       "GET /api/v1/decisions/:id": () =>
@@ -31,6 +32,7 @@ test.describe("saúde das regras herdadas", () => {
               reconstructionRulesCleanParticipants: health === "SUSPENDED" ? 35 : 0,
               reconstructionRulesFailures: health === "SUSPENDED" ? 8 : 0,
               reconstructionRulesVerdict: health === "SUSPENDED" && !retainedReject ? "REJECT" : "NO_SAMPLE",
+              ...(mainAccept ? { reconstructionRulesMainVerdict: "ACCEPT" } : {}),
             },
           }),
         ),
@@ -46,7 +48,12 @@ test.describe("saúde das regras herdadas", () => {
 
   test("REJECT bloqueia o estudo sem ocultar o contexto, acessível pelo teclado", async ({ page }) => {
     const calls = await openDecision(page, "SUSPENDED");
-    await expect(page.getByText(/herança das regras do patch 16\.19 foi suspensa/)).toBeVisible();
+    // Uma linha curta visível; os números ficam recolhidos e abrem pelo teclado.
+    const notice = page.locator("details.decision-inherited");
+    await expect(notice.locator("summary")).toHaveText(/Análise bloqueada: as regras de itens herdadas do patch 16\.19 não conferem/);
+    await expect(page.getByText(/8 divergências em 35 participantes limpos/)).toBeHidden();
+    await notice.locator("summary").focus();
+    await page.keyboard.press("Enter");
     await expect(page.getByText(/8 divergências em 35 participantes limpos/)).toBeVisible();
     await expect(page.getByRole("heading", { name: "Inventário antes da decisão" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Estudar esta decisão" })).toHaveCount(0);
@@ -56,10 +63,23 @@ test.describe("saúde das regras herdadas", () => {
 
   test("NO_SAMPLE atual mantém a suspensão anterior e explica que falta recontar", async ({ page }) => {
     const calls = await openDecision(page, "SUSPENDED", true);
+    await expect(page.getByText(/Análise bloqueada: as regras de itens do patch 16\.19 precisam ser recontadas/)).toBeVisible();
+    await page.locator("details.decision-inherited summary").click();
     await expect(page.getByText(/amostra atual foi invalidada e precisa de recontagem/)).toBeVisible();
     await expect(page.getByRole("heading", { name: "Estudar esta decisão" })).toHaveCount(0);
     expect(calls.count("POST /api/v1/learning-attempts")).toBe(0);
     expect(calls.count("POST /api/v1/analyses")).toBe(0);
+  });
+
+  test("suspensa só fora dos itens principais: aviso de uma linha e análise disponível", async ({ page }) => {
+    const calls = await openDecision(page, "SUSPENDED", false, true);
+    const notice = page.getByTestId("rules-main-items-confirmed");
+    await expect(notice.locator("summary")).toHaveText("Regras de itens herdadas do patch 16.19, conferidas nos itens principais.");
+    await expect(notice).not.toHaveAttribute("open");
+    await expect(page.getByRole("heading", { name: "Análise da decisão" })).toBeVisible();
+    await expect.poll(() => calls.count("POST /api/v1/analyses")).toBe(1);
+    await notice.locator("summary").click();
+    await expect(notice.getByText(/8 divergências em 35 participantes limpos/)).toBeVisible();
   });
 
   test("UNVERIFIED mantém o fluxo disponível em viewport móvel sem rolagem horizontal", async ({ page }) => {

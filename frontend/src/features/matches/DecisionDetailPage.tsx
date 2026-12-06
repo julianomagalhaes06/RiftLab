@@ -156,25 +156,34 @@ function InheritedRules({ decision, patch, queue }: { decision: DecisionState; p
   if (decision.versions.reconstructionRules !== "INHERITED") return null;
   const source = decision.versions.reconstructionRulesPatch ?? "anterior";
   const { reconstructionRulesHealth: health, reconstructionRulesCleanParticipants: n, reconstructionRulesFailures: failures } = decision.versions;
+  // Suspensões: uma linha curta visível; números e justificativa ficam recolhidos (como no CC-904).
   if (health === "SUSPENDED" && decision.versions.reconstructionRulesVerdict === "NO_SAMPLE") return (
-    <p className="decision-inherited" role="note">
-      Análise bloqueada: a amostra atual foi invalidada e precisa de recontagem. A suspensão foi
-      mantida pelo REJECT anterior das regras do patch {source}, que encontrou {failures} divergências
-      em {n} participantes limpos.
-    </p>
+    <details className="decision-inherited" role="note">
+      <summary>Análise bloqueada: as regras de itens do patch {source} precisam ser recontadas.</summary>
+      <p>
+        A amostra atual foi invalidada e precisa de recontagem. Até lá vale a suspensão anterior, que
+        encontrou {failures} divergências em {n} participantes limpos.
+      </p>
+    </details>
   );
   if (health === "SUSPENDED" && decision.versions.reconstructionRulesMainVerdict === "ACCEPT") return (
-    <p className="decision-inherited" role="note" data-testid="rules-main-items-confirmed">
-      A herança das regras do patch {source} foi suspensa pelo inventário completo ({failures} divergências
-      em {n} participantes limpos, quase sempre botas, sentinelas e etapas do item de suporte), mas confere
-      nos itens principais e componentes, que são os que a análise usa. A análise segue com este aviso.
-    </p>
+    <details className="decision-inherited" role="note" data-testid="rules-main-items-confirmed">
+      <summary>Regras de itens herdadas do patch {source}, conferidas nos itens principais.</summary>
+      <p>
+        A conferência completa achou {failures} divergências em {n} participantes limpos, quase sempre em
+        botas, sentinelas e etapas do item de suporte. Elas não entram na análise, que usa só itens
+        principais e componentes.
+      </p>
+    </details>
   );
   if (health === "SUSPENDED") return (
-    <p className="decision-inherited" role="note">
-      Análise bloqueada: a herança das regras do patch {source} foi suspensa.
-      A conferência encontrou {failures} divergências em {n} participantes limpos deste patch.
-    </p>
+    <details className="decision-inherited" role="note">
+      <summary>Análise bloqueada: as regras de itens herdadas do patch {source} não conferem com este patch.</summary>
+      <p>
+        A conferência encontrou {failures} divergências em {n} participantes limpos deste patch. O contexto
+        da decisão continua visível abaixo.
+      </p>
+    </details>
   );
   const flexUnmeasured = queue === 440 && health !== "OK" && decision.versions.reconstructionRulesQueue !== 440;
   // CC-904: uma linha curta visível; a explicação completa fica recolhida.
