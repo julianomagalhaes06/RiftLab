@@ -35,6 +35,21 @@ describe("Analisar como padrão, praticar opcionalmente", () => {
     expect(screen.queryByRole("heading", { name: "Reanalisar com outro objetivo" })).not.toBeInTheDocument();
   });
 
+  it("os termos ficam no 'Como ler', depois dos cartões, sem glossário solto antes da comparação", async () => {
+    mock.on("POST", /^\/api\/v1\/analyses$/, () => json(201, result));
+    open();
+    await screen.findByText("Gume do Infinito");
+    expect(screen.queryByText("Glossário")).not.toBeInTheDocument();
+    const howTo = screen.getByText("Como ler esta comparação").closest("details") as HTMLDetailsElement;
+    expect(howTo).not.toHaveAttribute("open");
+    expect(howTo.querySelector("dl")).toHaveTextContent("Faltam X de ouro");
+    // Análise de 1º/2º item: sem os termos do late game.
+    expect(howTo).not.toHaveTextContent("Padrão do campeão");
+    expect(howTo).not.toHaveTextContent("% nesta partida");
+    const card = screen.getByText("Gume do Infinito");
+    expect(card.compareDocumentPosition(howTo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("o assistente troca o objetivo e a própria comparação é refeita com ele", async () => {
     mock.on("POST", /^\/api\/v1\/analyses$/, (call) =>
       json(201, { ...result, objective: (call.body as { objective: unknown }).objective }));

@@ -360,8 +360,8 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
     mock.on("POST", /^\/api\/v1\/learning-attempts$/, () => json(201, attempt()));
     render(<StudyPanel decisionId={DECISION} />);
     expect(screen.getByText("Glossário")).toBeInTheDocument();
-    expect(screen.getByText("Custo restante")).toBeInTheDocument();
-    expect(screen.getByText(/Uma compra frequente não é necessariamente/)).toBeInTheDocument();
+    expect(screen.getByText("Faltam X de ouro")).toBeInTheDocument();
+    expect(screen.getByText(/Muda a ordem das opções, não o preço/)).toBeInTheDocument();
     expect(mock.callsTo("POST", /^\/api\/v1\/learning-attempts$/)).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: /Confirmar objetivo/ }));
     await screen.findByText("Thornmail");

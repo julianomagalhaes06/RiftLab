@@ -234,31 +234,48 @@ fieldset legend {
   font-style: italic;
 }
 
+/* Termos curtos em grade: 1 coluna no celular, 2 ou 3 no desktop, linha de leitura curta. */
 .glossary {
-  margin: var(--space-3) 0;
+  margin: var(--space-2) 0;
 }
 
-.glossary summary {
-  cursor: pointer;
-  font-weight: 700;
+/* Mesmo visual do "Como ler": ajuda sempre com a mesma cara, alvo de 44 px. */
+.glossary > summary {
+  display: inline-flex;
+  align-items: center;
   min-height: 44px;
-  align-content: center;
-  padding: var(--space-1) 0;
+  color: var(--accent);
+  font-size: .875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.glossary[open] > summary {
+  margin-bottom: var(--space-1);
+}
+
+.glossary__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-2) var(--space-4);
+  margin: 0 0 var(--space-3);
 }
 
 .glossary__entry {
-  margin: var(--space-2) 0;
-  line-height: 1.6;
+  max-width: 60ch;
+  font-size: .875rem;
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
 .glossary__entry dt {
   font-weight: 600;
+  color: var(--ntext);
 }
 
 .glossary__entry dd {
   margin: 0;
-  color: var(--color-muted);
+  color: var(--ntext-muted);
 }
 
 @media (min-width: 720px) {
@@ -297,6 +314,14 @@ fieldset legend {
   margin: 0;
   font-size: .8125rem;
   color: var(--ntext-subtle);
+}
+
+.comparison__method-title {
+  margin: 0 0 var(--space-1);
+  color: var(--ntext-subtle);
+  font: 600 .75rem/1.2 var(--font-body);
+  letter-spacing: .06em;
+  text-transform: uppercase;
 }
 
 .comparison__method-list {

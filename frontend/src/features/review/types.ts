@@ -73,4 +73,6 @@ export interface AttemptState {
 export interface GlossaryEntry {
   term: string;
   definition: string;
+  /** Só aparece do 3º item principal em diante (late game). */
+  late?: boolean;
 }

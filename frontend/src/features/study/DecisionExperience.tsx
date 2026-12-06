@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { api, type AnalysisResult, type ObjectiveForm } from "../../shared/api/client";
 import { ErrorNotice } from "../../shared/ui/ErrorNotice";
 import { useRouter } from "../../shared/router/context";
-import { GlossaryDisclosure } from "../review/components/GlossaryDisclosure";
 import { GameIcon } from "../../shared/ui/GameIcon";
 import { useSlowWait } from "../../shared/hooks/useSlowWait";
 import { AssistantDock } from "../assistant/AssistantDock";
@@ -50,13 +49,12 @@ function DirectAnalysis({ decisionId }: { decisionId: string }) {
       <h3 id="direct-analysis-heading">Análise da decisão</h3>
       <p>As alternativas para este momento, sem exercício. Para mudar o objetivo ou perguntar algo, use o assistente.</p>
     </div>
-    {/* O "Como ler esta comparação" (critério, referência e versões) fica dentro da comparação. */}
-    <GlossaryDisclosure />
     {!result && !error ? <p role="status">Analisando as alternativas disponíveis…</p> : null}
     {stale ? <p role="status" className="sr-only">Analisando as alternativas deste momento…</p> : null}
     {error ? <ErrorNotice error={error} retryLabel="Tentar análise novamente" onRetry={() => { setFailure(null); setRetry((value) => value + 1); }} /> : null}
     {result && !error ? <>
-      <Comparison comparison={result} headingRef={heading} objectiveSource={objectiveOrigin(result.objective)} />
+      {/* Termos, critério e versões ficam juntos no "Como ler esta comparação", depois dos cartões. */}
+      <Comparison comparison={result} headingRef={heading} objectiveSource={objectiveOrigin(result.objective)} terms />
       {/* E se...: outro ouro; o objetivo muda pelo assistente. Trocar de momento zera o cartão (key). */}
       <div className="what-if what-if--single" key={result.analysisId}>
         <Scenario decisionId={result.decisionId} comparison={result} />

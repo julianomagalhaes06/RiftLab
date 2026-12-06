@@ -13,7 +13,7 @@ import { ObjectivePicker } from "../objectives/ObjectivePicker";
 import { Reflection, ReviewerFeedback } from "../reports/AfterComparison";
 import { AssistantDock } from "../assistant/AssistantDock";
 import { objectiveLabel, objectiveOrigin } from "../objectives/objectiveText";
-import { GlossaryDisclosure } from "../review/components/GlossaryDisclosure";
+import { GlossaryDisclosure, GlossaryTerms } from "../review/components/GlossaryDisclosure";
 import { useItemName } from "../../shared/hooks/useItemName";
 import { ItemIcon } from "../../shared/ui/ItemIcon";
 import "../review/review.css";
@@ -151,13 +151,15 @@ function ComparisonCard({ candidate, late, chosen, historical, label }: {
   );
 }
 
-export function Comparison({ comparison, selectedItemId, historicalItemId, headingRef, objectiveSource, commitment }: {
+export function Comparison({ comparison, selectedItemId, historicalItemId, headingRef, objectiveSource, commitment, terms = false }: {
   comparison: AnalysisResult | null;
   selectedItemId?: number | null;
   historicalItemId?: number | null;
   headingRef: RefObject<HTMLHeadingElement | null>;
   objectiveSource?: string;
   commitment?: Record<string, unknown> | null;
+  /** Termos da tela dentro do "Como ler" (análise direta; a prática tem o próprio glossário). */
+  terms?: boolean;
 }) {
   const name = useItemName();
   if (!comparison) {
@@ -218,6 +220,11 @@ export function Comparison({ comparison, selectedItemId, historicalItemId, headi
       {comparison.late && candidates.length > 0 ? <LateExplanation analysisId={comparison.analysisId} /> : null}
       <details className="how-to-read comparison__method">
         <summary>Como ler esta comparação</summary>
+        {terms ? <>
+          <h4 className="comparison__method-title">O que significa cada termo</h4>
+          <GlossaryTerms late={comparison.late != null} />
+          <h4 className="comparison__method-title">Como a ordem é montada</h4>
+        </> : null}
         <ul className="comparison__method-list">
           <li>
             Objetivo: {objective} ({objectiveSource ?? objectiveOrigin(comparison.objective)}).

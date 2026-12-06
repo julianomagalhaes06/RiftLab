@@ -13,9 +13,9 @@ for (const width of [1280, 360]) {
     await summary.focus();
     await page.keyboard.press("Enter");
     await expect(glossary).toHaveAttribute("open", "");
-    await expect(glossary.getByText("Composição", { exact: true })).toBeVisible();
-    await expect(glossary.getByText("Custo restante", { exact: true })).toBeVisible();
-    await expect(glossary.getByText(/Uma compra frequente não é necessariamente/)).toBeVisible();
+    await expect(glossary.getByText("Item principal", { exact: true })).toBeVisible();
+    await expect(glossary.getByText("Faltam X de ouro", { exact: true })).toBeVisible();
+    await expect(glossary.getByText(/Muda a ordem das opções, não o preço/)).toBeVisible();
     expect(await summary.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
     await page.screenshot({ path: `../.private/validation/sprint-3/CC-305/glossario-${width}.png`, fullPage: true });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
