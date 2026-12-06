@@ -382,6 +382,50 @@ fieldset legend {
   background: var(--n2);
 }
 
+/* Entrada da resposta do modelo (06/12/2026): os blocos sobem 8 px com fade, 40 ms um depois do
+   outro, e as barras crescem da esquerda. Só blocos que ainda não estavam na tela animam (trocar o
+   objetivo reaproveita os mesmos elementos). Só opacity e transform: nada empurra o layout. */
+.late-why__grid > .late-why__block:not(.late-why__block--skeleton) {
+  --enter-order: 0; /* posição na entrada, definida no estilo do elemento */
+  animation: late-why-in 280ms cubic-bezier(0.2, 0, 0, 1) both;
+  animation-delay: calc(var(--enter-order) * 40ms);
+}
+
+@keyframes late-why-in {
+  from { opacity: 0; transform: translateY(8px); }
+}
+
+/* Espera longa ao trocar de objetivo: a explicação anterior esmaece (mesmo padrão do data-waiting). */
+.late-why { transition: opacity 200ms ease; }
+.late-why[data-waiting="true"] { opacity: .6; }
+
+/* Esqueletos (explicação do modelo e cartões da comparação): guardam a altura enquanto a resposta
+   não chega. Ossos neutros que pulsam devagar; movimento reduzido para o pulso. */
+.late-why__block--skeleton {
+  gap: var(--space-2);
+}
+
+.skeleton-bone {
+  display: block;
+  height: .75rem;
+  margin: .25rem 0;
+  border-radius: var(--radius-sm);
+  background: var(--nline);
+  animation: skeleton-pulse 1.6s ease-in-out infinite;
+}
+
+.skeleton-bone:nth-child(odd):not(.skeleton-bone--label) { width: 85%; }
+
+.skeleton-bone--label {
+  width: 55%;
+  height: .875rem;
+  background: var(--nline2);
+}
+
+@keyframes skeleton-pulse {
+  50% { opacity: .45; }
+}
+
 .late-why__block--tip {
   border-left: 3px solid var(--gold-deep);
 }
@@ -437,6 +481,7 @@ fieldset legend {
 }
 
 .share-bars__row {
+  --bar-order: 0; /* posição da linha, definida no estilo dela; a barra herda */
   display: grid;
   grid-template-columns: 28px minmax(0, 9rem) minmax(48px, 1fr) 3rem;
   align-items: center;
@@ -471,6 +516,13 @@ fieldset legend {
   height: 100%;
   border-radius: 999px;
   background: var(--nline-strong);
+  transform-origin: left center;
+  animation: share-bar-in 420ms cubic-bezier(0.2, 0, 0, 1) both;
+  animation-delay: calc(120ms + var(--bar-order) * 40ms);
+}
+
+@keyframes share-bar-in {
+  from { transform: scaleX(0); }
 }
 
 .share-bars__value {
@@ -498,4 +550,12 @@ fieldset legend {
   .share-bars__name { grid-area: name; white-space: normal; }
   .share-bars__track { grid-area: track; }
   .share-bars__value { grid-area: value; }
+}
+
+/* Movimento reduzido: a explicação aparece pronta, sem subir, sem barras crescendo e sem pulsar. */
+@media (prefers-reduced-motion: reduce) {
+  .late-why__grid > .late-why__block:not(.late-why__block--skeleton),
+  .share-bars__fill,
+  .skeleton-bone { animation: none; }
+  .late-why { transition: none; }
 }

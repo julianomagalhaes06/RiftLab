@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import {
   api,
   type AnalysisCandidate,
@@ -124,7 +124,7 @@ function ComparisonCard({ candidate, late, chosen, historical, label }: {
     chosen ? "comparison-list__item--chosen" : "",
   ].filter(Boolean).join(" ");
   return (
-    <li className={classes}>
+    <li className={classes} style={{ "--enter-order": candidate.rank - 1 } as CSSProperties}>
       <div className="comparison-card__head">
         <span className="comparison-card__rank" aria-hidden="true">{candidate.rank}º</span>
         <span className="comparison-card__slot"><ItemIcon itemId={candidate.itemId} /></span>

@@ -8,6 +8,29 @@ import { AssistantDock } from "../assistant/AssistantDock";
 import { objectiveLabel, objectiveOrigin } from "../objectives/objectiveText";
 import { Comparison, Scenario, StudyPanel } from "./StudyPanel";
 
+/** Esqueleto da comparação com o formato dos três cartões: a primeira análise entra no lugar
+ * reservado, sem empurrar o resto da tela (06/12/2026). */
+function ComparisonSkeleton() {
+  return <>
+    <p role="status" className="sr-only">Analisando as alternativas disponíveis…</p>
+    <div className="comparison-skeleton" aria-hidden="true">
+      <span className="skeleton-bone skeleton-bone--label comparison-skeleton__title" />
+      <ol className="comparison-list">
+        {[0, 1, 2].map((card) => (
+          <li key={card} className="comparison-card comparison-card--skeleton">
+            <span className="comparison-skeleton__head">
+              <span className="comparison-skeleton__slot" />
+              <span className="skeleton-bone skeleton-bone--label" />
+            </span>
+            <span className="skeleton-bone comparison-skeleton__chance" />
+            <span className="skeleton-bone" />
+          </li>
+        ))}
+      </ol>
+    </div>
+  </>;
+}
+
 /** Ao trocar de momento ou de objetivo, a comparação anterior fica até a nova chegar (sem esvaziar
  * o painel) e só esmaece numa espera longa. Cada visita (momento + objetivo) usa uma chave de
  * idempotência nova; tentar de novo reaproveita a da visita. O objetivo muda pelo assistente. */
@@ -49,7 +72,7 @@ function DirectAnalysis({ decisionId }: { decisionId: string }) {
       <h3 id="direct-analysis-heading">Análise da decisão</h3>
       <p>As alternativas para este momento, sem exercício. Para mudar o objetivo ou perguntar algo, use o assistente.</p>
     </div>
-    {!result && !error ? <p role="status">Analisando as alternativas disponíveis…</p> : null}
+    {!result && !error ? <ComparisonSkeleton /> : null}
     {stale ? <p role="status" className="sr-only">Analisando as alternativas deste momento…</p> : null}
     {error ? <ErrorNotice error={error} retryLabel="Tentar análise novamente" onRetry={() => { setFailure(null); setRetry((value) => value + 1); }} /> : null}
     {result && !error ? <>

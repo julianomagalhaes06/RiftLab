@@ -388,6 +388,28 @@
 .how-to-read[open] > summary { margin-bottom: 8px; }
 
 .comparison-list > .comparison-card { container-type: inline-size; display: grid; gap: 10px; align-content: start; padding: 16px; border: 1px solid var(--nline); border-radius: var(--radius-sm); background: var(--n2); }
+/* Entrada dos cartões (06/12/2026): sobem 8 px com fade, 40 ms um depois do outro. Os cartões
+   têm chave pelo item, então trocar o objetivo só anima um item que ainda não estava na lista. */
+.comparison-list > .comparison-card:not(.comparison-card--skeleton) {
+  --enter-order: 0; /* posição na lista, definida no estilo do cartão */
+  animation: comparison-card-in 280ms cubic-bezier(0.2, 0, 0, 1) both;
+  animation-delay: calc(var(--enter-order) * 40ms);
+}
+@keyframes comparison-card-in { from { opacity: 0; transform: translateY(8px); } }
+/* Esqueleto da primeira análise: formato dos cartões, ossos neutros (review.css), altura no meio
+   entre o cartão simples e o do fim de jogo (com a chance): erro de ±20 px. */
+.comparison-skeleton { padding-top: var(--space-4); }
+.comparison-skeleton .comparison-skeleton__title { width: 9rem; height: 1.25rem; margin: 0 0 var(--space-4); }
+.comparison-skeleton .comparison-list { margin-top: 0; }
+.comparison-list > .comparison-card--skeleton { gap: var(--space-1); }
+.comparison-card--skeleton .skeleton-bone { margin: 0; }
+.comparison-skeleton__head { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 12px; }
+.comparison-skeleton__slot { width: 52px; height: 52px; border-radius: var(--radius-sm); background: var(--nline); animation: skeleton-pulse 1.6s ease-in-out infinite; }
+.comparison-skeleton__chance { width: 40%; height: 1.25rem; }
+@media (prefers-reduced-motion: reduce) {
+  .comparison-list > .comparison-card:not(.comparison-card--skeleton),
+  .comparison-skeleton__slot { animation: none; }
+}
 .comparison-list > .comparison-card--top { border-color: var(--gold-deep); background: linear-gradient(180deg, var(--gold-surface), var(--n2) 60%); }
 .comparison-card__head { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
 .comparison-card__rank { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid var(--nline2); border-radius: 50%; color: var(--ntext-muted); font: 600 .8125rem var(--font-display); }

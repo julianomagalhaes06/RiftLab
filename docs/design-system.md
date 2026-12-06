@@ -378,6 +378,17 @@ Revisão com as skills better-ui e ui-ux-pro-max (09/11/2026), conferida em
   para não depender da cor. A splash anterior fica até a nova carregar, que entra por cima em fade.
   Entrada de imagem que depende de `onLoad` usa `@keyframes`, não transição: com a imagem em cache,
   o load chega antes do primeiro desenho em `loading` e a transição não roda.
+- Exceção à troca seca (06/12/2026): o que chega depois, dentro da análise, entra com movimento.
+  - A primeira análise e a explicação do modelo ("Por que esta recomendação?") têm um esqueleto
+    com o formato dos cartões e dos três blocos (ossos `--nline`, pulso de 1,6 s). A resposta
+    ocupa o lugar reservado e não empurra o resto da tela.
+  - Cartões e blocos sobem 8 px com fade (280 ms, `cubic-bezier(0.2, 0, 0, 1)`, 40 ms entre um e
+    outro). As barras de "partidas parecidas" crescem da esquerda com `scaleX`. Tudo só com
+    `opacity` e `transform`.
+  - Ao trocar de objetivo, a explicação anterior fica (esmaecida depois de 250 ms) até a nova
+    chegar. Os cartões têm chave pelo item, então só anima um item que não estava na lista.
+  - Com `prefers-reduced-motion`, nada sobe, cresce ou pulsa. Testes:
+    `tests/e2e/late-explanation.spec.ts`.
 
 ## Ativos
 

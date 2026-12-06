@@ -102,6 +102,45 @@ describe("LateInsight (CC-1504/1505)", () => {
     expect(screen.queryByLabelText("Pergunte sobre esta decisão")).not.toBeInTheDocument();
   });
 
+  it("enquanto o modelo responde, guarda o lugar com um esqueleto dos blocos", async () => {
+    let release: (response: Response) => void = () => undefined;
+    mock.on("POST", /\/explanation$/, () => new Promise<Response>((resolve) => { release = resolve; }));
+    const { container } = render(<LateExplanation analysisId={ANALYSIS} />);
+    const section = container.querySelector(".late-why") as HTMLElement;
+    expect(section).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("status")).toHaveTextContent("Juntando os fatos desta decisão…");
+    expect(container.querySelectorAll(".late-why__block--skeleton")).toHaveLength(3);
+    release(json(200, SUMMARY));
+    expect(await screen.findByText("O que pesou nesta partida")).toBeInTheDocument();
+    expect(container.querySelector(".late-why__block--skeleton")).toBeNull();
+    expect(container.querySelector(".late-why")).toHaveAttribute("aria-busy", "false");
+  });
+
+  it("ao trocar de análise, a explicação anterior fica até a nova chegar, sem voltar ao esqueleto", async () => {
+    const NEXT = "44444444-4444-4444-8444-444444444444";
+    let release: (response: Response) => void = () => undefined;
+    mock.on("POST", /\/explanation$/, (call) => call.path.includes(NEXT)
+      ? new Promise<Response>((resolve) => { release = resolve; })
+      : json(200, SUMMARY));
+    const { container, rerender } = render(<LateExplanation analysisId={ANALYSIS} />);
+    expect(await screen.findByText(FACT.text)).toBeInTheDocument();
+    rerender(<LateExplanation analysisId={NEXT} />);
+    expect(screen.getByText(FACT.text)).toBeInTheDocument();
+    expect(container.querySelector(".late-why__block--skeleton")).toBeNull();
+    expect(container.querySelector(".late-why")).toHaveAttribute("aria-busy", "true");
+    const next = { id: "trigger:3075:m", kind: "TRIGGER", title: "Gatilho de Armadura de Espinhos", text: "O inimigo mais forte causa dano físico." };
+    release(json(200, { ...SUMMARY, analysisId: NEXT, sentences: [{ text: next.text, sources: [next.id] }], facts: [next] }));
+    expect(await screen.findByText(next.text)).toBeInTheDocument();
+    expect(screen.queryByText(FACT.text)).not.toBeInTheDocument();
+  });
+
+  it("se o modelo falhar, o esqueleto sai e a comparação segue sem a seção", async () => {
+    mock.on("POST", /\/explanation$/, () => json(503, {}));
+    const { container } = render(<LateExplanation analysisId={ANALYSIS} />);
+    expect(container.querySelector(".late-why")).not.toBeNull();
+    await vi.waitFor(() => expect(container.querySelector(".late-why")).toBeNull());
+  });
+
   it("depois de revelar, diz numa linha quando a escolha foi feita e quanto já estava pago", () => {
     render(
       <CommitmentNote
