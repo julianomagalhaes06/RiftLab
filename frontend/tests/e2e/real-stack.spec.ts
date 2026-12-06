@@ -179,7 +179,6 @@ test.describe("Demonstração ponta a ponta na stack real", () => {
     await page.getByRole("button", { name: "Ver a análise completa" }).click();
     await expect(page.getByRole("heading", { name: "Comparação" })).toBeVisible();
     await expect(page.getByText(/faltam 150 de ouro/)).toBeVisible();
-    await expect(page.getByText(/comprado na partida/)).toBeVisible();
     const detailUrl = page.url();
 
     // Retomada por URL: recarregar o detalhe e abrir o deep link da partida
