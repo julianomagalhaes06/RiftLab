@@ -91,3 +91,50 @@ def test_verdict_only_after_answering_and_only_for_graded_attempts() -> None:
     assert _verdict(_row("REVEALED", 1)) == {"grade": "BEST", "bestItemId": 1}
     assert _verdict(_row("ANSWERED", None, skipped=True)) == {"grade": "SKIPPED", "bestItemId": 1}
     assert _verdict(_row("ANSWERED", 1, graded=False)) is None  # study_v1
+
+
+def test_item_hint_shows_real_stats_and_falls_back_to_portuguese_tags() -> None:
+    """Pista 2: atributos reais em números; sem perfil, as tags do catálogo em português (antes
+    apareciam cruas, como "SpellBlock" e "AbilityHaste")."""
+    from riftlab.learning.application import _item_hint
+
+    stats = [
+        {"key": "mr", "value": 50.0, "label": "Resistência Mágica", "percent": False},
+        {"key": "attack_speed", "value": 20.0, "label": "Velocidade de Ataque", "percent": True},
+    ]
+    option = {"itemId": 3065, "name": "Semblante Espiritual", "remainingCost": 2700}
+    hint = _item_hint({**option, "tags": ["SpellBlock"]}, stats)
+    assert hint["kind"] == "ITEM" and hint["itemId"] == 3065 and hint["remainingCost"] == 2700
+    assert hint["text"] == (
+        "Semblante Espiritual: faltam 2700 de ouro; 50 de Resistência Mágica e 20% de "
+        "Velocidade de Ataque."
+    )
+    fallback = _item_hint({**option, "tags": ["SpellBlock", "AbilityHaste", "Unknown"]}, [])
+    assert fallback["tags"] == ["Resistência Mágica", "Aceleração de Habilidade"]
+    assert "SpellBlock" not in fallback["text"] and fallback["stats"] == []
+
+
+def test_threat_numbers_match_the_analysis_and_describe_the_enemy_team() -> None:
+    from types import SimpleNamespace
+
+    from riftlab.learning.application import _threat_numbers, _threat_text
+    from riftlab.profiles.domain import ChampionProfile
+
+    def champ(cid: int, tags: tuple[str, ...], attack: int, magic: int, **kw):
+        return ChampionProfile(cid, str(cid), tags, attack, 5, magic, 5, 500.0, **kw)
+
+    profiles = SimpleNamespace(
+        champions={
+            1: champ(1, ("Tank",), 3, 7, traits=frozenset({"HEALING"}), hard_cc_spells=2),
+            2: champ(2, ("Assassin",), 9, 1),
+        }
+    )
+    numbers = _threat_numbers([1, 2], profiles)
+    assert numbers == {"magicShare": 0.4, "healers": 1, "tanks": 1, "hardCc": 2, "assassins": 1}
+    assert _threat_text(["A", "B"], numbers) == (
+        "Observe o time inimigo: A, B. Dano 40% mágico e 60% físico, 1 campeão com cura, "
+        "1 tanque, 2 controles fortes e 1 assassino."
+    )
+    # Inimigo sem perfil: o lado inteiro fica ausente, como na análise.
+    assert _threat_numbers([1, 3], profiles) is None
+    assert _threat_text(["A"], None) == "Observe o time inimigo: A."

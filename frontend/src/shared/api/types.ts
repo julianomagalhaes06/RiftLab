@@ -2117,14 +2117,31 @@ export interface components {
         /**
          * LearningAttemptHint
          * @description Pista curada (CC-304): fatos disponíveis, nunca um vencedor.
+         *
+         *     Desde 06/12/2026 as pistas trazem também os dados para a forma visual: THREAT (inimigos,
+         *     divisão do dano e traços) e ITEM (ouro que falta e atributos). `text` descreve o mesmo para
+         *     leitor de tela e para clientes antigos.
          */
         LearningAttemptHint: {
+            /** Enemies */
+            enemies?: components["schemas"]["LearningHintChampion"][];
+            /** Itemid */
+            itemId?: number | null;
+            /** Kind */
+            kind?: ("THREAT" | "ITEM") | null;
             /** Level */
             level: number;
+            /** Remainingcost */
+            remainingCost?: number | null;
             /** Source */
             source: string;
+            /** Stats */
+            stats?: components["schemas"]["LearningHintStat"][];
+            /** Tags */
+            tags?: string[];
             /** Text */
             text: string;
+            threat?: components["schemas"]["LearningHintThreat"] | null;
         };
         /**
          * LearningAttemptHintRequest
@@ -2350,6 +2367,54 @@ export interface components {
             title: string;
             /** Unlocked */
             unlocked?: boolean | null;
+        };
+        /**
+         * LearningHintChampion
+         * @description Inimigo da pista 1: nome e retrato (catálogo mais recente; nulos sem catálogo).
+         */
+        LearningHintChampion: {
+            /** Championid */
+            championId: number;
+            /** Datadragonversion */
+            dataDragonVersion?: string | null;
+            /** Imagefile */
+            imageFile?: string | null;
+            /** Name */
+            name: string;
+        };
+        /**
+         * LearningHintStat
+         * @description Atributo real do item (perfil do patch): chave, valor, rótulo e se é percentual.
+         */
+        LearningHintStat: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /**
+             * Percent
+             * @default false
+             */
+            percent: boolean;
+            /** Value */
+            value: number;
+        };
+        /**
+         * LearningHintThreat
+         * @description Números do time inimigo, os mesmos da análise: parte mágica do dano (0..1), campeões
+         *     com cura, tanques, controles fortes e assassinos.
+         */
+        LearningHintThreat: {
+            /** Assassins */
+            assassins?: number | null;
+            /** Hardcc */
+            hardCc?: number | null;
+            /** Healers */
+            healers?: number | null;
+            /** Magicshare */
+            magicShare: number;
+            /** Tanks */
+            tanks?: number | null;
         };
         /**
          * LearningMatchProgress

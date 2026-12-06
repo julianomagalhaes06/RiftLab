@@ -431,9 +431,35 @@ function studyHandlers(): Partial<Record<RouteKey, Handler>> {
     },
     "POST /api/v1/learning-attempts/:id/hint": ({ body }) => {
       const level = (body as { level: number }).level;
-      const hints = [{ level: 1, text: "O time inimigo tem dois personagens de dano físico.", source: "context.enemies" }];
+      // Pistas visuais: THREAT (inimigos, divisão do dano, traços) e ITEM (ouro e atributos).
+      const hints: Record<string, unknown>[] = [{
+        level: 1,
+        kind: "THREAT",
+        text: "Observe o time inimigo: Campeão Sintético A, Campeão Sintético B. Dano 30% mágico e 70% físico e 1 tanque.",
+        source: "features.enemy_champion_ids, profiles.champions",
+        enemies: [
+          { championId: 901, name: "Campeão Sintético A", dataDragonVersion: null, imageFile: null },
+          { championId: 902, name: "Campeão Sintético B", dataDragonVersion: null, imageFile: null },
+        ],
+        threat: { magicShare: 0.3, healers: 0, tanks: 1, hardCc: 2, assassins: 0 },
+      }];
       if (level >= 2) {
-        hints.push({ level: 2, text: "Item Composto Sintético: faltam 150 de ouro; atributos: Armor.", source: "candidates.remainingCost" });
+        STUDY_OPTIONS.forEach((option, index) => {
+          const cost = 150 + index * 400;
+          hints.push({
+            level: 2,
+            kind: "ITEM",
+            text: `${option.name}: faltam ${cost} de ouro; 40 de Armadura e 200 de Vida.`,
+            source: "candidates.remainingCost, profiles.items",
+            itemId: option.itemId,
+            remainingCost: cost,
+            stats: [
+              { key: "armor", value: 40 + index * 10, label: "Armadura", percent: false },
+              { key: "hp", value: 200, label: "Vida", percent: false },
+            ],
+            tags: [],
+          });
+        });
       }
       return reply({ hintLevel: level, hints });
     },

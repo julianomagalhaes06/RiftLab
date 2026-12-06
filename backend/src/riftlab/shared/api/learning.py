@@ -52,12 +52,52 @@ class LearningAttemptVerdict(CamelModel):
     best_item_id: int | None = None
 
 
+class LearningHintChampion(CamelModel):
+    """Inimigo da pista 1: nome e retrato (catálogo mais recente; nulos sem catálogo)."""
+
+    champion_id: int
+    name: str = Field(min_length=1, max_length=80)
+    data_dragon_version: str | None = None
+    image_file: str | None = None
+
+
+class LearningHintThreat(CamelModel):
+    """Números do time inimigo, os mesmos da análise: parte mágica do dano (0..1), campeões
+    com cura, tanques, controles fortes e assassinos."""
+
+    magic_share: float = Field(ge=0, le=1)
+    healers: int | None = Field(default=None, ge=0)
+    tanks: int | None = Field(default=None, ge=0)
+    hard_cc: int | None = Field(default=None, ge=0)
+    assassins: int | None = Field(default=None, ge=0)
+
+
+class LearningHintStat(CamelModel):
+    """Atributo real do item (perfil do patch): chave, valor, rótulo e se é percentual."""
+
+    key: str = Field(min_length=1, max_length=40)
+    value: float = Field(ge=0)
+    label: str = Field(min_length=1, max_length=60)
+    percent: bool = False
+
+
 class LearningAttemptHint(CamelModel):
-    """Pista curada (CC-304): fatos disponíveis, nunca um vencedor."""
+    """Pista curada (CC-304): fatos disponíveis, nunca um vencedor.
+
+    Desde 06/12/2026 as pistas trazem também os dados para a forma visual: THREAT (inimigos,
+    divisão do dano e traços) e ITEM (ouro que falta e atributos). `text` descreve o mesmo para
+    leitor de tela e para clientes antigos."""
 
     level: int = Field(ge=1, le=2)
     text: str = Field(min_length=1, max_length=400)
     source: str = Field(min_length=1, max_length=80)
+    kind: Literal["THREAT", "ITEM"] | None = None
+    enemies: list[LearningHintChampion] = Field(default_factory=list)
+    threat: LearningHintThreat | None = None
+    item_id: int | None = None
+    remaining_cost: int | None = None
+    stats: list[LearningHintStat] = Field(default_factory=list)
+    tags: list[str] = Field(default_factory=list)
 
 
 class LearningAttemptPublicState(CamelModel):

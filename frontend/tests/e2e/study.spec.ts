@@ -54,7 +54,11 @@ test("desafio: objetivo → escolha → veredito → análise → reflexão → 
   await expect(page.getByText("Qual item serve melhor a sobrevivência nesta partida?")).toBeFocused();
   await expect(page.locator("body")).not.toContainText(/Faltam \d+ de ouro|histórico|nesta partida ·/);
   await page.getByRole("button", { name: "Pista: observar ameaças" }).click();
-  await expect(page.getByText(/dois personagens de dano físico/)).toBeVisible();
+  // Pista visual: retratos (ou inicial) com nome, divisão do dano e traços em chips.
+  await expect(page.getByRole("list", { name: "Campeões inimigos" }).getByText("Campeão Sintético A")).toBeVisible();
+  await expect(page.getByText("Mágico 30%")).toBeVisible();
+  await expect(page.getByText("Físico 70%")).toBeVisible();
+  await expect(page.getByRole("list", { name: "Traços do time inimigo" })).toContainText("1 tanque");
   await page.screenshot({ path: `${evidence}/desafio-escolha-1280.png`, fullPage: true });
   await page.getByLabel("Item Composto Sintético").check();
   await page.getByRole("button", { name: "Confirmar escolha" }).click();
@@ -121,7 +125,12 @@ test("360 px: desafio, veredito, análise e assistente sem rolagem horizontal", 
   await page.getByRole("button", { name: "Sobrevivência", exact: true }).click();
   await page.getByRole("button", { name: "Pista: custo e atributos" }).click();
   await expect(page.getByText(/faltam 150 de ouro/)).toBeVisible();
+  await expect(page.getByRole("list", { name: "Atributos" }).first()).toContainText("40 Armadura");
   await noHorizontalScroll(page);
+  await page.locator(".practice-hints").screenshot({ path: `${evidence}/desafio-pistas-360.png`, animations: "disabled" });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.locator(".practice-hints").screenshot({ path: `${evidence}/desafio-pistas-1280.png`, animations: "disabled" });
+  await page.setViewportSize({ width: 360, height: 780 });
   await page.screenshot({ path: `${evidence}/desafio-escolha-360.png`, fullPage: true });
   await page.getByLabel("Terceiro Composto Sintético").check();
   await page.getByRole("button", { name: "Confirmar escolha" }).click();

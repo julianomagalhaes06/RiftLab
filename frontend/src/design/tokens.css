@@ -122,6 +122,16 @@
   --skill-w: #3a8f7a;
   --skill-e: #a06a2c;
   --skill-r: #9c4fb8;
+  /* Tipos de atributo e de dano nas pistas do desafio (ícone, borda e barra; o nome sempre ao
+     lado). Tons claros: ≥ 4,5:1 sobre n1/n2. */
+  --stat-magic: #8fb1ff;
+  --stat-magic-tint: rgb(143 177 255 / .12);
+  --stat-physical: #f2a660;
+  --stat-physical-tint: rgb(242 166 96 / .12);
+  --stat-defense: #5fd3b6;
+  --stat-defense-tint: rgb(95 211 182 / .12);
+  --stat-utility: #e3c66f;
+  --stat-utility-tint: rgb(227 198 111 / .12);
 
   /* Card de elo: cinco tons por elo (base = metal, light = reflexo, dark/deep = sombra,
      text = leitura sobre o card), como TIER_STYLE do protótipo. Placas próximas e trilho. */

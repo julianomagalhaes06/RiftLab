@@ -464,6 +464,19 @@ def _stat_words(item: ItemProfile, keys: Sequence[str]) -> str:
     return parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " e " + parts[-1]
 
 
+def item_stats(item: ItemProfile) -> list[dict[str, Any]]:
+    """Atributos do item na ordem de exibição (ataque, defesa, utilidade), com rótulo em
+    português sem a preposição e se o valor é percentual. Para pistas visuais do desafio."""
+    out: list[dict[str, Any]] = []
+    for key, words in _STAT_PT.items():
+        value = item.stat(key)
+        if value > 0:
+            percent = words.startswith("%")
+            label = words.removeprefix("% ").removeprefix("de ")
+            out.append({"key": key, "value": value, "label": label, "percent": percent})
+    return out
+
+
 def objective_fit(
     item: ItemProfile, priority: str, lean: str, enemy_magic_share: float
 ) -> tuple[float, str]:
@@ -660,6 +673,7 @@ __all__ = [
     "OBJECTIVE_LABEL",
     "champion_lean",
     "champion_purchases",
+    "item_stats",
     "objective_fit",
     "objective_pick",
     "LATE_CONTEXT",

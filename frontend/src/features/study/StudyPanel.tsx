@@ -17,6 +17,7 @@ import { ItemIcon } from "../../shared/ui/ItemIcon";
 import "../review/review.css";
 import { GameIcon } from "../../shared/ui/GameIcon";
 import { CommitmentNote, LateChance, LateExplanation } from "./LateInsight";
+import { PracticeHints } from "./PracticeHints";
 import { lateRole, lateSummaryText } from "./lateText";
 
 /**
@@ -595,13 +596,7 @@ export function StudyPanel({ decisionId }: { decisionId: string }) {
         </fieldset>
       ) : null}
       {(attempt?.hints ?? []).length > 0 ? (
-        <ul className="practice-hints" ref={hintList} tabIndex={-1} aria-label="Pistas abertas">
-          {(attempt?.hints ?? []).map((hint) => (
-            <li key={hint.text}>
-              Pista {hint.level}: {hint.text}
-            </li>
-          ))}
-        </ul>
+        <PracticeHints hints={attempt?.hints ?? []} options={attempt?.options ?? []} name={name} listRef={hintList} />
       ) : null}
       {attempt !== null && answered ? <Verdict attempt={attempt} name={name} headingRef={verdictHeading} /> : null}
       {attempt !== null && attempt.options.length > 0 && !revealed ? (

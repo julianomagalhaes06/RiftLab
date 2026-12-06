@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMockApi, json, type MockApi } from "../../test/mockApi";
 import { StudyPanel } from "./StudyPanel";
@@ -67,11 +67,69 @@ async function reveal() {
   fireEvent.click(await screen.findByRole("button", { name: "Ver a análise completa" }));
 }
 
+describe("StudyPanel: pistas visuais", () => {
+  it("pista 1 mostra inimigos, divisão do dano e traços; pista 2, ouro e atributos em chips", async () => {
+    mock.on("POST", /^\/api\/v1\/learning-attempts$/, () => json(201, attempt()));
+    mock.on("POST", /\/hint$/, () =>
+      json(200, attempt({
+        hintLevel: 2,
+        hints: [
+          {
+            level: 1,
+            kind: "THREAT",
+            text: "Observe o time inimigo: Akali, Cho'Gath. Dano 46% mágico e 54% físico, 2 campeões com cura e 1 tanque.",
+            source: "features.enemy_champion_ids, profiles.champions",
+            enemies: [
+              { championId: 84, name: "Akali", dataDragonVersion: "16.23.1", imageFile: "Akali.png" },
+              { championId: 31, name: "Cho'Gath", dataDragonVersion: null, imageFile: null },
+            ],
+            threat: { magicShare: 0.46, healers: 2, tanks: 1, hardCc: 0, assassins: null },
+          },
+          {
+            level: 2,
+            kind: "ITEM",
+            text: "Thornmail: faltam 1200 de ouro; 50 de Resistência Mágica e 400 de Vida.",
+            source: "candidates.remainingCost, profiles.items",
+            itemId: 3075,
+            remainingCost: 1200,
+            stats: [
+              { key: "mr", value: 50, label: "Resistência Mágica", percent: false },
+              { key: "attack_speed", value: 20, label: "Velocidade de Ataque", percent: true },
+            ],
+            tags: [],
+          },
+        ],
+      })),
+    );
+    render(<StudyPanel decisionId={DECISION} />);
+    fireEvent.click(screen.getByRole("button", { name: "Sobrevivência" }));
+    fireEvent.click(await screen.findByRole("button", { name: /custo e atributos/ }));
+
+    const enemies = await screen.findByRole("list", { name: "Campeões inimigos" });
+    expect(within(enemies).getByText("Akali")).toBeInTheDocument();
+    expect(within(enemies).getByText("Cho'Gath")).toBeInTheDocument();
+    expect(screen.getByText(/Mágico 46%/)).toBeInTheDocument();
+    expect(screen.getByText(/Físico 54%/)).toBeInTheDocument();
+    const traits = screen.getByRole("list", { name: "Traços do time inimigo" });
+    expect(traits).toHaveTextContent("2 com cura");
+    expect(traits).toHaveTextContent("1 tanque");
+    expect(traits).not.toHaveTextContent("controle");
+
+    expect(screen.getByText("faltam 1200 de ouro")).toBeInTheDocument();
+    const stats = screen.getByRole("list", { name: "Atributos" });
+    expect(stats).toHaveTextContent("50 Resistência Mágica");
+    expect(stats).toHaveTextContent("20% Velocidade de Ataque");
+    // Nada de parágrafo de texto bruto nem de código de fonte.
+    expect(screen.queryByText(/Observe o time inimigo/)).toBeNull();
+    expect(screen.queryByText(/profiles\.items/)).toBeNull();
+  });
+});
+
 describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
   it("objetivo confirmado antes; nada de custo, posição ou histórico antes de revelar", async () => {
     mock.on("POST", /^\/api\/v1\/learning-attempts$/, () => json(201, attempt()));
     mock.on("POST", /\/hint$/, () =>
-      json(200, attempt({ hintLevel: 2, hints: [{ level: 2, text: "Thornmail: faltam 1200 de ouro; atributos: Armor.", source: "candidates.remainingCost" }] })),
+      json(200, attempt({ hintLevel: 2, hints: [{ level: 2, text: "Thornmail: faltam 1200 de ouro; Armadura.", source: "candidates.remainingCost" }] })),
     );
     mock.on("POST", /\/answer$/, () => json(200, attempt({ status: "ANSWERED", selectedItemId: 3075 })));
     mock.on("POST", /\/reveal$/, () =>

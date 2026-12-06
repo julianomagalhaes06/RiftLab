@@ -407,6 +407,15 @@ Revisão de 06/12/2026 com a skill ui-ux-pro-max (`features/study/StudyPanel.tsx
   Melhor (dourado), Boa (roxo), Serve menos aqui (esmaecido). XP em pílulas e medalha que
   entra com escala. Cartões e veredito sobem 8 px com fade; `prefers-reduced-motion`
   desliga tudo.
+- Pistas visuais (06/12/2026, `PracticeHints.tsx`), sem parágrafo:
+  - Pista 1: retratos dos inimigos com nome, barra Mágico × Físico com as porcentagens
+    escritas, e chips de traços (cura, tanques, controles fortes, assassinos).
+  - Pista 2: um mini cartão por item, com ícone, "faltam X de ouro" e uma barra de ouro
+    relativa ao mais caro, mais chips de atributo (ícone + valor + nome).
+  - Cores por tipo nos tokens `--stat-magic/physical/defense/utility` (com `-tint`), sempre
+    com o nome ao lado.
+  - No desktop os itens ficam lado a lado; no celular, um por linha, sem moldura dupla, para
+    caberem dois chips por linha em 360 px.
 
 ## Ativos
 

@@ -834,17 +834,212 @@ fieldset legend {
 
 .practice-rationale__saved { margin: var(--space-2) 0 0; color: var(--ntext-muted); font-size: .875rem; }
 
+/* Pistas visuais (06/12/2026): cada pista é um cartão; números e nomes em chips, sem parágrafo. */
 .practice-hints {
   display: grid;
-  gap: var(--space-1);
+  gap: var(--space-2);
   margin: var(--space-3) 0 0;
-  padding: var(--space-2) var(--space-3);
-  border-left: 3px solid var(--accent-strong);
-  border-radius: var(--radius-sm);
-  background: var(--n2);
+  padding: 0;
   color: var(--ntext-muted);
   font-size: .875rem;
   list-style: none;
+}
+.practice-hints:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 4px; border-radius: var(--radius-sm); }
+
+.practice-hint {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--nline);
+  border-left: 3px solid var(--accent-strong);
+  border-radius: var(--radius-sm);
+  background: var(--n2);
+  animation: late-why-in 280ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+.practice-hint + .practice-hint { animation-delay: 60ms; }
+.practice-hint--text { display: block; }
+.practice-hint__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  color: var(--ntext);
+  font-size: .8125rem;
+  font-weight: 600;
+  letter-spacing: .02em;
+}
+.practice-hint__title svg { color: var(--accent); }
+
+.practice-enemies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.practice-enemy {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  width: 3.75rem;
+}
+.practice-enemy__portrait {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 2px solid var(--team-red);
+  border-radius: 50%;
+  background: var(--n1);
+  color: var(--ntext-muted);
+  object-fit: cover;
+}
+.practice-enemy__name {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--ntext-muted);
+  font-size: .75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.practice-damage { display: grid; gap: var(--space-1); max-width: 28rem; }
+.practice-damage__labels {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: .8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.practice-damage__label { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--ntext); }
+.practice-damage__label--magic svg { color: var(--stat-magic); }
+.practice-damage__label--physical svg { color: var(--stat-physical); }
+.practice-damage__bar {
+  display: flex;
+  height: .5rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--stat-physical);
+}
+.practice-damage__magic {
+  --share: .5;
+  width: 100%;
+  background: var(--stat-magic);
+  transform: scaleX(var(--share));
+  transform-origin: left;
+  transition: transform 420ms cubic-bezier(0.2, 0, 0, 1);
+  animation: practice-grow 520ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.practice-chips,
+.practice-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.practice-chip,
+.practice-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  min-height: 1.75rem;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--nline2);
+  border-radius: 999px;
+  background: var(--n0);
+  color: var(--ntext-muted);
+  font-size: .8125rem;
+  white-space: nowrap;
+}
+.practice-chip strong,
+.practice-stat strong { color: var(--ntext); font-variant-numeric: tabular-nums; }
+.practice-chip svg { color: var(--accent); }
+.practice-stat--magic { border-color: var(--stat-magic); background: var(--stat-magic-tint); }
+.practice-stat--magic svg { color: var(--stat-magic); }
+.practice-stat--physical { border-color: var(--stat-physical); background: var(--stat-physical-tint); }
+.practice-stat--physical svg { color: var(--stat-physical); }
+.practice-stat--defense { border-color: var(--stat-defense); background: var(--stat-defense-tint); }
+.practice-stat--defense svg { color: var(--stat-defense); }
+.practice-stat--utility { border-color: var(--stat-utility); background: var(--stat-utility-tint); }
+.practice-stat--utility svg { color: var(--stat-utility); }
+
+/* Itens lado a lado no desktop, para comparar de relance; um por linha no celular. */
+.practice-item-hints {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.practice-item-hint {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr);
+  grid-template-areas: "icon name" "icon gold" "stats stats";
+  gap: var(--space-1) var(--space-2);
+  align-content: start;
+  align-items: center;
+  padding: var(--space-2);
+  border: 1px solid var(--nline-soft);
+  border-radius: var(--radius-sm);
+  background: var(--n1);
+}
+.practice-item-hint__icon { display: inline-flex; grid-area: icon; align-self: start; }
+/* Nome e ouro ao lado do ícone; os chips de atributo ocupam a linha inteira (cabem 2 em 360 px). */
+.practice-item-hint__body { display: contents; }
+.practice-item-hint__name { grid-area: name; margin: 0; color: var(--ntext); font-weight: 600; }
+.practice-item-hint .practice-gold { grid-area: gold; }
+.practice-item-hint .practice-stats { grid-area: stats; }
+.practice-gold {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--ntext-muted);
+  font-size: .8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.practice-gold svg { color: var(--gold-text); }
+.practice-gold__bar {
+  width: 100%;
+  max-width: 9rem;
+  height: .375rem;
+  min-width: 3rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--nline);
+}
+.practice-gold__bar span {
+  --fill: 1;
+  display: block;
+  height: 100%;
+  background: var(--gold);
+  transform: scaleX(var(--fill));
+  transform-origin: left;
+  animation: practice-grow 520ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+/* Celular: sem moldura dentro da moldura; linhas separadas, para os chips caberem lado a lado. */
+@media (max-width: 480px) {
+  .practice-hint { padding: var(--space-2) var(--space-2) var(--space-3); }
+  .practice-item-hints { gap: 0; }
+  .practice-item-hint {
+    padding: var(--space-2) 0;
+    border: 0;
+    border-top: 1px solid var(--nline);
+    border-radius: 0;
+    background: none;
+  }
+  .practice-item-hint:first-child { border-top: 0; }
+}
+
+@keyframes practice-grow {
+  from { transform: scaleX(0); }
 }
 
 .practice-verdict {
@@ -907,7 +1102,11 @@ fieldset legend {
   .practice-choice,
   .practice-choice__result,
   .practice-verdict,
-  .practice-verdict--best .practice-verdict__icon { animation: none; }
+  .practice-verdict--best .practice-verdict__icon,
+  .practice-hint,
+  .practice-damage__magic,
+  .practice-gold__bar span { animation: none; }
+  .practice-damage__magic { transition: none; }
   .practice-tabs__tab,
   .practice-choice { transition: none; }
 }

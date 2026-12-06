@@ -18,6 +18,17 @@ const PATHS = {
   arrow: <path d="M5 12h14M13 6l6 6-6 6" />,
   chat: <><path d="M4 5h16v11H9l-5 4V5Z" /><path d="M8 9.5h8M8 12.5h5" /></>,
   close: <path d="M6 6l12 12M18 6 6 18" />,
+  blade: <><path d="M20 4v3L10.5 16.5l-3-3L17 4h3Z" /><path d="m5.5 12.5 6 6M8 16l-4 4" /></>,
+  heart: <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z" />,
+  shield: <path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6l-7-3Z" />,
+  ward: <><path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6l-7-3Z" /><circle cx="12" cy="11.5" r="2.5" /></>,
+  sparkle: <path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z" />,
+  bolt: <path d="M13 2 5 13h6l-1 9 8-11h-6l1-9Z" />,
+  drop: <path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11Z" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+  pierce: <><path d="M4 20 18 6" /><path d="M12 5h7v7" /></>,
+  coin: <><circle cx="12" cy="12" r="8" /><path d="M12 8v8M9.5 10h4a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3h4" /></>,
+  boot: <path d="M8 4h4v7l5 2a3 3 0 0 1 3 3v3H8V4Z" />,
 } as const;
 
 export type GameIconName = keyof typeof PATHS;

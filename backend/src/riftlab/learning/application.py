@@ -16,10 +16,12 @@ from __future__ import annotations
 import base64
 import binascii
 import json
+import math
 import random
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -28,9 +30,13 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from riftlab.analyses.application import _compute, create_analysis, request_hash
+from riftlab.champions.application import latest_champion_assets
 from riftlab.champions.models import ChampionModel
 from riftlab.decisions.models import DecisionPointModel
 from riftlab.learning.models import LearningAttemptModel
+from riftlab.ml.situation import _side_champions
+from riftlab.profiles.domain import Profiles, load_profiles
+from riftlab.ranking.late_engine import item_stats
 from riftlab.shared.errors import (
     ConflictError,
     InvalidCursorError,
@@ -114,16 +120,9 @@ def _public(row: LearningAttemptModel, extra: dict[str, Any] | None = None) -> d
     if row.hint_level >= 1:
         hints.extend((extra or {}).get("threatHints", []))
     if row.hint_level >= 2:
+        stats_by_item = (extra or {}).get("itemStats", {})
         for option in row.options:
-            tags = ", ".join(option.get("tags") or []) or "sem atributos marcados no catálogo"
-            hints.append(
-                {
-                    "level": 2,
-                    "text": f"{option.get('name') or option['itemId']}: faltam "
-                    f"{option.get('remainingCost')} de ouro; atributos: {tags}.",
-                    "source": "candidates.remainingCost, catalog.items.tags",
-                }
-            )
+            hints.append(_item_hint(option, stats_by_item.get(option["itemId"], [])))
     return {
         "attemptId": str(row.id),
         "decisionId": str(row.decision_id),
@@ -158,6 +157,107 @@ def _public(row: LearningAttemptModel, extra: dict[str, Any] | None = None) -> d
     }
 
 
+# Tags do Data Dragon em português, para a pista de atributos quando o item não tem perfil.
+_TAG_PT = {
+    "Armor": "Armadura",
+    "SpellBlock": "Resistência Mágica",
+    "Health": "Vida",
+    "HealthRegen": "Regeneração de Vida",
+    "SpellDamage": "Poder de Habilidade",
+    "Damage": "Dano de Ataque",
+    "AttackSpeed": "Velocidade de Ataque",
+    "CriticalStrike": "Acerto Crítico",
+    "AbilityHaste": "Aceleração de Habilidade",
+    "CooldownReduction": "Aceleração de Habilidade",
+    "Mana": "Mana",
+    "ManaRegen": "Regeneração de Mana",
+    "LifeSteal": "Roubo de Vida",
+    "SpellVamp": "Vampirismo",
+    "OnHit": "Efeito ao Acertar",
+    "ArmorPenetration": "Penetração de Armadura",
+    "MagicPenetration": "Penetração Mágica",
+    "NonbootsMovement": "Velocidade de Movimento",
+    "Boots": "Botas",
+    "Active": "Ativo",
+    "Slow": "Lentidão",
+    "Tenacity": "Tenacidade",
+    "Aura": "Aura",
+}
+
+
+def _join(parts: list[str]) -> str:
+    return parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " e " + parts[-1]
+
+
+def _item_hint(option: dict[str, Any], stats: list[dict[str, Any]]) -> dict[str, Any]:
+    """Pista 2 de um item: o ouro que falta e os atributos reais (perfil do patch), em números.
+    Sem perfil, as tags do catálogo em português. O texto descreve o mesmo para leitor de tela."""
+    if stats:
+        words = [f"{s['value']:g}{'%' if s['percent'] else ''} de {s['label']}" for s in stats]
+        source = "candidates.remainingCost, profiles.items"
+    else:
+        tags = [_TAG_PT[t] for t in option.get("tags") or [] if t in _TAG_PT]
+        words = list(dict.fromkeys(tags))
+        source = "candidates.remainingCost, catalog.items.tags"
+    detail = _join(words) if words else "sem atributos no catálogo"
+    return {
+        "level": 2,
+        "kind": "ITEM",
+        "text": f"{option.get('name') or option['itemId']}: faltam "
+        f"{option.get('remainingCost')} de ouro; {detail}.",
+        "source": source,
+        "itemId": option["itemId"],
+        "remainingCost": option.get("remainingCost"),
+        "stats": stats,
+        "tags": words if not stats else [],
+    }
+
+
+@lru_cache(maxsize=4)
+def _profiles(configs: Path, patch: str) -> Profiles | None:
+    return load_profiles(configs, patch)
+
+
+def _count(value: float) -> int | None:
+    return None if math.isnan(value) else round(value)
+
+
+def _threat_numbers(enemies: list[int], profiles: Profiles | None) -> dict[str, Any] | None:
+    """Mesmos números da análise (`_side_champions`): parte mágica do dano, cura, tanques,
+    controles fortes e assassinos. None se algum inimigo não tem perfil (o lado fica ausente)."""
+    if profiles is None:
+        return None
+    side = _side_champions(enemies, profiles.champions, "enemy")
+    share = side["enemy_magic_share"]
+    if math.isnan(share):
+        return None
+    return {
+        "magicShare": round(share, 2),
+        "healers": _count(side["enemy_healers"]),
+        "tanks": _count(side["enemy_tank"]),
+        "hardCc": _count(side["enemy_hard_cc"]),
+        "assassins": _count(side["enemy_assassin"]),
+    }
+
+
+def _threat_text(names: list[str], numbers: dict[str, Any] | None) -> str:
+    text = "Observe o time inimigo: " + ", ".join(names) + "."
+    if numbers is None:
+        return text
+    magic = numbers["magicShare"]
+    parts = [f"dano {magic:.0%} mágico e {1 - magic:.0%} físico"]
+    for key, one, many in (
+        ("healers", "campeão com cura", "campeões com cura"),
+        ("tanks", "tanque", "tanques"),
+        ("hardCc", "controle forte", "controles fortes"),
+        ("assassins", "assassino", "assassinos"),
+    ):
+        if numbers.get(key):
+            parts.append(f"{numbers[key]} {one if numbers[key] == 1 else many}")
+    detail = _join(parts)
+    return f"{text} {detail[0].upper()}{detail[1:]}."
+
+
 async def _extra(
     session: AsyncSession, row: LearningAttemptModel, configs: Path | None = None
 ) -> dict[str, Any]:
@@ -170,9 +270,12 @@ async def _extra(
         "timestampMs": point.event_timestamp_ms,
         "mainItemOrdinal": point.main_item_ordinal,
     }
+    patch = values.get("patch")
+    profiles = _profiles(configs, patch) if configs is not None and isinstance(patch, str) else None
     threat: list[dict[str, Any]] = []
     enemies = values.get("enemy_champion_ids")
     if isinstance(enemies, list) and enemies:
+        assets = await latest_champion_assets(session, enemies)
         names = (
             await session.execute(
                 select(ChampionModel.champion_key, ChampionModel.name).where(
@@ -181,16 +284,40 @@ async def _extra(
             )
         ).all()
         by_key = {key: name for key, name in names}
-        known = [by_key[e] for e in enemies if e in by_key]
+        by_key.update({key: asset.name for key, asset in assets.items()})
+        known = sorted({e for e in enemies if e in by_key}, key=lambda e: by_key[e])
         if known:
+            numbers = _threat_numbers(enemies, profiles)
             threat.append(
                 {
                     "level": 1,
-                    "text": "Observe o time inimigo: " + ", ".join(sorted(set(known))) + ".",
-                    "source": "features.enemy_champion_ids, champions.name",
+                    "kind": "THREAT",
+                    "text": _threat_text([by_key[e] for e in known], numbers),
+                    "source": "features.enemy_champion_ids, profiles.champions",
+                    "enemies": [
+                        {
+                            "championId": e,
+                            "name": by_key[e],
+                            "dataDragonVersion": assets[e].data_dragon_version
+                            if e in assets
+                            else None,
+                            "imageFile": assets[e].image_file if e in assets else None,
+                        }
+                        for e in known
+                    ],
+                    "threat": numbers,
                 }
             )
-    extra: dict[str, Any] = {"context": context, "threatHints": threat}
+    item_profiles = profiles.items if profiles is not None else {}
+    extra: dict[str, Any] = {
+        "context": context,
+        "threatHints": threat,
+        "itemStats": {
+            o["itemId"]: item_stats(item_profiles[o["itemId"]])
+            for o in row.options
+            if o["itemId"] in item_profiles
+        },
+    }
     if row.status == "REVEALED":
         extra["historicalItemId"] = point.target_item_id
         # CC-1501: quando a escolha foi feita e quanto do item já estava pago ao terminar.
