@@ -143,7 +143,12 @@ mostrados: no teste do 16.23, "dano" mudava o 1º item em 1,6% das decisões e "
 
 - **Dano:** do tipo do campeão (Poder de Habilidade e penetração mágica, ou Dano de Ataque, crítico,
   velocidade de ataque, letalidade e penetração de armadura). O tipo vem do que o próprio campeão
-  compra nesta etapa (padrão), não das notas do Data Dragon, erradas para Qiyana e Locke.
+  compra, não das notas do Data Dragon, erradas para Qiyana e Locke. Desde 06/12/2026 conta a soma
+  das compras dele em todas as etapas (`champion_purchases`, mínimo de 20): o padrão de uma etapa
+  é suavizado com a rota e o geral, e no topo a Hexoplaca deixava o Mordekaiser MISTO (que compra
+  74 itens de Poder de Habilidade contra 25 de Dano de Ataque) e dava a ela o objetivo Dano. No
+  16.23: 85 campeões AP, 76 AD, 9 mistos (Kai'Sa e Jax, por exemplo) e 1 com pouca compra, que
+  continua usando o padrão da etapa.
 - **Sobrevivência:** armadura ou resistência mágica conforme o dano inimigo, mais vida.
 - **Utilidade:** aceleração de habilidade, mana, velocidade de movimento e poder de cura e escudo.
 

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import math
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
@@ -411,13 +412,40 @@ _UTILITY_SCALE = {
 }
 
 
+# Compras do próprio campeão (todas as etapas) a partir das quais elas decidem AP/AD.
+LEAN_MIN_PURCHASES = 20
+
+
+def champion_purchases(setup: LateSetup, champion_id: int) -> Counter[int]:
+    """Itens que o próprio campeão comprou no padrão, somando todas as etapas da build."""
+    counts = getattr(getattr(setup.artifact, "prior", None), "champion_counts", None) or {}
+    total: Counter[int] = Counter()
+    for (champion, _ordinal), counter in counts.items():
+        if champion == champion_id:
+            total.update(counter)
+    return total
+
+
 def champion_lean(
-    ids: Sequence[int], base: Sequence[float], items: Mapping[int, ItemProfile]
+    ids: Sequence[int],
+    base: Sequence[float],
+    items: Mapping[int, ItemProfile],
+    own: Mapping[int, int] | None = None,
 ) -> str:
-    """AP, AD ou MISTO pelo que o próprio campeão compra nesta etapa (padrão). As notas do Data
-    Dragon (`info.attack/magic`) estão erradas para Qiyana e Locke (auditoria de 01/12/2026)."""
-    ap = sum(b for i, b in zip(ids, base, strict=True) if i in items and items[i].stat("ap") > 0)
-    ad = sum(b for i, b in zip(ids, base, strict=True) if i in items and items[i].stat("ad") > 0)
+    """AP, AD ou MISTO pelo que o próprio campeão compra. As notas do Data Dragon
+    (`info.attack/magic`) estão erradas para Qiyana e Locke (auditoria de 01/12/2026).
+
+    Com `own` (compras do próprio campeão, todas as etapas) e amostra suficiente, elas decidem:
+    o padrão desta etapa (`base`) é suavizado com a rota e o geral, e o topo cheio de lutadores
+    físicos fazia o Mordekaiser parecer MISTO (37% AP x 28% AD pela Hexoplaca), embora ele
+    mesmo compre 74 itens de Poder de Habilidade contra 25 de Dano de Ataque (06/12/2026)."""
+    weights: list[tuple[int, float]] = (
+        [(item, float(n)) for item, n in own.items()]
+        if own and sum(own.values()) >= LEAN_MIN_PURCHASES
+        else list(zip(ids, base, strict=True))
+    )
+    ap = sum(w for i, w in weights if i in items and items[i].stat("ap") > 0)
+    ad = sum(w for i, w in weights if i in items and items[i].stat("ad") > 0)
     if ap >= 2 * ad and ap > 0:
         return "AP"
     if ad >= 2 * ap and ad > 0:
@@ -460,6 +488,11 @@ def objective_fit(
     return 0.0, ""
 
 
+def _own(setup: LateSetup, row: Mapping[str, Any]) -> Counter[int] | None:
+    champion = row.get("championId")
+    return champion_purchases(setup, int(champion)) if champion is not None else None
+
+
 def objective_pick(
     setup: LateSetup,
     row: Mapping[str, Any],
@@ -472,7 +505,7 @@ def objective_pick(
     if priority not in OBJECTIVE_LABEL or setup.profiles is None:
         return None
     items = setup.profiles.items
-    lean = champion_lean(ids, base, items)
+    lean = champion_lean(ids, base, items, _own(setup, row))
     magic = _share(row.get("context") or {}, "enemy_magic_share")
     scored: list[tuple[float, float, int, str]] = []
     for item_id, p in zip(ids, probs, strict=True):
@@ -501,7 +534,7 @@ def _mark_practice(
     """Desafio de prática: marca os distratores (`pool`) e, com um objetivo, o encaixe de cada
     item pelos atributos reais (`objectiveFit`, 0 quando não serve) e as palavras do porquê."""
     profiles = setup.profiles.items if setup.profiles is not None else {}
-    lean = champion_lean(ids, base, profiles) if profiles else "MISTO"
+    lean = champion_lean(ids, base, profiles, _own(setup, row)) if profiles else "MISTO"
     magic = _share(row.get("context") or {}, "enemy_magic_share")
     for entry in out:
         entry["pool"] = entry["itemId"] in extra
@@ -626,6 +659,7 @@ __all__ = [
     "LATE_ANALYSIS_VERSION",
     "OBJECTIVE_LABEL",
     "champion_lean",
+    "champion_purchases",
     "objective_fit",
     "objective_pick",
     "LATE_CONTEXT",

@@ -106,6 +106,34 @@ def test_champion_lean_comes_from_what_the_champion_buys():
     assert champion_lean([1, 2], [0.4, 0.4], ITEMS) == "MISTO"
 
 
+def test_champion_lean_prefers_the_champions_own_purchases_over_the_smoothed_stage():
+    """Mordekaiser (06/12/2026): no padrão suavizado com o topo, a Hexoplaca deixava o 3º item
+    MISTO (AP 0,37 x AD 0,28); as compras dele mesmo são 74 de AP contra 25 de AD."""
+    smoothed = ([1, 2], [0.28, 0.37])
+    assert champion_lean(*smoothed, ITEMS) == "MISTO"
+    assert champion_lean(*smoothed, ITEMS, {2: 74, 1: 25}) == "AP"
+    # Pouca compra própria (campeão raro): vale o padrão desta etapa.
+    assert champion_lean(*smoothed, ITEMS, {2: 9, 1: 1}) == "MISTO"
+
+
+def test_damage_pick_follows_the_champions_own_purchases():
+    """Com o padrão suavizado MISTO, o item físico de Dano vencia o mágico; com as compras do
+    próprio campeão (AP), o item de Dano é o de Poder de Habilidade."""
+    from collections import Counter
+
+    class _OwnPrior:
+        champion_counts = {(82, 3): Counter({2: 45, 1: 21}), (82, 4): Counter({2: 22, 1: 3})}
+
+    row = {"context": {"enemy_magic_share": 0.3}, "championId": 82}
+    ids, base, probs = [1, 2], [0.28, 0.37], [0.30, 0.25]
+    mixed = objective_pick(_setup(), row, ids, probs, base, "DAMAGE")
+    own = objective_pick(
+        _setup(SimpleNamespace(prior=_OwnPrior())), row, ids, probs, base, "DAMAGE"
+    )
+    assert mixed is not None and mixed[0] == 1  # antes: o físico
+    assert own == (2, "110 de Poder de Habilidade e 15 de Penetração Mágica")
+
+
 def test_survival_fit_follows_the_enemy_damage_type():
     armor_fit, armor_why = objective_fit(ITEMS[4], "SURVIVAL", "AD", 0.8)
     mr_fit, mr_why = objective_fit(ITEMS[5], "SURVIVAL", "AD", 0.8)
