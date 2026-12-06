@@ -813,26 +813,97 @@ fieldset legend {
   font-weight: 600;
 }
 
-.practice-skip {
+/* "Não sei" é um cartão do mesmo grupo, tracejado e sem moldura de item (06/12/2026). */
+.practice-choice--skip { border-style: dashed; background: var(--n1); color: var(--ntext-muted); }
+.practice-choice--skip.practice-choice--checked { border-style: solid; color: var(--ntext); }
+.practice-choice__icon--skip {
+  border-color: var(--nline2);
+  background: var(--n2);
+  color: var(--ntext-muted);
+  font-size: 1.75rem;
+  font-weight: 600;
+}
+.practice-choice__help { color: var(--ntext-subtle); font-size: .75rem; line-height: 1.3; }
+.practice-choice:nth-child(5) { animation-delay: 160ms; }
+
+/* Pistas logo abaixo dos cartões: pedir ajuda fica onde a dúvida aparece. */
+.practice-help {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px dashed var(--nline);
+}
+.practice-help__label { margin: 0; color: var(--ntext-muted); font-size: .875rem; }
+.practice-help__button {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
   min-height: 44px;
-  margin-top: var(--space-2);
-  color: var(--ntext-muted);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--nline2);
+  border-radius: 999px;
+  background: var(--n1);
+  color: var(--ntext);
+  font: inherit;
   font-size: .875rem;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease;
 }
+.practice-help__button svg { color: var(--accent); }
+.practice-help__button:hover { border-color: var(--accent-strong); background: var(--accent-select); }
+.practice-help__button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.practice-help__button:disabled { cursor: default; opacity: .6; }
 
-.practice-rationale__label {
-  display: block;
+/* Porquê: só aparece depois de escolher um item, dizendo para que serve. */
+.practice-rationale-box {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--nline);
+  border-radius: var(--radius-sm);
+  background: var(--n2);
+  animation: late-why-in 280ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+.practice-rationale__label { color: var(--ntext); font-weight: 600; }
+.practice-rationale__optional {
+  margin-left: var(--space-1);
+  padding: 0 var(--space-1);
+  border: 1px solid var(--nline2);
+  border-radius: 999px;
+  color: var(--ntext-subtle);
+  font-size: .75rem;
+  font-weight: 400;
+}
+.practice-rationale__help { margin: 0; color: var(--ntext-muted); font-size: .8125rem; }
+.practice-rationale {
+  width: 100%;
+  min-height: 3.5rem;
   margin-top: var(--space-1);
-  color: var(--ntext-muted);
-  font-size: .875rem;
+  padding: var(--space-2);
+  border: 1px solid var(--nline2);
+  border-radius: var(--radius-sm);
+  background: var(--n0);
+  color: var(--ntext);
+  font: inherit;
+  resize: vertical;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
 }
+.practice-rationale::placeholder { color: var(--ntext-subtle); }
+.practice-rationale:focus { border-color: var(--accent-strong); outline: none; box-shadow: 0 0 0 3px var(--accent-ring); }
 
-.practice-rationale { width: 100%; resize: vertical; }
-
-.practice-rationale__saved { margin: var(--space-2) 0 0; color: var(--ntext-muted); font-size: .875rem; }
+.practice-verdict__mine {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--nline-strong);
+  border-radius: var(--radius-sm);
+  background: var(--n1);
+}
+.practice-verdict__mine figcaption { color: var(--ntext-subtle); font-size: .75rem; font-weight: 600; letter-spacing: .02em; }
+.practice-verdict__mine blockquote { margin: var(--space-1) 0 0; color: var(--ntext); font-style: italic; }
 
 /* Pistas visuais (06/12/2026): cada pista é um cartão; números e nomes em chips, sem parágrafo. */
 .practice-hints {
@@ -1103,10 +1174,13 @@ fieldset legend {
   .practice-choice__result,
   .practice-verdict,
   .practice-verdict--best .practice-verdict__icon,
+  .practice-rationale-box,
   .practice-hint,
   .practice-damage__magic,
   .practice-gold__bar span { animation: none; }
   .practice-damage__magic { transition: none; }
   .practice-tabs__tab,
-  .practice-choice { transition: none; }
+  .practice-choice,
+  .practice-help__button,
+  .practice-rationale { transition: none; }
 }

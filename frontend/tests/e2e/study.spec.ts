@@ -59,8 +59,11 @@ test("desafio: objetivo → escolha → veredito → análise → reflexão → 
   await expect(page.getByText("Mágico 30%")).toBeVisible();
   await expect(page.getByText("Físico 70%")).toBeVisible();
   await expect(page.getByRole("list", { name: "Traços do time inimigo" })).toContainText("1 tanque");
-  await page.screenshot({ path: `${evidence}/desafio-escolha-1280.png`, fullPage: true });
-  await page.getByLabel("Item Composto Sintético").check();
+  await page.getByRole("radio", { name: "Item Composto Sintético" }).check();
+  // O porquê aparece depois da escolha, dizendo para que serve.
+  await page.getByRole("textbox", { name: /Por que Item Composto Sintético\?/ }).fill("time inimigo físico");
+  await page.locator(".practice-challenge").screenshot({ path: `${evidence}/desafio-cartoes-1280.png`, animations: "disabled" });
+  await page.screenshot({ path: `${evidence}/desafio-escolha-1280.png`, fullPage: true, animations: "disabled" });
   await page.getByRole("button", { name: "Confirmar escolha" }).click();
 
   // Veredito antes da análise: a melhor escolha, o porquê e o XP.
@@ -106,7 +109,7 @@ test("erro ao revelar: mensagem acessível e nova tentativa", async ({ page }) =
   });
   await page.goto(decisionUrl);
   await page.getByRole("button", { name: "Equilibrado", exact: true }).click();
-  await page.getByText("Não sei", { exact: true }).click();
+  await page.getByRole("radio", { name: "Não sei" }).check();
   await page.getByRole("button", { name: "Confirmar escolha" }).click();
   await expect(page.getByRole("heading", { name: "Sem resposta desta vez" })).toBeVisible();
   await page.getByRole("button", { name: "Ver a análise completa" }).click();
@@ -131,8 +134,11 @@ test("360 px: desafio, veredito, análise e assistente sem rolagem horizontal", 
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.locator(".practice-hints").screenshot({ path: `${evidence}/desafio-pistas-1280.png`, animations: "disabled" });
   await page.setViewportSize({ width: 360, height: 780 });
-  await page.screenshot({ path: `${evidence}/desafio-escolha-360.png`, fullPage: true });
-  await page.getByLabel("Terceiro Composto Sintético").check();
+  await page.getByRole("radio", { name: "Terceiro Composto Sintético" }).check();
+  await expect(page.getByRole("textbox", { name: /Por que Terceiro Composto Sintético\?/ })).toBeVisible();
+  await noHorizontalScroll(page);
+  await page.screenshot({ path: `${evidence}/desafio-escolha-360.png`, fullPage: true, animations: "disabled" });
+  await page.getByRole("radio", { name: "Terceiro Composto Sintético" }).check();
   await page.getByRole("button", { name: "Confirmar escolha" }).click();
   await expect(page.getByRole("heading", { name: "Serve ao objetivo, mas pesa menos aqui" })).toBeVisible();
   await expect(page.getByText(/Terceiro Composto Sintético aparece em 6% das partidas parecidas; Item Composto Sintético, em 19%\./)).toBeVisible();
@@ -171,7 +177,7 @@ test("teclado: objetivo → escolher → confirmar → veredito → análise, co
   await expect(page.getByText("Qual item serve melhor a sobrevivência nesta partida?")).toBeFocused();
   await page.keyboard.press("Tab");
   await page.keyboard.press("Space");
-  await expect(page.getByLabel("Item Composto Sintético")).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Item Composto Sintético" })).toBeChecked();
   await expectFocusVisible(page);
   await tabTo(page, "Confirmar escolha");
   await expectFocusVisible(page);
@@ -212,7 +218,7 @@ for (const width of [1280, 360]) {
     await expect(page.getByRole("button", { name: "Praticar decisão", exact: true })).toHaveAttribute("aria-pressed", "true");
 
     await page.getByRole("button", { name: "Sobrevivência", exact: true }).click();
-    await page.getByLabel("Item Composto Sintético").check();
+    await page.getByRole("radio", { name: "Item Composto Sintético" }).check();
     await page.getByRole("button", { name: "Confirmar escolha" }).click();
     await page.getByRole("button", { name: "Ver a análise completa" }).click();
     await expect(page.getByText("Objetivo: Sobrevivência", { exact: true })).toBeVisible();
@@ -226,7 +232,7 @@ for (const width of [1280, 360]) {
     await page.getByRole("button", { name: "Equilibrado", exact: true }).click();
     await expect(page.getByText(/Sem pistas\. Todos são plausíveis/)).toBeVisible();
     await expect(page.getByRole("button", { name: /^Pista/ })).toHaveCount(0);
-    await page.getByLabel("Outro Composto Sintético").check();
+    await page.getByRole("radio", { name: "Outro Composto Sintético" }).check();
     await page.getByRole("button", { name: "Confirmar escolha" }).click();
     await expect(page.getByRole("heading", { name: "Boa escolha, mas havia uma melhor" })).toBeVisible();
     await page.getByRole("button", { name: "Ver a análise completa" }).click();

@@ -93,7 +93,7 @@ test("origens OWN, INHERITED e indisponível permanecem claras em 360 e 1280 px"
       activeKind = kind;
       await page.goto(`/decisions/${DECISION_1}?mode=practice`);
       await page.getByRole("button", { name: "Equilibrado", exact: true }).click();
-      await page.getByLabel("Item Composto Sintético").check();
+      await page.getByRole("radio", { name: "Item Composto Sintético" }).check();
       await page.getByRole("button", { name: "Confirmar escolha" }).click();
       await page.getByRole("button", { name: "Ver a análise completa" }).click();
       expect(calls.count("POST /api/v1/learning-attempts/:id/reveal")).toBeGreaterThan(0);

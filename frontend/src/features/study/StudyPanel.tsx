@@ -419,6 +419,20 @@ function ChoiceCard({ option, order, name, checked, answered, chosen, onChange }
   );
 }
 
+/** "Não sei" como mais um cartão do mesmo grupo de rádios: tracejado, para não competir com os
+ * itens, mas no mesmo lugar onde o olhar já está. */
+function SkipCard({ checked, order, onChange }: { checked: boolean; order: number; onChange: () => void }) {
+  const classes = ["practice-choice", "practice-choice--skip", checked ? "practice-choice--checked" : ""].filter(Boolean).join(" ");
+  return (
+    <label className={classes} style={{ "--enter-order": order } as CSSProperties}>
+      <input type="radio" name="choice" className="practice-choice__input" checked={checked} onChange={onChange} aria-label="Não sei" aria-describedby="practice-skip-help" />
+      <span className="practice-choice__icon practice-choice__icon--skip" aria-hidden="true">?</span>
+      <span className="practice-choice__name">Não sei</span>
+      <span id="practice-skip-help" className="practice-choice__help">Ver a resposta sem chutar</span>
+    </label>
+  );
+}
+
 function percent(value: number): string {
   return `${Math.round(value * 100)}%`;
 }
@@ -461,6 +475,12 @@ function Verdict({ attempt, name, headingRef }: {
       <div className="practice-verdict__body">
         <h4 id="practice-verdict-heading" ref={headingRef} tabIndex={-1}>{view.title}</h4>
         <p>{view.body}</p>
+        {attempt.rationale ? (
+          <figure className="practice-verdict__mine">
+            <figcaption>Seu raciocínio</figcaption>
+            <blockquote>{attempt.rationale}</blockquote>
+          </figure>
+        ) : null}
         {verdict.grade !== "SKIPPED" ? (
           <p className="practice-verdict__xp">
             <span className="practice-xp">+20 XP por estudar</span>
@@ -529,6 +549,7 @@ export function StudyPanel({ decisionId }: { decisionId: string }) {
 
   const revealed = attempt?.status === "REVEALED";
   const answered = attempt !== null && attempt.status !== "OPEN";
+  const selected = typeof choice === "number" ? attempt?.options.find((option) => option.itemId === choice) : undefined;
   const step = attempt === null ? 0 : revealed ? 3 : answered ? 2 : 1;
   // Durante o desafio aberto, trocar de objetivo descartaria a escolha: as abas travam até o
   // veredito (ou até revelar), quando outra aba vira um desafio novo.
@@ -582,21 +603,46 @@ export function StudyPanel({ decisionId }: { decisionId: string }) {
                 onChange={() => setChoice(option.itemId)}
               />
             ))}
+            {!answered ? <SkipCard checked={choice === "skip"} order={attempt.options.length} onChange={() => setChoice("skip")} /> : null}
           </div>
-          {!answered ? (
-            <>
-              <label className="practice-skip">
-                <input type="radio" name="choice" checked={choice === "skip"} onChange={() => setChoice("skip")} />
-                Não sei
-              </label>
-              <label htmlFor="rationale" className="practice-rationale__label">Por quê? (opcional)</label>
-              <textarea id="rationale" className="practice-rationale" maxLength={1000} rows={2} value={rationale} onChange={(event) => setRationale(event.target.value)} />
-            </>
-          ) : attempt.rationale ? <p className="practice-rationale__saved">Seu porquê: {attempt.rationale}</p> : null}
+          {!answered && attempt.mode !== "TRANSFER" && attempt.hintLevel < 2 ? (
+            <div className="practice-help">
+              <p className="practice-help__label">Em dúvida? Abra uma pista:</p>
+              {attempt.hintLevel < 1 ? (
+                <button type="button" className="practice-help__button" onClick={() => run(() => api.hintAttempt(attempt.attemptId, 1))}>
+                  <GameIcon name="users" size={16} /> Pista: observar ameaças
+                </button>
+              ) : null}
+              <button type="button" className="practice-help__button" onClick={() => run(() => api.hintAttempt(attempt.attemptId, 2))}>
+                <GameIcon name="coin" size={16} /> Pista: custo e atributos
+              </button>
+            </div>
+          ) : null}
         </fieldset>
       ) : null}
       {(attempt?.hints ?? []).length > 0 ? (
         <PracticeHints hints={attempt?.hints ?? []} options={attempt?.options ?? []} name={name} listRef={hintList} />
+      ) : null}
+      {attempt !== null && !answered && selected ? (
+        <div className="practice-rationale-box">
+          <label htmlFor="rationale" className="practice-rationale__label">
+            Por que {name(selected)}? <span className="practice-rationale__optional">opcional</span>
+          </label>
+          <p id="rationale-help" className="practice-rationale__help">
+            Uma frase basta. Ela volta no veredito, ao lado do porquê da melhor opção, para você comparar o seu raciocínio.
+          </p>
+          <textarea
+            id="rationale"
+            className="practice-rationale"
+            aria-describedby="rationale-help"
+            placeholder="Ex.: o time inimigo tem muito dano mágico"
+            maxLength={1000}
+            rows={2}
+            disabled={busy}
+            value={rationale}
+            onChange={(event) => setRationale(event.target.value)}
+          />
+        </div>
       ) : null}
       {attempt !== null && answered ? <Verdict attempt={attempt} name={name} headingRef={verdictHeading} /> : null}
       {attempt !== null && attempt.options.length > 0 && !revealed ? (
@@ -611,7 +657,7 @@ export function StudyPanel({ decisionId }: { decisionId: string }) {
                   api.answerAttempt(attempt.attemptId, {
                     itemId: choice === "skip" ? null : choice,
                     skipped: choice === "skip",
-                    rationale: rationale.trim() || null,
+                    rationale: choice === "skip" ? null : rationale.trim() || null,
                   }),
                 )
               }
@@ -623,16 +669,7 @@ export function StudyPanel({ decisionId }: { decisionId: string }) {
               Ver a análise completa
             </button>
           )}
-          {!answered && attempt.mode !== "TRANSFER" && attempt.hintLevel < 1 ? (
-            <button type="button" className="button button--secondary" disabled={busy} onClick={() => run(() => api.hintAttempt(attempt.attemptId, 1))}>
-              Pista: observar ameaças
-            </button>
-          ) : null}
-          {!answered && attempt.mode !== "TRANSFER" && attempt.hintLevel < 2 ? (
-            <button type="button" className="button button--secondary" disabled={busy} onClick={() => run(() => api.hintAttempt(attempt.attemptId, 2))}>
-              Pista: custo e atributos
-            </button>
-          ) : null}
+          {!answered && choice === null ? <p className="practice-actions__note">Escolha um item ou "Não sei" para confirmar.</p> : null}
           {answered ? <p className="practice-actions__note">Ou escolha outro objetivo acima para um desafio novo.</p> : null}
         </div>
       ) : null}

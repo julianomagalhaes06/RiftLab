@@ -407,6 +407,14 @@ Revisão de 06/12/2026 com a skill ui-ux-pro-max (`features/study/StudyPanel.tsx
   Melhor (dourado), Boa (roxo), Serve menos aqui (esmaecido). XP em pílulas e medalha que
   entra com escala. Cartões e veredito sobem 8 px com fade; `prefers-reduced-motion`
   desliga tudo.
+- Escolha guiada (06/12/2026), em sequência:
+  - os cartões, com "Não sei" como mais um cartão tracejado do mesmo grupo de rádios;
+  - "Em dúvida? Abra uma pista" logo abaixo, e as pistas abrem ali;
+  - "Por que {item}?", que só aparece depois de escolher um item, diz para que serve (volta
+    no veredito para comparar) e traz um exemplo;
+  - "Confirmar escolha" com a dica do que falta.
+  O texto escrito aparece no veredito como "Seu raciocínio". O campo usa os tokens: fundo n0,
+  borda nline2 e anel de foco `--accent-ring`.
 - Pistas visuais (06/12/2026, `PracticeHints.tsx`), sem parágrafo:
   - Pista 1: retratos dos inimigos com nome, barra Mágico × Físico com as porcentagens
     escritas, e chips de traços (cura, tanques, controles fortes, assassinos).

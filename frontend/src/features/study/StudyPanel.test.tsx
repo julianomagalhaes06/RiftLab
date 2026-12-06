@@ -125,6 +125,40 @@ describe("StudyPanel: pistas visuais", () => {
   });
 });
 
+describe("StudyPanel: escolha guiada", () => {
+  it("o porquê só aparece depois de escolher um item, diz para que serve e volta no veredito", async () => {
+    mock.on("POST", /^\/api\/v1\/learning-attempts$/, () => json(201, attempt()));
+    mock.on("POST", /\/answer$/, () => json(200, attempt({
+      status: "ANSWERED",
+      selectedItemId: 3075,
+      rationale: "muito dano físico",
+      verdict: { grade: "BEST", bestItemId: 3075 },
+      options: [{ itemId: 3075, name: "Thornmail", grade: "BEST", share: 0.2, why: "70 de Armadura" }],
+    })));
+    render(<StudyPanel decisionId={DECISION} />);
+    fireEvent.click(screen.getByRole("button", { name: "Sobrevivência" }));
+    await screen.findByLabelText("Thornmail");
+    // Antes de escolher: sem caixa de texto; a ação explica o que falta.
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.getByText('Escolha um item ou "Não sei" para confirmar.')).toBeInTheDocument();
+    // As pistas ficam logo abaixo dos cartões, junto do "Em dúvida?".
+    expect(screen.getByText("Em dúvida? Abra uma pista:")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText("Não sei"));
+    expect(screen.queryByRole("textbox")).toBeNull();
+
+    fireEvent.click(screen.getByLabelText("Thornmail"));
+    const box = screen.getByRole("textbox", { name: /Por que Thornmail\?/ });
+    expect(box).toHaveAccessibleDescription(/volta no veredito/);
+    fireEvent.change(box, { target: { value: "  muito dano físico " } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar escolha" }));
+    await waitFor(() => expect(mock.callsTo("POST", /\/answer$/)).toHaveLength(1));
+    expect(mock.callsTo("POST", /\/answer$/)[0].body).toEqual({ itemId: 3075, skipped: false, rationale: "muito dano físico" });
+    expect(await screen.findByText("Seu raciocínio")).toBeInTheDocument();
+    expect(screen.getByText("muito dano físico")).toBeInTheDocument();
+  });
+});
+
 describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
   it("objetivo confirmado antes; nada de custo, posição ou histórico antes de revelar", async () => {
     mock.on("POST", /^\/api\/v1\/learning-attempts$/, () => json(201, attempt()));

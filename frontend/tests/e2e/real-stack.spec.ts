@@ -114,9 +114,9 @@ test.describe("Demonstração ponta a ponta na stack real", () => {
     await expect(page.getByRole("heading", { name: "Desafio desta decisão" })).toBeVisible();
     await page.getByRole("button", { name: "Sobrevivência", exact: true }).click();
     await expect(page.getByText("Qual item serve melhor a sobrevivência nesta partida?")).toBeVisible();
-    await expect(page.getByLabel("Item Composto Sintético")).toBeVisible();
+    await expect(page.getByRole("radio", { name: "Item Composto Sintético" })).toBeVisible();
     await expect(page.locator("body")).not.toContainText(/[Ff]altam \d+ de ouro|histórico|comprado na partida/);
-    await page.getByLabel("Item Composto Sintético").check();
+    await page.getByRole("radio", { name: "Item Composto Sintético" }).check();
     await page.getByRole("button", { name: "Confirmar escolha" }).click();
     // Veredito antes da análise: a nota da escolha e qual era a melhor.
     await expect(page.locator(".practice-verdict h4")).toBeVisible();

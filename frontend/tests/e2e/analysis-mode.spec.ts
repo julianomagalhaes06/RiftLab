@@ -28,7 +28,7 @@ for (const width of [360, 1280]) {
     expect(calls.count("POST /api/v1/learning-attempts/:id/reveal")).toBe(0);
     // A análise só abre depois de responder: primeiro o veredito.
     await expect(page.getByRole("button", { name: "Ver a análise completa" })).toHaveCount(0);
-    await page.getByText("Não sei", { exact: true }).click();
+    await page.getByRole("radio", { name: "Não sei" }).check();
     await page.getByRole("button", { name: "Confirmar escolha" }).click();
     await expect(page.getByRole("heading", { name: "Sem resposta desta vez" })).toBeVisible();
     await page.getByRole("button", { name: "Ver a análise completa" }).click();

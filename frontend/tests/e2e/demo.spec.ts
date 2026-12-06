@@ -20,7 +20,7 @@ async function openDecision(page: Page, matchId: string) {
 async function revealByForm(page: Page): Promise<string[]> {
   await page.getByRole("button", { name: "Praticar decisão", exact: true }).click();
   await page.getByRole("button", { name: "Equilibrado", exact: true }).click();
-  await page.getByText("Não sei", { exact: true }).click();
+  await page.getByRole("radio", { name: "Não sei" }).check();
   await page.getByRole("button", { name: "Confirmar escolha" }).click();
   await page.getByRole("button", { name: "Ver a análise completa" }).click();
   await expect(page.getByRole("heading", { name: "Comparação" })).toBeFocused();
