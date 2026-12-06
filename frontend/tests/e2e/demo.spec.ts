@@ -23,7 +23,7 @@ async function revealByForm(page: Page): Promise<string[]> {
   await page.getByRole("radio", { name: "Não sei" }).check();
   await page.getByRole("button", { name: "Confirmar escolha" }).click();
   await page.getByRole("button", { name: "Ver a análise completa" }).click();
-  await expect(page.getByRole("heading", { name: "Comparação" })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Comparação" })).toBeVisible();
   return page.locator(".comparison-list > li > strong").allInnerTexts();
 }
 

@@ -60,10 +60,13 @@ for (const locale of ["pt-BR", "en-US"]) {
       await expect(page.getByRole("radio", { name: "Gume do Infinito" })).toBeDisabled();
       expect(answeredItemId).toBe(3031);
       expect(calls.count("POST /api/v1/learning-attempts/:id/reveal")).toBe(0);
-      await page.getByRole("button", { name: "Ver a análise completa" }).click();
-      await expect(page.locator(".comparison-list").getByText("Gume do Infinito", { exact: true })).toBeVisible();
-      await expect(page.getByText(/faltam 150 de ouro/)).toBeVisible();
-      await expect(page.locator(".comparison-list img")).toHaveAttribute("src", "https://ddragon.leagueoflegends.com/cdn/16.19.1/img/item/3031.png");
+      // Revelado no modal: a compra da partida também sai em português, pelo catálogo.
+      await page.getByRole("button", { name: "Continuar aprendendo" }).click();
+      const learn = page.getByRole("dialog", { name: "Continue aprendendo" });
+      await expect(learn.getByText(/Na partida, a compra foi/)).toContainText("Gume do Infinito");
+      await expect(learn.locator("img").first()).toHaveAttribute("src", "https://ddragon.leagueoflegends.com/cdn/16.19.1/img/item/3031.png");
+      await page.keyboard.press("Escape");
+      await expect(learn).toBeHidden();
       await inventoryIcon.evaluate((image) => image.dispatchEvent(new Event("error")));
       await expect(page.locator("section[aria-labelledby='inventory-heading'] .item-icon").first()).toHaveAttribute("data-state", "fallback");
       await expect(page.locator("section[aria-labelledby='inventory-heading']").getByText("Gume do Infinito", { exact: true })).toBeVisible();

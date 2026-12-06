@@ -415,19 +415,22 @@ Revisão de 06/12/2026 com a skill ui-ux-pro-max (`features/study/StudyPanel.tsx
   - "Confirmar escolha" com a dica do que falta.
   O texto escrito aparece no veredito como "Seu raciocínio". O campo usa os tokens: fundo n0,
   borda nline2 e anel de foco `--accent-ring`.
-- Continue aprendendo (06/12/2026, `LearnHub.tsx`, `ScenarioExplorer.tsx`). Depois da análise,
-  as atividades ficam em abas (padrão WAI-ARIA, com setas e Home/End), em vez de formulários
-  empilhados:
-  - cada aba diz quanto vale ("+15 XP", "Explorar") e marca "Feita"; pontos no topo contam o
-    progresso;
-  - Refletir: a pergunta em destaque, começos de frase em chips e o campo nos tokens; ao
-    registrar, cartão de sucesso com o XP;
-  - E se o ouro fosse outro?: controle deslizante em ouro e campo numérico sincronizados, e
-    atalhos com o ouro que falta para cada item. O resultado mostra, por item, uma barra de
-    quanto o ouro cobre e o selo "cabe"/"não cabe";
-  - Avaliação de revisor: um `details` discreto abaixo, com campos estilizados.
-  Referências: a tela de fim de lição do Duolingo (XP e próximo passo), o aprender mexendo do
-  Brilliant e os começos de frase dos estudos de reflexão com andaime.
+- Continue aprendendo em modal (06/12/2026, `LearnHub.tsx`). Depois do veredito, o desafio não
+  repete a comparação inteira: os cartões já dizem nota, chance e atributos. O botão "Continuar
+  aprendendo" revela (na primeira vez) e abre um `<dialog>` nativo, que prende o foco, fecha com
+  Esc, no fundo ou no X, e devolve o foco ao botão. Ele é centrado no desktop (até 46rem e 86dvh,
+  com rolagem só no corpo) e vira folha que sobe de baixo no celular (até 600 px, com alça e
+  área segura). Fundo `--hero-scrim-heavy` com desfoque e animação curta, desligada com
+  movimento reduzido. As abas seguem o padrão WAI-ARIA, com setas e Home/End:
+  - Entender a resposta: a linha "Na partida, a compra foi X. Não é um gabarito", o compromisso
+    do objetivo e o porquê da melhor opção (ou a explicação do late game), com a avaliação de
+    revisor num `details` no fim;
+  - Refletir (+15 XP, marca "Feita"): a pergunta em destaque, começos de frase em chips e o
+    cartão de sucesso com o XP. Fechar só esconde o modal, e o rascunho continua.
+  "Ver a análise completa" é um link discreto ao lado e leva ao modo Analisar decisão, onde
+  ficam a comparação e o cenário de ouro (`ScenarioExplorer.tsx`), que saiu do desafio.
+  Referências: a tela de fim de lição do Duolingo (XP e próximo passo), as folhas de baixo do
+  Material 3 e os começos de frase dos estudos de reflexão com andaime.
 - Pistas visuais (06/12/2026, `PracticeHints.tsx`), sem parágrafo:
   - Pista 1: retratos dos inimigos com nome, barra Mágico × Físico com as porcentagens
     escritas, e chips de traços (cura, tanques, controles fortes, assassinos).

@@ -1,37 +1,97 @@
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import type { LearningAttempt } from "../../shared/api/client";
+import { useItemName } from "../../shared/hooks/useItemName";
 import { GameIcon, type GameIconName } from "../../shared/ui/GameIcon";
-import { Reflection } from "../reports/AfterComparison";
-import { Scenario } from "./ScenarioExplorer";
+import { ItemIcon } from "../../shared/ui/ItemIcon";
+import { Reflection, ReviewerFeedback } from "../reports/AfterComparison";
+import { CommitmentNote, LateExplanation } from "./LateInsight";
 
-type Tab = "reflect" | "scenario";
+type Tab = "why" | "reflect";
+
+/** Entender a resposta: só o que os cartões do desafio não mostram (o que pesou na partida,
+ * partidas parecidas, a dica, quando a escolha foi feita e o que foi comprado). A comparação
+ * completa fica no modo Analisar decisão, para não repetir os mesmos itens. */
+function WhyPanel({ attempt }: { attempt: LearningAttempt }) {
+  const name = useItemName();
+  const comparison = attempt.comparison;
+  const candidates = comparison?.candidates ?? [];
+  const best = attempt.options.find((option) => option.itemId === attempt.verdict?.bestItemId) ?? candidates[0];
+  const historical = attempt.historicalItemId;
+  const historicalItem = historical != null
+    ? attempt.options.find((option) => option.itemId === historical) ?? candidates.find((candidate) => candidate.itemId === historical) ?? { itemId: historical }
+    : null;
+  const reasons = !comparison?.late ? (candidates.find((candidate) => candidate.itemId === best?.itemId)?.explanations ?? []) : [];
+  return (
+    <div className="learn-why">
+      <CommitmentNote commitment={attempt.commitment} />
+      {historicalItem ? (
+        <p className="learn-why__bought">
+          <span className="learn-why__bought-icon"><ItemIcon itemId={historicalItem.itemId} /></span>
+          <span>
+            Na partida, a compra foi <strong>{name(historicalItem)}</strong>. Não é um gabarito: é só o que aconteceu.
+          </span>
+        </p>
+      ) : null}
+      {comparison?.late && candidates.length > 0 ? <LateExplanation analysisId={comparison.analysisId} /> : null}
+      {reasons.length > 0 && best ? (
+        <section className="learn-why__reasons" aria-labelledby="learn-why-reasons">
+          <h5 id="learn-why-reasons">Por que {name(best)}</h5>
+          <ul>
+            {reasons.map((reason) => <li key={reason.text}>{reason.text}</li>)}
+          </ul>
+        </section>
+      ) : null}
+      <ReviewerFeedback attempt={attempt} />
+    </div>
+  );
+}
 
 /**
- * "Continue aprendendo" (06/12/2026): depois da análise, as atividades ficam em abas em vez
- * de formulários empilhados (referências: a tela de fim de lição do Duolingo, que mostra o XP e o
- * próximo passo, e o aprender mexendo do Brilliant). Uma atividade por vez; a aba diz quanto vale
- * e marca quando foi feita. Os painéis ficam montados (texto digitado não se perde ao trocar).
- * Abas no padrão WAI-ARIA: setas e Home/End trocam, só a aba ativa entra no Tab.
+ * "Continue aprendendo" em modal (06/12/2026): abre a partir do veredito, sem empilhar a
+ * página. `<dialog>` nativo: prende o foco, Esc fecha, o fundo fica inerte; no celular vira uma
+ * folha que sobe de baixo. Fechar só esconde: o texto da reflexão não se perde. Duas abas
+ * (WAI-ARIA, setas e Home/End): entender a resposta e refletir (+15 XP).
  */
-export function LearnHub({
+export function LearnDialog({
   attempt,
-  decisionId,
+  open,
+  onClose,
   onSaved,
+  returnFocus,
 }: {
   attempt: LearningAttempt;
-  decisionId: string;
+  open: boolean;
+  onClose: () => void;
   onSaved: (attempt: LearningAttempt) => void;
+  returnFocus: RefObject<HTMLElement | null>;
 }) {
-  const hasScenario = (attempt.comparison?.candidates ?? []).length > 0;
-  const [simulated, setSimulated] = useState(false);
-  const tabs: { id: Tab; label: string; icon: GameIconName; badge: string; reward: boolean; done: boolean }[] = [
-    { id: "reflect", label: "Refletir", icon: "book", badge: "+15 XP", reward: true, done: Boolean(attempt.reflection) },
-    ...(hasScenario
-      ? [{ id: "scenario" as const, label: "E se o ouro fosse outro?", icon: "coin" as const, badge: "Explorar", reward: false, done: simulated }]
-      : []),
-  ];
-  const [current, setCurrent] = useState<Tab>("reflect");
+  const dialog = useRef<HTMLDialogElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [current, setCurrent] = useState<Tab>("why");
+  // A explicação busca dados ao montar: monta na primeira abertura e fica (reabrir não refaz).
+  const [seen, setSeen] = useState(false);
+  const tabs: { id: Tab; label: string; icon: GameIconName; badge: string | null; done: boolean }[] = [
+    { id: "why", label: "Entender a resposta", icon: "info", badge: null, done: false },
+    { id: "reflect", label: "Refletir", icon: "book", badge: "+15 XP", done: Boolean(attempt.reflection) },
+  ];
+
+  useEffect(() => {
+    const node = dialog.current;
+    if (!node) return;
+    if (open && !node.open) {
+      setSeen(true);
+      node.showModal();
+      title.current?.focus();
+    } else if (!open && node.open) {
+      node.close();
+    }
+  }, [open]);
+
+  // Fecha o <dialog> primeiro (o fundo deixa de ser inerte) e só então, no evento "close",
+  // avisa a tela e devolve o foco ao botão: vale para Esc, fundo, X e "Voltar ao desafio".
+  const close = () => dialog.current?.close();
+
   const move = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const last = tabs.length - 1;
     const next =
@@ -45,23 +105,32 @@ export function LearnHub({
     setCurrent(tabs[next].id);
     refs.current[tabs[next].id]?.focus();
   };
-  const done = tabs.filter((tab) => tab.done).length;
+
   return (
-    <section className="learn-hub" aria-labelledby="learn-hub-heading">
-      <header className="learn-hub__head">
-        <div>
-          <h4 id="learn-hub-heading" className="learn-hub__title">Continue aprendendo</h4>
-          <p className="learn-hub__sub">Atividades curtas para fixar o que a análise mostrou.</p>
-        </div>
-        <p className="learn-hub__progress" aria-label={`${done} de ${tabs.length} atividades feitas`}>
-          {tabs.map((tab) => (
-            <span key={tab.id} className={tab.done ? "learn-hub__pip is-done" : "learn-hub__pip"} aria-hidden="true" />
-          ))}
-          <span aria-hidden="true">{done}/{tabs.length}</span>
-        </p>
-      </header>
-      {tabs.length > 1 ? (
-        <div className="learn-tabs" role="tablist" aria-label="Atividades depois da análise">
+    <dialog
+      ref={dialog}
+      className="learn-dialog"
+      aria-labelledby="learn-dialog-title"
+      onClose={() => {
+        onClose();
+        returnFocus.current?.focus();
+      }}
+      onClick={(event) => {
+        if (event.target === dialog.current) close(); // clique no fundo escurecido
+      }}
+    >
+      <div className="learn-dialog__sheet">
+        <header className="learn-dialog__head">
+          <span className="learn-dialog__grip" aria-hidden="true" />
+          <div>
+            <h3 id="learn-dialog-title" ref={title} tabIndex={-1} className="learn-dialog__title">Continue aprendendo</h3>
+            <p className="learn-dialog__sub">Entenda a resposta e registre o que você levaria para a próxima partida.</p>
+          </div>
+          <button type="button" className="learn-dialog__close" aria-label="Fechar" onClick={close}>
+            <GameIcon name="close" size={18} />
+          </button>
+        </header>
+        <div className="learn-tabs" role="tablist" aria-label="Atividades depois do veredito">
           {tabs.map((tab, index) => {
             const selected = tab.id === current;
             return (
@@ -80,28 +149,27 @@ export function LearnHub({
               >
                 <GameIcon name={tab.icon} size={16} />
                 <span className="learn-tabs__label">{tab.label}</span>
-                <span className={tab.done ? "learn-tabs__badge is-done" : tab.reward ? "learn-tabs__badge" : "learn-tabs__badge is-neutral"}>
-                  {tab.done ? <><GameIcon name="check" size={12} /> Feita</> : tab.badge}
-                </span>
+                {tab.done ? (
+                  <span className="learn-tabs__badge is-done"><GameIcon name="check" size={12} /> Feita</span>
+                ) : tab.badge ? (
+                  <span className="learn-tabs__badge">{tab.badge}</span>
+                ) : null}
               </button>
             );
           })}
         </div>
-      ) : null}
-      <div
-        role={tabs.length > 1 ? "tabpanel" : undefined}
-        id="learn-panel-reflect"
-        aria-labelledby={tabs.length > 1 ? "learn-tab-reflect" : undefined}
-        hidden={current !== "reflect"}
-        className="learn-hub__panel"
-      >
-        <Reflection attempt={attempt} onSaved={onSaved} compact />
-      </div>
-      {hasScenario ? (
-        <div role="tabpanel" id="learn-panel-scenario" aria-labelledby="learn-tab-scenario" hidden={current !== "scenario"} className="learn-hub__panel">
-          <Scenario decisionId={decisionId} comparison={attempt.comparison ?? null} compact onSimulated={() => setSimulated(true)} />
+        <div className="learn-dialog__body">
+          <div role="tabpanel" id="learn-panel-why" aria-labelledby="learn-tab-why" hidden={current !== "why"} className="learn-hub__panel">
+            {seen ? <WhyPanel attempt={attempt} /> : null}
+          </div>
+          <div role="tabpanel" id="learn-panel-reflect" aria-labelledby="learn-tab-reflect" hidden={current !== "reflect"} className="learn-hub__panel">
+            <Reflection attempt={attempt} onSaved={onSaved} compact />
+          </div>
         </div>
-      ) : null}
-    </section>
+        <footer className="learn-dialog__foot">
+          <button type="button" className="button button--secondary" onClick={close}>Voltar ao desafio</button>
+        </footer>
+      </div>
+    </dialog>
   );
 }

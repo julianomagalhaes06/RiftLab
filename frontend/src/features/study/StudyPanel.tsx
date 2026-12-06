@@ -8,7 +8,6 @@ import {
   type ObjectivePriority,
 } from "../../shared/api/client";
 import { ErrorNotice } from "../../shared/ui/ErrorNotice";
-import { ReviewerFeedback } from "../reports/AfterComparison";
 import { AssistantDock } from "../assistant/AssistantDock";
 import { OBJECTIVES, objectiveLabel, objectiveOrigin } from "../objectives/objectiveText";
 import { GlossaryDisclosure, GlossaryTerms } from "../review/components/GlossaryDisclosure";
@@ -18,7 +17,7 @@ import "../review/review.css";
 import { GameIcon } from "../../shared/ui/GameIcon";
 import { CommitmentNote, LateChance, LateExplanation } from "./LateInsight";
 import { PracticeHints } from "./PracticeHints";
-import { LearnHub } from "./LearnHub";
+import { LearnDialog } from "./LearnHub";
 import { lateRole, lateSummaryText } from "./lateText";
 
 /**
@@ -436,7 +435,7 @@ function Verdict({ attempt, name, headingRef }: {
   );
 }
 
-export function StudyPanel({ decisionId }: { decisionId: string }) {
+export function StudyPanel({ decisionId, onOpenAnalysis }: { decisionId: string; onOpenAnalysis?: () => void }) {
   const name = useItemName();
   const [priority, setPriority] = useState<ObjectivePriority | null>(null);
   const [transfer, setTransfer] = useState(false);
@@ -450,9 +449,9 @@ export function StudyPanel({ decisionId }: { decisionId: string }) {
   const choiceLegend = useRef<HTMLLegendElement>(null);
   const hintList = useRef<HTMLUListElement>(null);
   const verdictHeading = useRef<HTMLHeadingElement>(null);
-  const revealButton = useRef<HTMLButtonElement>(null);
-  const comparisonHeading = useRef<HTMLHeadingElement>(null);
+  const learnButton = useRef<HTMLButtonElement>(null);
   const previous = useRef<LearningAttempt | null>(null);
+  const [learnOpen, setLearnOpen] = useState(false);
 
   useEffect(() => {
     const before = previous.current;
@@ -462,12 +461,10 @@ export function StudyPanel({ decisionId }: { decisionId: string }) {
     }
     if (before === null || before.attemptId !== attempt.attemptId) {
       choiceLegend.current?.focus();
-    } else if (attempt.status === "REVEALED" && before.status !== "REVEALED") {
-      comparisonHeading.current?.focus();
     } else if (attempt.hintLevel > before.hintLevel) {
       hintList.current?.focus();
     } else if (attempt.status === "ANSWERED" && before.status === "OPEN") {
-      (verdictHeading.current ?? revealButton.current)?.focus();
+      (verdictHeading.current ?? learnButton.current)?.focus();
     }
   }, [attempt]);
 
@@ -483,7 +480,26 @@ export function StudyPanel({ decisionId }: { decisionId: string }) {
     }
   }
 
+  /** Abre "Continue aprendendo": na primeira vez revela a análise (registra a revelação). */
+  async function openLearn() {
+    if (attempt === null) return;
+    if (attempt.status !== "REVEALED") {
+      setBusy(true);
+      setError(null);
+      try {
+        setAttempt(await api.revealAttempt(attempt.attemptId));
+      } catch (caught) {
+        setError(caught);
+        return;
+      } finally {
+        setBusy(false);
+      }
+    }
+    setLearnOpen(true);
+  }
+
   function start(next: ObjectivePriority) {
+    setLearnOpen(false);
     setPriority(next);
     setChoice(null);
     setRationale("");
@@ -588,7 +604,7 @@ export function StudyPanel({ decisionId }: { decisionId: string }) {
         </div>
       ) : null}
       {attempt !== null && answered ? <Verdict attempt={attempt} name={name} headingRef={verdictHeading} /> : null}
-      {attempt !== null && attempt.options.length > 0 && !revealed ? (
+      {attempt !== null && attempt.options.length > 0 ? (
         <div className="actions practice-actions">
           {!answered ? (
             <button
@@ -608,20 +624,28 @@ export function StudyPanel({ decisionId }: { decisionId: string }) {
               Confirmar escolha
             </button>
           ) : (
-            <button ref={revealButton} type="button" className="button" disabled={busy} onClick={() => run(() => api.revealAttempt(attempt.attemptId))}>
-              Ver a análise completa
-            </button>
+            <>
+              <button ref={learnButton} type="button" className="button" disabled={busy} onClick={() => void openLearn()}>
+                <GameIcon name="book" size={16} /> Continuar aprendendo
+              </button>
+              {onOpenAnalysis ? (
+                <button type="button" className="practice-actions__link" onClick={onOpenAnalysis}>
+                  Ver a análise completa
+                </button>
+              ) : null}
+            </>
           )}
           {!answered && choice === null ? <p className="practice-actions__note">Escolha um item ou "Não sei" para confirmar.</p> : null}
           {answered ? <p className="practice-actions__note">Ou escolha outro objetivo acima para um desafio novo.</p> : null}
         </div>
       ) : null}
       {error ? <ErrorNotice error={error} /> : null}
-      {attempt !== null && revealed ? <>
-        <Comparison comparison={attempt.comparison ?? null} selectedItemId={attempt.selectedItemId} historicalItemId={attempt.historicalItemId} headingRef={comparisonHeading} commitment={attempt.commitment} terms={attempt.mode !== "TRANSFER"} />
-        <LearnHub attempt={attempt} decisionId={decisionId} onSaved={setAttempt} />
-        <ReviewerFeedback attempt={attempt} />
-      </> : null}
+      {/* Sem a comparação inteira aqui: os cartões e o veredito já mostram nota, chance e
+          atributos. O "porquê" e a reflexão ficam no modal; a comparação completa, no modo
+          Analisar decisão. */}
+      {attempt !== null && revealed ? (
+        <LearnDialog attempt={attempt} open={learnOpen} onClose={() => setLearnOpen(false)} onSaved={setAttempt} returnFocus={learnButton} />
+      ) : null}
       {/* Assistente só depois de revelar: perguntar antes entregaria a resposta do exercício. */}
       {attempt !== null && revealed && attempt.comparison && (attempt.comparison.candidates ?? []).length > 0 ? (
         <AssistantDock

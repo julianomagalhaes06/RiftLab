@@ -72,29 +72,29 @@ test("desafio: objetivo → escolha → veredito → análise → reflexão → 
   await expect(page.getByText("+15 XP pela melhor escolha")).toBeVisible();
   await expect(page.getByText("Sua escolha", { exact: true })).toBeVisible();
   await page.screenshot({ path: `${evidence}/desafio-veredito-1280.png`, fullPage: true });
-  await page.getByRole("button", { name: "Ver a análise completa" }).click();
-  await expect(page.getByRole("heading", { name: "Comparação" })).toBeFocused();
-  await expect(page.getByText("Objetivo: Sobrevivência", { exact: true })).toBeVisible();
-  await expect(page.locator(".comparison-list .tag-chosen")).toBeVisible();
-  await expect(page.getByText(/comprado na partida/)).toBeVisible();
-  await expect(page.getByText(/não é um gabarito/)).toBeVisible();
-  await page.screenshot({ path: `${evidence}/comparacao-1280.png`, fullPage: true });
-
-  // Continue aprendendo: uma atividade por vez, em abas; a reflexão vem primeiro.
-  const hub = page.locator(".learn-hub");
-  await expect(page.getByRole("tab", { name: /Refletir/ })).toHaveAttribute("aria-selected", "true");
-  await page.getByRole("button", { name: "Com menos ouro, eu…" }).click();
-  await expect(page.getByLabel(/O que mudaria na sua escolha/)).toBeFocused();
-  await hub.screenshot({ path: `${evidence}/aprender-reflexao-1280.png`, animations: "disabled" });
-  await page.getByLabel(/O que mudaria na sua escolha/).fill("Com mais magos eu iria de resistência mágica");
-  await page.getByRole("button", { name: "Registrar reflexão" }).click();
-  await expect(page.getByText(/Sua reflexão registrada/)).toBeFocused();
-  await expect(page.getByRole("tab", { name: /Refletir/ })).toContainText("Feita");
-  await page.getByRole("tab", { name: /E se o ouro fosse outro\?/ }).click();
-  await page.getByRole("group", { name: /Atalhos/ }).getByRole("button").first().click();
-  await page.getByRole("button", { name: "Simular cenário" }).click();
-  await expect(page.getByText(/^Cenário com \d+ de ouro$/)).toBeVisible();
-  await hub.screenshot({ path: `${evidence}/aprender-cenario-1280.png`, animations: "disabled" });
+  // Continue aprendendo em modal: sem repetir a comparação; entender a resposta e refletir.
+  await page.getByRole("button", { name: "Continuar aprendendo" }).click();
+  const learn = page.getByRole("dialog", { name: "Continue aprendendo" });
+  await expect(learn).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Continue aprendendo" })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Comparação" })).toHaveCount(0);
+  await expect(learn.getByText(/Na partida, a compra foi/)).toBeVisible();
+  await expect(learn.getByText(/Não é um gabarito/)).toBeVisible();
+  await expect(learn.getByRole("tab", { name: /ouro/ })).toHaveCount(0);
+  await learn.screenshot({ path: `${evidence}/aprender-modal-entender-1280.png`, animations: "disabled" });
+  await page.screenshot({ path: `${evidence}/aprender-modal-1280.png`, animations: "disabled" });
+  await learn.getByRole("tab", { name: /Refletir/ }).click();
+  await learn.getByRole("button", { name: "Com menos ouro, eu…" }).click();
+  await expect(learn.getByLabel(/O que mudaria na sua escolha/)).toBeFocused();
+  await learn.screenshot({ path: `${evidence}/aprender-modal-refletir-1280.png`, animations: "disabled" });
+  await learn.getByLabel(/O que mudaria na sua escolha/).fill("Com mais magos eu iria de resistência mágica");
+  await learn.getByRole("button", { name: "Registrar reflexão" }).click();
+  await expect(learn.getByText(/Sua reflexão registrada/)).toBeFocused();
+  await expect(learn.getByRole("tab", { name: /Refletir/ })).toContainText("Feita");
+  // Esc fecha e devolve o foco ao botão, que reabre o mesmo modal.
+  await page.keyboard.press("Escape");
+  await expect(learn).toBeHidden();
+  await expect(page.getByRole("button", { name: "Continuar aprendendo" })).toBeFocused();
 
   // Downloads crus saíram da decisão (05/12/2026); o relatório segue na API (real-stack cobre).
   await expect(page.getByRole("link", { name: /Baixar (HTML|JSON)/ })).toHaveCount(0);
@@ -124,11 +124,12 @@ test("erro ao revelar: mensagem acessível e nova tentativa", async ({ page }) =
   await page.getByRole("radio", { name: "Não sei" }).check();
   await page.getByRole("button", { name: "Confirmar escolha" }).click();
   await expect(page.getByRole("heading", { name: "Sem resposta desta vez" })).toBeVisible();
-  await page.getByRole("button", { name: "Ver a análise completa" }).click();
+  await page.getByRole("button", { name: "Continuar aprendendo" }).click();
   const alert = page.getByRole("alert");
   await expect(alert).toBeVisible();
   await expect(alert).not.toContainText("detalhe-do-servidor-que-nao-pode-aparecer");
-  await expect(page.getByRole("button", { name: "Ver a análise completa" })).toBeEnabled();
+  await expect(page.getByRole("dialog", { name: "Continue aprendendo" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Continuar aprendendo" })).toBeEnabled();
   expect(reveals).toBe(1);
 });
 
@@ -156,16 +157,22 @@ test("360 px: desafio, veredito, análise e assistente sem rolagem horizontal", 
   await expect(page.getByText(/Terceiro Composto Sintético aparece em 6% das partidas parecidas; Item Composto Sintético, em 19%\./)).toBeVisible();
   await noHorizontalScroll(page);
   await page.screenshot({ path: `${evidence}/desafio-veredito-360.png`, fullPage: true });
-  await page.getByRole("button", { name: "Ver a análise completa" }).click();
-  await expect(page.getByRole("heading", { name: "Comparação" })).toBeVisible();
+  await page.getByRole("button", { name: "Continuar aprendendo" }).click();
+  const sheet = page.getByRole("dialog", { name: "Continue aprendendo" });
+  await expect(sheet).toBeVisible();
+  // No celular, folha que sobe de baixo: ocupa a largura e encosta no fim da tela.
+  await expect
+    .poll(async () => {
+      const box = await sheet.boundingBox();
+      return box ? [Math.round(box.width), Math.round(box.y + box.height)] : null;
+    })
+    .toEqual([360, 780]);
+  await page.screenshot({ path: `${evidence}/aprender-modal-360.png`, animations: "disabled" });
+  await sheet.getByRole("tab", { name: /Refletir/ }).click();
+  await page.screenshot({ path: `${evidence}/aprender-modal-refletir-360.png`, animations: "disabled" });
+  await sheet.getByRole("button", { name: "Voltar ao desafio" }).click();
+  await expect(sheet).toBeHidden();
   await noHorizontalScroll(page);
-  await page.locator(".learn-hub").screenshot({ path: `${evidence}/aprender-reflexao-360.png`, animations: "disabled" });
-  await page.getByRole("tab", { name: /E se o ouro fosse outro\?/ }).click();
-  await page.getByRole("group", { name: /Atalhos/ }).getByRole("button").first().click();
-  await page.getByRole("button", { name: "Simular cenário" }).click();
-  await expect(page.getByText(/^Cenário com \d+ de ouro$/)).toBeVisible();
-  await noHorizontalScroll(page);
-  await page.locator(".learn-hub").screenshot({ path: `${evidence}/aprender-cenario-360.png`, animations: "disabled" });
 
   // O objetivo por texto fica no assistente, depois de revelar.
   await page.getByRole("button", { name: "Abrir assistente" }).click();
@@ -202,12 +209,14 @@ test("teclado: objetivo → escolher → confirmar → veredito → análise, co
   await expectFocusVisible(page);
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Melhor escolha!" })).toBeFocused();
-  await tabTo(page, "Ver a análise completa");
+  await tabTo(page, "Continuar aprendendo");
   await expectFocusVisible(page);
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { name: "Comparação" })).toBeFocused();
-  await tabTo(page, /^Como ler esta comparação$/);
+  await expect(page.getByRole("heading", { name: "Continue aprendendo" })).toBeFocused();
+  await page.keyboard.press("Tab");
   await expectFocusVisible(page);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Continuar aprendendo" })).toBeFocused();
 });
 
 for (const width of [1280, 360]) {
@@ -239,10 +248,11 @@ for (const width of [1280, 360]) {
     await page.getByRole("button", { name: "Sobrevivência", exact: true }).click();
     await page.getByRole("radio", { name: "Item Composto Sintético" }).check();
     await page.getByRole("button", { name: "Confirmar escolha" }).click();
-    await page.getByRole("button", { name: "Ver a análise completa" }).click();
-    await expect(page.getByText("Objetivo: Sobrevivência", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Continuar aprendendo" }).click();
+    await expect(page.getByRole("dialog", { name: "Continue aprendendo" })).toBeVisible();
+    await page.screenshot({ path: `${evidence}/jornada-aprender-${width}.png` });
+    await page.keyboard.press("Escape");
     await noHorizontalScroll(page);
-    await page.screenshot({ path: `${evidence}/jornada-comparacao-${width}.png`, fullPage: true });
 
     // Sem pistas numa decisão diferente
     await page.goBack();
@@ -254,8 +264,9 @@ for (const width of [1280, 360]) {
     await page.getByRole("radio", { name: "Outro Composto Sintético" }).check();
     await page.getByRole("button", { name: "Confirmar escolha" }).click();
     await expect(page.getByRole("heading", { name: "Boa escolha, mas havia uma melhor" })).toBeVisible();
-    await page.getByRole("button", { name: "Ver a análise completa" }).click();
-    await expect(page.getByRole("heading", { name: "Comparação" })).toBeVisible();
+    await page.getByRole("button", { name: "Continuar aprendendo" }).click();
+    await expect(page.getByRole("dialog", { name: "Continue aprendendo" })).toBeVisible();
+    await page.keyboard.press("Escape");
     await noHorizontalScroll(page);
     await page.screenshot({ path: `${evidence}/jornada-transferencia-${width}.png`, fullPage: true });
 

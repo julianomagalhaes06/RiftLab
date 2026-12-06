@@ -120,19 +120,36 @@ test.describe("Demonstração ponta a ponta na stack real", () => {
     await page.getByRole("button", { name: "Confirmar escolha" }).click();
     // Veredito antes da análise: a nota da escolha e qual era a melhor.
     await expect(page.locator(".practice-verdict h4")).toBeVisible();
+    // "Continuar aprendendo" (06/12/2026): revela e abre o modal; a comparação inteira não volta
+    // no desafio (fica em "Ver a análise completa").
     const [revealResponse] = await Promise.all([
       page.waitForResponse((response) => /\/learning-attempts\/[^/]+\/reveal$/.test(new URL(response.url()).pathname)),
-      page.getByRole("button", { name: "Ver a análise completa" }).click(),
+      page.getByRole("button", { name: "Continuar aprendendo" }).click(),
     ]);
     const revealed = (await revealResponse.json()) as { analysisId: string; attemptId: string };
-    await expect(page.getByRole("heading", { name: "Comparação" })).toBeVisible();
-    await expect(page.getByText(/faltam 150 de ouro/)).toBeVisible();
-    await expect(page.getByText(/comprado na partida/)).toBeVisible();
-    await expect(page.locator(".comparison-list .tag-chosen")).toBeVisible();
-    await expect(page.getByText("Objetivo: Sobrevivência", { exact: true })).toBeVisible();
+    const learn = page.getByRole("dialog", { name: "Continue aprendendo" });
+    await expect(learn).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Comparação" })).toHaveCount(0);
+    await expect(learn.getByText(/Na partida, a compra foi/)).toBeVisible();
+
+    // Reflexão e julgamento (CC-505) no modal: o HTML baixado abre sem rede e escapa texto
+    const hostile = '<img src=x onerror="alert(1)">';
+    await learn.getByRole("tab", { name: /Refletir/ }).click();
+    await learn.getByLabel(/O que mudaria na sua escolha/).fill(`Com mais magos ${hostile}`);
+    await learn.getByRole("button", { name: "Registrar reflexão" }).click();
+    await expect(learn.getByText(/Sua reflexão registrada/)).toBeVisible();
+    await learn.getByRole("tab", { name: /Entender a resposta/ }).click();
+    await learn.getByText("Avaliação de revisor (opcional)").click();
+    await learn.getByLabel("Nota").selectOption("abstain");
+    await learn.getByLabel("Motivo").fill("sem rubrica suficiente para este caso");
+    await learn.getByLabel("Pseudônimo do revisor").fill("revisor-e2e");
+    await learn.getByRole("button", { name: "Registrar julgamento" }).click();
+    await expect(learn.getByText(/abstenção \(revisor [0-9a-f]{12}\)/)).toBeVisible();
+    await learn.getByRole("button", { name: "Voltar ao desafio" }).click();
+    await expect(learn).toBeHidden();
 
     // Assistente (05/12/2026, substitui o "Reanalisar"): texto ambíguo não muda nada; a opção
-    // direta mostra no chat a ordem com outro objetivo, sem trocar a comparação revelada.
+    // direta mostra no chat a ordem com outro objetivo, sem trocar o desafio respondido.
     await page.getByRole("button", { name: "Abrir assistente" }).click();
     const assistant = page.getByRole("dialog", { name: "Assistente" });
     await assistant.getByLabel("Mensagem para o assistente").fill("quero dano e vida");
@@ -142,19 +159,7 @@ test.describe("Demonstração ponta a ponta na stack real", () => {
     await expect(assistant.getByText(/Com o objetivo Dano, a ordem seria: 1\./)).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(assistant).toHaveCount(0);
-    await expect(page.getByText("Objetivo: Sobrevivência", { exact: true })).toBeVisible();
-
-    // Reflexão, julgamento e relatório (CC-505): o HTML baixado abre sem rede e escapa texto
-    const hostile = '<img src=x onerror="alert(1)">';
-    await page.getByLabel(/O que mudaria na sua escolha/).fill(`Com mais magos ${hostile}`);
-    await page.getByRole("button", { name: "Registrar reflexão" }).click();
-    await expect(page.getByText(/Sua reflexão registrada/)).toBeVisible();
-    await page.getByText("Avaliação de revisor (opcional)").click();
-    await page.getByLabel("Nota").selectOption("abstain");
-    await page.getByLabel("Motivo").fill("sem rubrica suficiente para este caso");
-    await page.getByLabel("Pseudônimo do revisor").fill("revisor-e2e");
-    await page.getByRole("button", { name: "Registrar julgamento" }).click();
-    await expect(page.getByText(/abstenção \(revisor [0-9a-f]{12}\)/)).toBeVisible();
+    await expect(page.locator(".practice-verdict h4")).toBeVisible();
     // O botão de download saiu da decisão (05/12/2026); o relatório segue na API e em "Ver relatório".
     const report = await page.request.get(`/api/v1/analyses/${revealed.analysisId}/report?format=html&attemptId=${revealed.attemptId}`);
     expect(report.ok()).toBe(true);
@@ -169,6 +174,12 @@ test.describe("Demonstração ponta a ponta na stack real", () => {
     await reportPage.setContent(reportHtml);
     await expect(reportPage.getByRole("heading", { name: "Relatório de análise de compra" })).toBeVisible();
     await reportPage.close();
+
+    // A comparação completa fica no modo Analisar decisão, a um clique do veredito.
+    await page.getByRole("button", { name: "Ver a análise completa" }).click();
+    await expect(page.getByRole("heading", { name: "Comparação" })).toBeVisible();
+    await expect(page.getByText(/faltam 150 de ouro/)).toBeVisible();
+    await expect(page.getByText(/comprado na partida/)).toBeVisible();
     const detailUrl = page.url();
 
     // Retomada por URL: recarregar o detalhe e abrir o deep link da partida

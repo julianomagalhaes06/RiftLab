@@ -84,8 +84,10 @@ function revealed(kind: "OWN" | "INHERITED" | "UNAVAILABLE") {
 test("origens OWN, INHERITED e indisponível permanecem claras em 360 e 1280 px", async ({ page }) => {
   await page.route("https://**/*", (route) => route.abort());
   let activeKind: "OWN" | "INHERITED" | "UNAVAILABLE" = "OWN";
-  const calls = await mockApi(page, {
+  await mockApi(page, {
     "POST /api/v1/learning-attempts/:id/reveal": () => ok(revealed(activeKind)),
+    // A comparação inteira fica no modo Analisar decisão (06/12/2026), que pede a análise direto.
+    "POST /api/v1/analyses": () => ok(comparison(activeKind), 201),
   });
   for (const width of [360, 1280]) {
     await page.setViewportSize({ width, height: 900 });
@@ -95,8 +97,9 @@ test("origens OWN, INHERITED e indisponível permanecem claras em 360 e 1280 px"
       await page.getByRole("button", { name: "Equilibrado", exact: true }).click();
       await page.getByRole("radio", { name: "Item Composto Sintético" }).check();
       await page.getByRole("button", { name: "Confirmar escolha" }).click();
+      // "Ver a análise completa" leva ao modo Analisar decisão, onde fica a comparação inteira.
       await page.getByRole("button", { name: "Ver a análise completa" }).click();
-      expect(calls.count("POST /api/v1/learning-attempts/:id/reveal")).toBeGreaterThan(0);
+      await expect(page.getByRole("heading", { name: "Comparação", exact: true })).toBeVisible();
       // A origem da referência, o critério e os motivos técnicos ficam no "Como ler".
       await page.getByText("Como ler esta comparação", { exact: true }).click();
       const source = page.getByTestId("reference-source");

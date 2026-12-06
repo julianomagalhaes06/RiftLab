@@ -118,7 +118,7 @@ export function DecisionExperience({ decisionId }: { decisionId: string }) {
           Pular para a análise
         </a>
       </p>
-      <StudyPanel key={decisionId} decisionId={decisionId} />
+      <StudyPanel key={decisionId} decisionId={decisionId} onOpenAnalysis={() => navigate(`/decisions/${decisionId}?mode=analysis`)} />
     </> : <DirectAnalysis decisionId={decisionId} />}
   </>;
 }

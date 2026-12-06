@@ -1,7 +1,10 @@
+import { createRef } from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMockApi, json, type MockApi } from "../../test/mockApi";
-import { StudyPanel } from "./StudyPanel";
+import type { AnalysisResult } from "../../shared/api/client";
+import { Comparison, StudyPanel } from "./StudyPanel";
+import { Scenario } from "./ScenarioExplorer";
 
 const ATTEMPT = "11111111-1111-4111-8111-111111111111";
 const DECISION = "22222222-2222-4222-8222-222222222222";
@@ -60,11 +63,11 @@ beforeEach(() => {
 
 /** O desafio só abre a análise depois de responder: "Não sei" e confirmar, se ainda aberto. */
 async function reveal() {
-  if (!screen.queryByRole("button", { name: "Ver a análise completa" })) {
+  if (!screen.queryByRole("button", { name: "Continuar aprendendo" })) {
     fireEvent.click(screen.getByLabelText("Não sei"));
     fireEvent.click(screen.getByRole("button", { name: "Confirmar escolha" }));
   }
-  fireEvent.click(await screen.findByRole("button", { name: "Ver a análise completa" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Continuar aprendendo" }));
 }
 
 describe("StudyPanel: pistas visuais", () => {
@@ -159,41 +162,52 @@ describe("StudyPanel: escolha guiada", () => {
   });
 });
 
-describe("StudyPanel: continue aprendendo", () => {
-  it("abas com teclado, começos de frase na reflexão e marca de feita", async () => {
+describe("StudyPanel: continue aprendendo em modal", () => {
+  it("abre do veredito, sem repetir a comparação; abas com teclado, reflexão e foco de volta ao fechar", async () => {
     mock.on("POST", /^\/api\/v1\/learning-attempts$/, () => json(201, attempt()));
     mock.on("POST", /\/reveal$/, () => json(200, attempt({ status: "REVEALED", analysisId: COMPARISON.analysisId, comparison: COMPARISON, historicalItemId: 3031 })));
-    mock.on("POST", /\/reflection$/, () => json(200, attempt({ status: "REVEALED", analysisId: COMPARISON.analysisId, comparison: COMPARISON, reflection: "Com menos ouro, eu iria de Thornmail" })));
-    render(<StudyPanel decisionId={DECISION} />);
+    mock.on("POST", /\/reflection$/, () => json(200, attempt({ status: "REVEALED", analysisId: COMPARISON.analysisId, comparison: COMPARISON, historicalItemId: 3031, reflection: "Com menos ouro, eu iria de Thornmail" })));
+    const openAnalysis = vi.fn();
+    render(<StudyPanel decisionId={DECISION} onOpenAnalysis={openAnalysis} />);
     fireEvent.click(screen.getByRole("button", { name: "Equilibrado" }));
     await screen.findByText("Thornmail");
     await reveal();
 
-    const reflect = await screen.findByRole("tab", { name: /Refletir/ });
-    const scenario = screen.getByRole("tab", { name: /E se o ouro fosse outro\?/ });
-    expect(reflect).toHaveAttribute("aria-selected", "true");
-    expect(reflect).toHaveTextContent("+15 XP");
-    // Uma atividade por vez: o cenário está montado, mas escondido.
-    expect(screen.getByRole("tabpanel", { name: /Refletir/ })).toBeVisible();
-    expect(screen.getByLabelText("Ouro")).not.toBeVisible();
+    const dialog = await screen.findByRole("dialog", { name: "Continue aprendendo" });
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Continue aprendendo" })).toHaveFocus());
+    // A comparação inteira não volta no desafio; o que foi comprado aparece numa linha.
+    expect(screen.queryByRole("heading", { name: "Comparação" })).toBeNull();
+    expect(within(dialog).getByText(/Na partida, a compra foi/)).toHaveTextContent("Infinity Edge");
+    // Sem cenário de ouro no desafio: só entender e refletir.
+    expect(within(dialog).queryByRole("tab", { name: /ouro/ })).toBeNull();
 
-    fireEvent.keyDown(reflect, { key: "ArrowRight" });
-    expect(scenario).toHaveAttribute("aria-selected", "true");
-    expect(scenario).toHaveFocus();
-    expect(screen.getByLabelText("Ouro")).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: /Thornmail · 1200/ }));
-    expect(screen.getByLabelText("Ouro")).toHaveValue("1200");
-    fireEvent.keyDown(scenario, { key: "Home" });
+    const why = within(dialog).getByRole("tab", { name: /Entender a resposta/ });
+    const reflect = within(dialog).getByRole("tab", { name: /Refletir/ });
+    expect(why).toHaveAttribute("aria-selected", "true");
+    expect(reflect).toHaveTextContent("+15 XP");
+    fireEvent.keyDown(why, { key: "ArrowRight" });
+    expect(reflect).toHaveAttribute("aria-selected", "true");
     expect(reflect).toHaveFocus();
 
-    fireEvent.click(screen.getByRole("button", { name: "Com menos ouro, eu…" }));
-    const box = screen.getByLabelText(/O que mudaria na sua escolha/);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Com menos ouro, eu…" }));
+    const box = within(dialog).getByLabelText(/O que mudaria na sua escolha/);
     expect(box).toHaveValue("Com menos ouro, eu…");
     fireEvent.change(box, { target: { value: "Com menos ouro, eu iria de Thornmail" } });
-    fireEvent.click(screen.getByRole("button", { name: "Registrar reflexão" }));
-    await screen.findByText(/Sua reflexão registrada/);
-    expect(screen.getByRole("tab", { name: /Refletir/ })).toHaveTextContent("Feita");
-    expect(screen.getByText("+15 XP pela reflexão")).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Registrar reflexão" }));
+    await within(dialog).findByText(/Sua reflexão registrada/);
+    expect(reflect).toHaveTextContent("Feita");
+
+    // Fechar devolve o foco ao botão, que reabre sem revelar de novo.
+    fireEvent.click(within(dialog).getByRole("button", { name: "Voltar ao desafio" }));
+    const again = screen.getByRole("button", { name: "Continuar aprendendo" });
+    expect(again).toHaveFocus();
+    expect(screen.queryByRole("dialog", { name: "Continue aprendendo" })).toBeNull();
+    fireEvent.click(again);
+    expect(await screen.findByRole("dialog", { name: "Continue aprendendo" })).toBeInTheDocument();
+    expect(mock.callsTo("POST", /\/reveal$/)).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Ver a análise completa" }));
+    expect(openAnalysis).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -225,25 +239,26 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
     expect(mock.callsTo("POST", /\/answer$/)[0].body).toEqual({ itemId: 3075, skipped: false, rationale: null });
 
     await reveal();
-    await screen.findByRole("heading", { name: "Comparação" });
+    const dialog = await screen.findByRole("dialog", { name: "Continue aprendendo" });
+    expect(within(dialog).getByText(/Na partida, a compra foi/)).toHaveTextContent("Infinity Edge");
+    expect(within(dialog).getByText(/Não é um gabarito/)).toBeInTheDocument();
+    expect(screen.queryByText("candidates.remainingCost")).toBeNull();
+  });
+
+  it("comparação (modo Analisar decisão): sua escolha, compra da partida, objetivo e custo sem código de fonte", () => {
+    render(<Comparison comparison={COMPARISON as AnalysisResult} selectedItemId={3075} historicalItemId={3031} headingRef={createRef()} />);
+    expect(screen.getByRole("heading", { name: "Comparação" })).toBeInTheDocument();
     expect(screen.getByText("sua escolha")).toBeInTheDocument();
     expect(screen.getByText(/comprado na partida/)).toBeInTheDocument();
     expect(screen.getByText(/subiu pelo objetivo/)).toBeInTheDocument();
-    // O custo restante vira a linha discreta do cartão; nenhum código de fonte aparece na tela.
-    expect(screen.getByText(/faltam 1200 de ouro · comprado na partida|faltam 1200 de ouro/)).toBeInTheDocument();
+    expect(screen.getByText(/faltam 1200 de ouro/)).toBeInTheDocument();
     expect(screen.queryByText("candidates.remainingCost")).toBeNull();
     expect(screen.getByText(/não são probabilidades/)).toBeInTheDocument();
   });
 
   it("modelo ativo recusado por hash aparece nas versões usadas", async () => {
     const refused = { ...COMPARISON, versions: { ...COMPARISON.versions, registryVersion: null, registryFallback: "ACTIVE_ARTIFACT_HASH_MISMATCH" } };
-    mock.on("POST", /^\/api\/v1\/learning-attempts$/, () => json(201, attempt()));
-    mock.on("POST", /\/reveal$/, () => json(200, attempt({ status: "REVEALED", analysisId: refused.analysisId, comparison: refused, historicalItemId: 3031 })));
-    render(<StudyPanel decisionId={DECISION} />);
-    fireEvent.click(screen.getByRole("button", { name: "Equilibrado" }));
-    await screen.findByText("Thornmail");
-    await reveal();
-    await screen.findByRole("heading", { name: "Comparação" });
+    render(<Comparison comparison={refused as AnalysisResult} historicalItemId={3031} headingRef={createRef()} />);
     expect(screen.getByText(/versão ativa do registro de modelos foi recusada porque o arquivo não confere com o hash/)).toBeInTheDocument();
   });
   it("identifica a popularidade herdada pela versão e origem recebidas da API", async () => {
@@ -268,14 +283,7 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
         },
       },
     };
-    mock.on("POST", /^\/api\/v1\/learning-attempts$/, () => json(201, attempt()));
-    mock.on("POST", /\/reveal$/, () =>
-      json(200, attempt({ status: "REVEALED", analysisId: inherited.analysisId, comparison: inherited })),
-    );
-    render(<StudyPanel decisionId={DECISION} />);
-    fireEvent.click(screen.getByRole("button", { name: "Equilibrado" }));
-    await screen.findByText("Thornmail");
-    await reveal();
+    render(<Comparison comparison={inherited as AnalysisResult} headingRef={createRef()} />);
     const source = await screen.findByTestId("reference-source");
     expect(source).toHaveTextContent(/patch 16\.19 \(herdada; filtrada pelo catálogo desta decisão\)/);
     // O UUID do catálogo fica na API para auditoria, não na frase para o jogador.
@@ -291,14 +299,7 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
       ...COMPARISON,
       support: { ...COMPARISON.support, level: "LIMITED", reasonCodes: ["RECONSTRUCTION_RULES_INHERITED", "RULES_MEASURED_IN_SOLO_DUO"] },
     };
-    mock.on("POST", /^\/api\/v1\/learning-attempts$/, () => json(201, attempt()));
-    mock.on("POST", /\/reveal$/, () =>
-      json(200, attempt({ status: "REVEALED", analysisId: flex.analysisId, comparison: flex })),
-    );
-    render(<StudyPanel decisionId={DECISION} />);
-    fireEvent.click(screen.getByRole("button", { name: "Equilibrado" }));
-    await screen.findByText("Thornmail");
-    await reveal();
+    render(<Comparison comparison={flex as AnalysisResult} headingRef={createRef()} />);
     expect(await screen.findByText(/foram medidas em Solo\/Duo; o Flex ainda não tem amostra suficiente/)).toBeInTheDocument();
   });
 
@@ -307,14 +308,7 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
       ...COMPARISON,
       support: { ...COMPARISON.support, level: "LIMITED", reasonCodes: ["RULES_CONFIRMED_FOR_MAIN_ITEMS"] },
     };
-    mock.on("POST", /^\/api\/v1\/learning-attempts$/, () => json(201, attempt()));
-    mock.on("POST", /\/reveal$/, () =>
-      json(200, attempt({ status: "REVEALED", analysisId: main.analysisId, comparison: main })),
-    );
-    render(<StudyPanel decisionId={DECISION} />);
-    fireEvent.click(screen.getByRole("button", { name: "Equilibrado" }));
-    await screen.findByText("Thornmail");
-    await reveal();
+    render(<Comparison comparison={main as AnalysisResult} headingRef={createRef()} />);
     expect(await screen.findByText(/confirmadas nos itens principais e seus componentes/)).toBeInTheDocument();
     expect(screen.queryByText(/RULES_CONFIRMED_FOR_MAIN_ITEMS/)).not.toBeInTheDocument();
   });
@@ -338,14 +332,7 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
         },
       },
     };
-    mock.on("POST", /^\/api\/v1\/learning-attempts$/, () => json(201, attempt()));
-    mock.on("POST", /\/reveal$/, () =>
-      json(200, attempt({ status: "REVEALED", analysisId: unavailable.analysisId, comparison: unavailable })),
-    );
-    render(<StudyPanel decisionId={DECISION} />);
-    fireEvent.click(screen.getByRole("button", { name: "Equilibrado" }));
-    await screen.findByText("Thornmail");
-    await reveal();
+    render(<Comparison comparison={unavailable as AnalysisResult} headingRef={createRef()} />);
     expect(await screen.findByTestId("reference-source")).toHaveTextContent(/patch 16\.19/);
     expect(screen.getByLabelText("Motivo da referência indisponível")).toHaveTextContent(
       /não identifica exatamente o catálogo de origem/,
@@ -374,27 +361,19 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
 
   it("menos de três alternativas é dito explicitamente na comparação", async () => {
     const one = { ...COMPARISON, candidates: [COMPARISON.candidates[0]] };
-    mock.on("POST", /^\/api\/v1\/learning-attempts$/, () => json(201, attempt()));
-    mock.on("POST", /\/reveal$/, () => json(200, attempt({ status: "REVEALED", analysisId: one.analysisId, comparison: one, historicalItemId: 3075 })));
-    render(<StudyPanel decisionId={DECISION} />);
-    fireEvent.click(screen.getByRole("button", { name: "Equilibrado" }));
-    await screen.findByText("Thornmail");
-    await reveal();
+    render(<Comparison comparison={one as AnalysisResult} historicalItemId={3075} headingRef={createRef()} />);
     await screen.findByText(/Só 1 alternativa legal/);
   });
 
   it("cenário com ouro informado é separado e rotulado como cenário", async () => {
-    mock.on("POST", /^\/api\/v1\/learning-attempts$/, () => json(201, attempt()));
-    mock.on("POST", /\/reveal$/, () => json(200, attempt({ status: "REVEALED", analysisId: COMPARISON.analysisId, comparison: COMPARISON, historicalItemId: 3031 })));
+    // O cenário saiu do desafio (06/12/2026) e continua no modo Analisar decisão.
     mock.on("POST", /^\/api\/v1\/analyses$/, () =>
       json(201, { ...COMPARISON, candidates: [{ ...COMPARISON.candidates[0], affordability: "WITHIN_USER_BUDGET" }] }),
     );
-    render(<StudyPanel decisionId={DECISION} />);
-    fireEvent.click(screen.getByRole("button", { name: "Equilibrado" }));
-    await screen.findByText("Thornmail");
-    await reveal();
-    fireEvent.click(await screen.findByRole("tab", { name: /E se o ouro fosse outro\?/ }));
-    fireEvent.change(await screen.findByLabelText("Ouro"), { target: { value: "1500" } });
+    render(<Scenario decisionId={DECISION} comparison={COMPARISON as AnalysisResult} />);
+    fireEvent.click(screen.getByRole("button", { name: /Thornmail · 1200/ }));
+    expect(screen.getByLabelText("Ouro")).toHaveValue("1200");
+    fireEvent.change(screen.getByLabelText("Ouro"), { target: { value: "1500" } });
     fireEvent.click(screen.getByRole("button", { name: "Simular cenário" }));
     await screen.findByText(/Cenário com 1500 de ouro/);
     expect(screen.getByText(/cabe no ouro informado/)).toBeInTheDocument();
@@ -419,7 +398,7 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
     // Antes de revelar não há assistente: perguntar entregaria a resposta do exercício.
     expect(screen.queryByRole("button", { name: "Abrir assistente" })).not.toBeInTheDocument();
     await reveal();
-    await screen.findByRole("heading", { name: "Comparação" });
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Continue aprendendo" })).getByRole("button", { name: "Voltar ao desafio" }));
     expect(screen.queryByRole("heading", { name: "Reanalisar com outro objetivo" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Abrir assistente" }));
     fireEvent.change(screen.getByLabelText("Mensagem para o assistente"), { target: { value: "quero bater mais" } });
@@ -430,7 +409,6 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
       decisionId: DECISION,
       objective: { priority: "DAMAGE", parserVersion: "rules_v1" },
     });
-    expect(screen.getByRole("heading", { name: "Comparação" })).toBeInTheDocument();
     fireEvent.keyDown(screen.getByRole("dialog", { name: "Assistente" }), { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: "Assistente" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Abrir assistente" })).toHaveFocus();
@@ -448,7 +426,7 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
     fireEvent.click(screen.getByRole("button", { name: "Equilibrado" }));
     await screen.findByText("Thornmail");
     await reveal();
-    await screen.findByRole("tab", { name: /Refletir/ });
+    fireEvent.click(await screen.findByRole("tab", { name: /Refletir/ }));
 
     fireEvent.change(screen.getByLabelText(/O que mudaria na sua escolha/), { target: { value: "<b>mais magos</b>" } });
     fireEvent.click(screen.getByRole("button", { name: "Registrar reflexão" }));
@@ -459,6 +437,8 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
     // Os downloads HTML/JSON saíram da tela (05/12/2026); o relatório continua na API.
     expect(screen.queryByRole("link", { name: /Baixar (HTML|JSON)/ })).not.toBeInTheDocument();
 
+    // A avaliação de revisor fica no fim de "Entender a resposta".
+    fireEvent.click(screen.getByRole("tab", { name: /Entender a resposta/ }));
     fireEvent.click(screen.getByText("Avaliação de revisor (opcional)"));
     fireEvent.change(screen.getByLabelText("Nota"), { target: { value: "abstain" } });
     fireEvent.change(screen.getByLabelText("Motivo"), { target: { value: "ok" } });
@@ -489,12 +469,13 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
 
     fireEvent.click(screen.getByLabelText("Thornmail"));
     fireEvent.click(screen.getByRole("button", { name: "Confirmar escolha" }));
-    // Sem veredito (tentativa antiga), o foco vai direto para abrir a análise.
-    await waitFor(() => expect(screen.getByRole("button", { name: "Ver a análise completa" })).toHaveFocus());
+    // Sem veredito (tentativa antiga), o foco vai direto para "Continuar aprendendo".
+    await waitFor(() => expect(screen.getByRole("button", { name: "Continuar aprendendo" })).toHaveFocus());
 
     await reveal();
-    await waitFor(() => expect(screen.getByRole("heading", { name: "Comparação" })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Continue aprendendo" })).toHaveFocus());
 
+    fireEvent.click(screen.getByRole("tab", { name: /Refletir/ }));
     fireEvent.change(screen.getByLabelText(/O que mudaria na sua escolha/), { target: { value: "mais armadura" } });
     fireEvent.click(screen.getByRole("button", { name: "Registrar reflexão" }));
     await waitFor(() => expect(screen.getByText(/Sua reflexão registrada/)).toHaveFocus());
@@ -570,7 +551,7 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
       expect(screen.getByText("Sua escolha")).toBeInTheDocument();
       expect(screen.getByText("19% nesta partida")).toBeInTheDocument();
       expect(screen.getByText("Serve menos aqui")).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Ver a análise completa" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Continuar aprendendo" })).toBeInTheDocument();
     });
 
     it("resposta boa mais comum que a melhor: o porquê vem dos atributos, sem contradizer o veredito", async () => {
