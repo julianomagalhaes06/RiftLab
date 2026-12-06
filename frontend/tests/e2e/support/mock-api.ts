@@ -389,6 +389,13 @@ export function comparison(objective: Record<string, unknown>) {
  * Tentativa de estudo com estado por spec (CC-304/305/505): objetivo e modo vêm do POST,
  * pistas, resposta, revelação e reflexão avançam a mesma tentativa.
  */
+/** Notas do desafio por posição: a 1ª opção é a melhor (como o 1º da análise). */
+const STUDY_GRADES = [
+  { grade: "BEST", share: 0.19, why: "70 de Armadura e 350 de Vida" },
+  { grade: "GOOD", share: 0.12, why: null },
+  { grade: "WEAK", share: 0.06, why: "40 de Armadura" },
+];
+
 function studyHandlers(): Partial<Record<RouteKey, Handler>> {
   let state: Record<string, unknown> = {};
   const reply = (patch: Record<string, unknown>, status = 200) => {
@@ -432,7 +439,15 @@ function studyHandlers(): Partial<Record<RouteKey, Handler>> {
     },
     "POST /api/v1/learning-attempts/:id/answer": ({ body }) => {
       const answer = body as { itemId: number | null; skipped: boolean; rationale: string | null };
-      return reply({ status: "ANSWERED", selectedItemId: answer.itemId, skipped: answer.skipped, rationale: answer.rationale });
+      // Desafio (study_v2): ao responder, cada opção ganha a nota e o veredito diz a melhor.
+      const options = (state.options as Array<{ itemId: number }>).map((option, index) => ({
+        ...option, ...STUDY_GRADES[index % STUDY_GRADES.length],
+      }));
+      const chosen = options.find((option) => option.itemId === answer.itemId);
+      return reply({
+        status: "ANSWERED", selectedItemId: answer.itemId, skipped: answer.skipped, rationale: answer.rationale, options,
+        verdict: { grade: answer.skipped || !chosen ? "SKIPPED" : chosen.grade, bestItemId: options[0].itemId },
+      });
     },
     "POST /api/v1/learning-attempts/:id/reveal": () =>
       reply({

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, type AnalysisResult, type ObjectiveForm } from "../../shared/api/client";
 import { ErrorNotice } from "../../shared/ui/ErrorNotice";
 import { useRouter } from "../../shared/router/context";
+import { decisionMode } from "../../shared/router/routes";
 import { GameIcon } from "../../shared/ui/GameIcon";
 import { useSlowWait } from "../../shared/hooks/useSlowWait";
 import { AssistantDock } from "../assistant/AssistantDock";
@@ -91,25 +92,32 @@ function DirectAnalysis({ decisionId }: { decisionId: string }) {
   </section>;
 }
 
+/** A decisão abre no desafio (praticar primeiro, depois aprender com a análise, 06/12/2026);
+ * `?mode=analysis` abre direto a análise para quem só quer consultar. */
 export function DecisionExperience({ decisionId }: { decisionId: string }) {
   const { href, navigate } = useRouter();
-  const practice = new URLSearchParams(href.split("?")[1]).get("mode") === "practice";
+  const practice = decisionMode(href) === "practice";
   return <>
-    {/* Dois caminhos como cartões: ver a análise ou praticar antes de ver. */}
+    {/* Dois caminhos como cartões, na ordem do aprendizado: praticar e depois analisar. */}
     <div className="decision-mode" role="group" aria-label="Modo de revisão">
-      <button type="button" className="decision-mode__card" aria-pressed={!practice} aria-describedby="mode-analyze-desc" onClick={() => navigate(`/decisions/${decisionId}`)}>
+      <button type="button" className="decision-mode__card" aria-pressed={practice} aria-describedby="mode-practice-desc" onClick={() => navigate(`/decisions/${decisionId}`)}>
+        <GameIcon name="target" size={22} />
+        <span className="decision-mode__title">Praticar decisão</span>
+        <span id="mode-practice-desc" className="decision-mode__desc" aria-hidden="true">Escolha o item antes de ver a resposta e receba um veredito.</span>
+      </button>
+      <button type="button" className="decision-mode__card" aria-pressed={!practice} aria-describedby="mode-analyze-desc" onClick={() => navigate(`/decisions/${decisionId}?mode=analysis`)}>
         <GameIcon name="chart" size={22} />
         <span className="decision-mode__title">Analisar decisão</span>
         <span id="mode-analyze-desc" className="decision-mode__desc" aria-hidden="true">Ver as alternativas e por que cada uma aparece.</span>
       </button>
-      <button type="button" className="decision-mode__card" aria-pressed={practice} aria-describedby="mode-practice-desc" onClick={() => navigate(`/decisions/${decisionId}?mode=practice`)}>
-        <GameIcon name="target" size={22} />
-        <span className="decision-mode__title">Praticar decisão</span>
-        <span id="mode-practice-desc" className="decision-mode__desc" aria-hidden="true">Escolher o item antes de ver a resposta, como um desafio.</span>
-      </button>
     </div>
     {practice ? <>
-      <p className="muted">Prática opcional: escolha antes de revelar. Se já viu a análise desta decisão, use outra para praticar sem influência. Trocar de modo reinicia a visualização; registros já salvos são preservados.</p>
+      <p className="practice-intro">
+        Primeiro você escolhe, depois aprende com a análise.{" "}
+        <a className="practice-intro__skip" href={`/decisions/${decisionId}?mode=analysis`} onClick={(event) => { event.preventDefault(); navigate(`/decisions/${decisionId}?mode=analysis`); }}>
+          Pular para a análise
+        </a>
+      </p>
       <StudyPanel key={decisionId} decisionId={decisionId} />
     </> : <DirectAnalysis decisionId={decisionId} />}
   </>;

@@ -1,10 +1,14 @@
 """CC-304: study attempts — choice before reveal (docs/learning-design.md).
 
-Options are the engine's top three legal candidates, shown in a neutral order that
-is stable per attempt (shuffled with the attempt id as seed); before REVEALED the
-public state carries no rank, score, cost or historical purchase. Hints only show
-available facts. Reveal creates the analysis idempotently (one per attempt) and is
-monotonic. Answers lock after the first one; a new choice needs a new attempt.
+Desafio de prática (study_v2, 06/12/2026): as opções são o 1º item da análise para o
+objetivo escolhido e até 3 distratores coerentes — itens plausíveis desta decisão que também
+servem ao objetivo, mas com chance menor (`practicePool` do cálculo), completados pelos outros
+candidatos da análise. Assim o desafio não repete a análise e não sorteia itens sem sentido.
+Ordem neutra e estável por tentativa (embaralhada com o id como semente). Antes de responder,
+o estado público não traz nota, chance, custo nem a compra histórica; ao responder, cada
+opção ganha a nota (BEST, GOOD, WEAK) e o veredito diz qual era a melhor. A revelação cria a
+análise de forma idempotente (uma por tentativa) e é monotônica. A resposta trava na primeira;
+outra escolha pede outra tentativa.
 """
 
 from __future__ import annotations
@@ -34,13 +38,71 @@ from riftlab.shared.errors import (
     NotFoundError,
 )
 
-EXERCISE_VERSION = "study_v1"
+EXERCISE_VERSION = "study_v2"
+PRACTICE_POOL = 8  # plausíveis abaixo dos candidatos da análise, de onde saem os distratores
+PRACTICE_DISTRACTORS = 3
 ATTEMPTS_CURSOR_VERSION = 1
 ATTEMPTS_MAX_CURSOR_CHARS = 512
 
 
+def _option(entry: dict[str, Any], grade: str) -> dict[str, Any]:
+    return {
+        "itemId": entry["itemId"],
+        "name": entry.get("name"),
+        "remainingCost": entry["remainingCost"],
+        "tags": entry.get("tags", []),
+        "grade": grade,
+        "share": entry.get("probability"),
+        "why": entry.get("objectiveWhy"),
+    }
+
+
+def practice_options(analysis: dict[str, Any], priority: str) -> list[dict[str, Any]]:
+    """O melhor item para o objetivo (1º da análise) e até 3 distratores coerentes.
+
+    Ordem de preferência dos distratores: até 2 plausíveis abaixo da análise que servem ao
+    objetivo (WEAK); depois o 2º da análise (GOOD), para haver uma resposta boa que não é a
+    melhor; depois os demais. Plausíveis que não servem ao objetivo só completam. Com o
+    objetivo Equilibrado, todo plausível conta como servindo."""
+    main = list(analysis.get("candidates") or [])
+    if not main:
+        return []
+    pool = list(analysis.get("practicePool") or [])
+
+    def serves(entry: dict[str, Any]) -> bool:
+        return priority == "BALANCED" or (entry.get("objectiveFit") or 0) > 0
+
+    fitting = [(e, "WEAK") for e in pool if serves(e)]
+    ordered = [
+        *fitting[:2],
+        *[(e, "GOOD") for e in main[1:]],
+        *fitting[2:],
+        *[(e, "WEAK") for e in pool if not serves(e)],
+    ]
+    distractors: list[dict[str, Any]] = []
+    for entry, grade in ordered:
+        if len(distractors) == PRACTICE_DISTRACTORS:
+            break
+        if all(d["itemId"] != entry["itemId"] for d in distractors):
+            distractors.append(_option(entry, grade))
+    return [_option(main[0], "BEST"), *distractors]
+
+
+def _verdict(row: LearningAttemptModel) -> dict[str, Any] | None:
+    """Depois de responder: a nota da escolha e qual era a melhor (só tentativas study_v2)."""
+    if row.status == "OPEN" or not any("grade" in o for o in row.options):
+        return None
+    best = next((o for o in row.options if o.get("grade") == "BEST"), None)
+    chosen = next((o for o in row.options if o["itemId"] == row.selected_item_id), None)
+    return {
+        "grade": "SKIPPED" if row.skipped or chosen is None else chosen.get("grade"),
+        "bestItemId": best["itemId"] if best else None,
+    }
+
+
 def _public(row: LearningAttemptModel, extra: dict[str, Any] | None = None) -> dict[str, Any]:
     revealed = row.status == "REVEALED"
+    answered = row.status != "OPEN"
     hints: list[dict[str, Any]] = []
     if row.hint_level >= 1:
         hints.extend((extra or {}).get("threatHints", []))
@@ -61,7 +123,19 @@ def _public(row: LearningAttemptModel, extra: dict[str, Any] | None = None) -> d
         "status": row.status,
         "objective": row.objective,
         "context": (extra or {}).get("context", {}),
-        "options": [{"itemId": o["itemId"], "name": o.get("name")} for o in row.options],
+        "options": [
+            {
+                "itemId": o["itemId"],
+                "name": o.get("name"),
+                **(
+                    {"grade": o.get("grade"), "share": o.get("share"), "why": o.get("why")}
+                    if answered
+                    else {}
+                ),
+            }
+            for o in row.options
+        ],
+        "verdict": _verdict(row),
         "hintLevel": row.hint_level,
         "hints": hints,
         "reasonCodes": row.reason_codes,
@@ -154,17 +228,10 @@ async def create_attempt(
             configs,
             session_factory=session_factory,
             artifacts_dir=artifacts_dir,
+            pool=PRACTICE_POOL,
         )
     attempt_id = uuid.uuid4()
-    options = [
-        {
-            "itemId": c["itemId"],
-            "name": c.get("name"),
-            "remainingCost": c["remainingCost"],
-            "tags": c.get("tags", []),
-        }
-        for c in analysis["candidates"]
-    ]
+    options = practice_options(analysis, body["objective"].get("priority") or "BALANCED")
     random.Random(attempt_id.int).shuffle(options)
     row = LearningAttemptModel(
         id=attempt_id,

@@ -109,24 +109,20 @@ test.describe("Demonstração ponta a ponta na stack real", () => {
     await page.getByRole("button", { name: "Praticar decisão", exact: true }).click();
     await expect(page.locator("body")).not.toContainText(/item comprado|nome indisponível/);
 
-    // Objetivo por texto (CC-504): interpretado pelo provedor de regras e só vale confirmado.
-    await page.getByLabel(/descreva em uma frase/).fill("não quero dano, quero aguentar mais");
-    await page.getByRole("button", { name: "Interpretar texto" }).click();
-    await expect(page.getByText(/Entendi:/)).toContainText("Sobrevivência");
-    await expect(page.getByText(/regras fixas, sem modelo de linguagem/)).toBeVisible();
-    await page.getByRole("button", { name: "Usar este objetivo" }).click();
-    await expect(page.getByLabel(/Sobrevivência/)).toBeChecked();
-    await expect(page.getByText(/de texto confirmado \(interpretador rules_v1\)/)).toBeVisible();
-
-    // Estudo (CC-304/305): escolher antes de revelar; sem custo nem histórico antes.
-    await page.getByRole("button", { name: "Confirmar objetivo e começar" }).click();
+    // Desafio (06/12/2026): a decisão abre no Praticar; a mini aba do objetivo monta o desafio
+    // (o objetivo por texto ficou no assistente, depois de revelar).
+    await expect(page.getByRole("heading", { name: "Desafio desta decisão" })).toBeVisible();
+    await page.getByRole("button", { name: "Sobrevivência", exact: true }).click();
+    await expect(page.getByText("Qual item serve melhor a sobrevivência nesta partida?")).toBeVisible();
     await expect(page.getByLabel("Item Composto Sintético")).toBeVisible();
     await expect(page.locator("body")).not.toContainText(/[Ff]altam \d+ de ouro|histórico|comprado na partida/);
     await page.getByLabel("Item Composto Sintético").check();
-    await page.getByRole("button", { name: "Responder" }).click();
+    await page.getByRole("button", { name: "Confirmar escolha" }).click();
+    // Veredito antes da análise: a nota da escolha e qual era a melhor.
+    await expect(page.locator(".practice-verdict h4")).toBeVisible();
     const [revealResponse] = await Promise.all([
       page.waitForResponse((response) => /\/learning-attempts\/[^/]+\/reveal$/.test(new URL(response.url()).pathname)),
-      page.getByRole("button", { name: "Revelar comparação" }).click(),
+      page.getByRole("button", { name: "Ver a análise completa" }).click(),
     ]);
     const revealed = (await revealResponse.json()) as { analysisId: string; attemptId: string };
     await expect(page.getByRole("heading", { name: "Comparação" })).toBeVisible();

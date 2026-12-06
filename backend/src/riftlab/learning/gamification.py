@@ -5,7 +5,8 @@ sem nada inventado. Não é nota nem estimativa de habilidade: mede só o quanto
 Regras:
 - Uma decisão conta como estudada quando a tentativa foi respondida (não pulada) ou revelada.
 - XP por decisão (a melhor tentativa de cada uma; repetir a mesma decisão não soma de novo):
-  estudar 20, revelar a comparação +10, revelar sem usar dica +10, escrever a reflexão +15.
+  estudar 20, escolher o melhor item do desafio +15 (06/12/2026, só tentativas com nota),
+  revelar a comparação +10, revelar sem usar dica +10, escrever a reflexão +15.
 - Nível: do nível L para L+1 são 100 + 50 × (L − 1) de XP (100, 150, 200, ...).
 - Sequência: dias seguidos (horário de Brasília) com ao menos uma decisão estudada; vale até o
   fim do dia seguinte ao último estudo.
@@ -33,6 +34,7 @@ XP_STUDY = 20
 XP_REVEAL = 10
 XP_NO_HINT = 10
 XP_REFLECTION = 15
+XP_BEST = 15
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,6 +50,7 @@ class AttemptFact:
     hint_level: int
     reflected: bool
     lost: bool  # a decisão é de uma partida que o participante perdeu
+    best: bool = False  # escolheu o melhor item do desafio (study_v2)
 
     @property
     def studied(self) -> bool:
@@ -62,6 +65,8 @@ class AttemptFact:
         if not self.studied:
             return 0
         points = XP_STUDY
+        if self.best:
+            points += XP_BEST
         if self.revealed:
             points += XP_REVEAL
             if self.hint_level == 0:
@@ -268,6 +273,8 @@ async def gamification(
                     LearningAttemptModel.skipped,
                     LearningAttemptModel.hint_level,
                     LearningAttemptModel.reflection,
+                    LearningAttemptModel.selected_item_id,
+                    LearningAttemptModel.options,
                     DecisionPointModel.match_id,
                     DecisionPointModel.participant_id,
                     ParticipantModel.win,
@@ -292,6 +299,11 @@ async def gamification(
                 hint_level=row.hint_level,
                 reflected=row.reflection is not None,
                 lost=row.win is False,
+                best=row.selected_item_id is not None
+                and any(
+                    o.get("itemId") == row.selected_item_id and o.get("grade") == "BEST"
+                    for o in row.options or []
+                ),
             )
             for row in rows
         ]

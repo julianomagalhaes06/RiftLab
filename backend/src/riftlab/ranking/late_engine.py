@@ -489,6 +489,31 @@ def objective_pick(
     return item_id, why
 
 
+def _mark_practice(
+    setup: LateSetup,
+    row: Mapping[str, Any],
+    ids: Sequence[int],
+    base: Sequence[float],
+    priority: str | None,
+    out: list[dict[str, Any]],
+    extra: set[int],
+) -> None:
+    """Desafio de prática: marca os distratores (`pool`) e, com um objetivo, o encaixe de cada
+    item pelos atributos reais (`objectiveFit`, 0 quando não serve) e as palavras do porquê."""
+    profiles = setup.profiles.items if setup.profiles is not None else {}
+    lean = champion_lean(ids, base, profiles) if profiles else "MISTO"
+    magic = _share(row.get("context") or {}, "enemy_magic_share")
+    for entry in out:
+        entry["pool"] = entry["itemId"] in extra
+        profile = profiles.get(entry["itemId"])
+        if priority not in OBJECTIVE_LABEL or profile is None:
+            continue
+        fit, why = objective_fit(profile, priority, lean, magic)
+        serves = fit >= OBJECTIVE_MIN_FIT and bool(why)
+        entry["objectiveFit"] = round(fit, 3) if serves else 0.0
+        entry["objectiveWhy"] = why if serves else None
+
+
 def late_candidates(
     setup: LateSetup,
     row: Mapping[str, Any],
@@ -498,9 +523,12 @@ def late_candidates(
     affordability: Mapping[int, str],
     evidence: Mapping[int, Sequence[str]],
     priority: str | None = None,
+    pool: int = 0,
 ) -> tuple[str, list[dict[str, Any]], dict[str, Any]]:
     """(motor, candidatos do contrato, bloco `late`). Com um objetivo (DAMAGE, SURVIVAL,
-    UTILITY), o item plausível que mais serve a ele entra marcado, mesmo fora do top 3."""
+    UTILITY), o item plausível que mais serve a ele entra marcado, mesmo fora do top 3.
+    `pool`: mais até `pool` plausíveis abaixo dos escolhidos, no fim e com `pool: True`
+    (distratores do desafio de prática; a análise não os mostra)."""
     ids, base, ctx = setup.artifact.score(row)
     engine = LATE_CONTEXT if setup.gate_passed else LATE_PRIOR
     probs = ctx if setup.gate_passed else base
@@ -514,6 +542,8 @@ def late_candidates(
     pick = objective_pick(setup, row, ids, probs, base, priority)
     if pick is not None and pick[0] not in chosen:
         chosen.append(pick[0])
+    extra = [ids[i] for i in order if ids[i] not in chosen][:pool]
+    chosen.extend(extra)
     deviations = (
         [
             ids[i]
@@ -574,6 +604,8 @@ def late_candidates(
                 "isObjectivePick": is_pick,
             }
         )
+    if pool:
+        _mark_practice(setup, row, ids, base, priority, out, set(extra))
     block = {
         "version": LATE_ANALYSIS_VERSION,
         "ordinal": row["ordinal"],

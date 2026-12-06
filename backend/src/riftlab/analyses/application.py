@@ -187,7 +187,11 @@ async def _compute(
     *,
     session_factory: async_sessionmaker[AsyncSession] | None = None,
     artifacts_dir: Path | None = None,
+    pool: int = 0,
 ) -> dict[str, Any]:
+    """`pool` (só o desafio de prática): além dos candidatos da análise, devolve em
+    `practicePool` até `pool` itens plausíveis abaixo deles, cada um com `objectiveFit` (quanto
+    serve ao objetivo, 0 a 1). Os candidatos da análise não mudam."""
     objective = body["objective"]
     point = await session.get(DecisionPointModel, decision_id)
     if point is None:
@@ -320,6 +324,7 @@ async def _compute(
             tolerated_inventory,
             body.get("budget"),
             suspended_but_main,
+            pool=pool,
         )
         if late is not None:
             return late
@@ -342,7 +347,13 @@ async def _compute(
         popularity=popularity,
         rules=rules,
         objective=objective_cfg,
+        limit=3 + pool,
     )
+    practice_pool = [
+        {**as_payload(item), "objectiveFit": objective_cfg.bonus(objective["priority"], item.facts)}
+        for item in ranked[3:]
+    ]
+    ranked = ranked[:3]
     reason_codes = list(popularity_reasons)
     # Herança (reconstrução v10 e legalidade): análise possível, mas com regras
     # confirmadas em outro patch; o motivo vai junto do resultado.
@@ -402,8 +413,19 @@ async def _compute(
             "referenceDecisions": reference_decisions,
             "referenceSource": reference_source,
         },
-        "candidates": [as_payload(item) for item in ranked],
+        "candidates": [
+            {
+                **as_payload(item),
+                **(
+                    {"objectiveFit": objective_cfg.bonus(objective["priority"], item.facts)}
+                    if pool
+                    else {}
+                ),
+            }
+            for item in ranked
+        ],
         "scoreNote": "Pontuações são relativas a esta decisão; não são probabilidades.",
+        **({"practicePool": practice_pool} if pool else {}),
     }
 
 
@@ -513,6 +535,7 @@ async def _late_result(
     tolerated_inventory: bool,
     budget: Any,
     suspended_but_main: bool = False,
+    pool: int = 0,
 ) -> dict[str, Any] | None:
     """Análise do 3º item principal em diante (CC-1504). None quando o patch não tem padrão de
     late game nem herdável: a análise segue pelo caminho antigo."""
@@ -557,8 +580,16 @@ async def _late_result(
         {c.item_id: c.affordability.value for c in candidates.candidates},
         {c.item_id: c.evidence_codes for c in candidates.candidates},
         priority=objective.get("priority"),
+        pool=pool,
     )
+    practice_pool = [entry for entry in ranked if entry.pop("pool", False)]
+    ranked = [entry for entry in ranked if entry not in practice_pool]
     _, _, objective_cfg = load_default(configs, bundle.catalog.game_patch)
+    if pool:
+        priority = objective.get("priority") or "BALANCED"
+        for entry in [*ranked, *practice_pool]:
+            # O late game já mediu o encaixe pelos atributos; sem perfil, as tags do objetivo.
+            entry.setdefault("objectiveFit", objective_cfg.bonus(priority, _facts(entry)))
     if objective.get("priority") not in (None, "BALANCED") and ranked:
         # Mesmo reordenamento explícito do formulário (CC-304), sobre a probabilidade.
         for entry in ranked:
@@ -619,6 +650,7 @@ async def _late_result(
         "late": block,
         "scoreNote": "Probabilidades estimadas entre os itens plausíveis desta decisão; o padrão "
         "é a frequência do item para o campeão nesta etapa da build.",
+        **({"practicePool": practice_pool} if pool else {}),
     }
 
 

@@ -53,6 +53,19 @@ beforeEach(() => {
   vi.stubGlobal("crypto", { randomUUID: () => "key-0000-test" });
 });
 afterEach(() => vi.unstubAllGlobals());
+beforeEach(() => {
+  // Resposta padrão do desafio ("Não sei"); testes que respondem um item registram a sua.
+  mock.on("POST", /\/answer$/, () => json(200, attempt({ status: "ANSWERED", skipped: true })));
+});
+
+/** O desafio só abre a análise depois de responder: "Não sei" e confirmar, se ainda aberto. */
+async function reveal() {
+  if (!screen.queryByRole("button", { name: "Ver a análise completa" })) {
+    fireEvent.click(screen.getByLabelText("Não sei"));
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar escolha" }));
+  }
+  fireEvent.click(await screen.findByRole("button", { name: "Ver a análise completa" }));
+}
 
 describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
   it("objetivo confirmado antes; nada de custo, posição ou histórico antes de revelar", async () => {
@@ -66,8 +79,7 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
     );
     render(<StudyPanel decisionId={DECISION} />);
 
-    fireEvent.click(screen.getByLabelText(/Sobrevivência/));
-    fireEvent.click(screen.getByRole("button", { name: /Confirmar objetivo/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Sobrevivência" }));
     await screen.findByText("Thornmail");
     const created = mock.callsTo("POST", /^\/api\/v1\/learning-attempts$/)[0];
     expect(created.body).toEqual({ decisionId: DECISION, objective: { priority: "SURVIVAL" }, mode: "STUDY" });
@@ -78,11 +90,11 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
     await screen.findByText(/faltam 1200 de ouro/);
 
     fireEvent.click(screen.getByLabelText("Thornmail"));
-    fireEvent.click(screen.getByRole("button", { name: "Responder" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar escolha" }));
     await waitFor(() => expect(mock.callsTo("POST", /\/answer$/)).toHaveLength(1));
     expect(mock.callsTo("POST", /\/answer$/)[0].body).toEqual({ itemId: 3075, skipped: false, rationale: null });
 
-    fireEvent.click(screen.getByRole("button", { name: /Revelar/ }));
+    await reveal();
     await screen.findByRole("heading", { name: "Comparação" });
     expect(screen.getByText("sua escolha")).toBeInTheDocument();
     expect(screen.getByText(/comprado na partida/)).toBeInTheDocument();
@@ -98,9 +110,9 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
     mock.on("POST", /^\/api\/v1\/learning-attempts$/, () => json(201, attempt()));
     mock.on("POST", /\/reveal$/, () => json(200, attempt({ status: "REVEALED", analysisId: refused.analysisId, comparison: refused, historicalItemId: 3031 })));
     render(<StudyPanel decisionId={DECISION} />);
-    fireEvent.click(screen.getByRole("button", { name: /Confirmar objetivo/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Equilibrado" }));
     await screen.findByText("Thornmail");
-    fireEvent.click(screen.getByRole("button", { name: /Revelar/ }));
+    await reveal();
     await screen.findByRole("heading", { name: "Comparação" });
     expect(screen.getByText(/versão ativa do registro de modelos foi recusada porque o arquivo não confere com o hash/)).toBeInTheDocument();
   });
@@ -131,9 +143,9 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
       json(200, attempt({ status: "REVEALED", analysisId: inherited.analysisId, comparison: inherited })),
     );
     render(<StudyPanel decisionId={DECISION} />);
-    fireEvent.click(screen.getByRole("button", { name: /Confirmar objetivo/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Equilibrado" }));
     await screen.findByText("Thornmail");
-    fireEvent.click(screen.getByRole("button", { name: /Revelar/ }));
+    await reveal();
     const source = await screen.findByTestId("reference-source");
     expect(source).toHaveTextContent(/patch 16\.19 \(herdada; filtrada pelo catálogo desta decisão\)/);
     // O UUID do catálogo fica na API para auditoria, não na frase para o jogador.
@@ -154,9 +166,9 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
       json(200, attempt({ status: "REVEALED", analysisId: flex.analysisId, comparison: flex })),
     );
     render(<StudyPanel decisionId={DECISION} />);
-    fireEvent.click(screen.getByRole("button", { name: /Confirmar objetivo/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Equilibrado" }));
     await screen.findByText("Thornmail");
-    fireEvent.click(screen.getByRole("button", { name: /Revelar/ }));
+    await reveal();
     expect(await screen.findByText(/foram medidas em Solo\/Duo; o Flex ainda não tem amostra suficiente/)).toBeInTheDocument();
   });
 
@@ -170,9 +182,9 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
       json(200, attempt({ status: "REVEALED", analysisId: main.analysisId, comparison: main })),
     );
     render(<StudyPanel decisionId={DECISION} />);
-    fireEvent.click(screen.getByRole("button", { name: /Confirmar objetivo/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Equilibrado" }));
     await screen.findByText("Thornmail");
-    fireEvent.click(screen.getByRole("button", { name: /Revelar/ }));
+    await reveal();
     expect(await screen.findByText(/confirmadas nos itens principais e seus componentes/)).toBeInTheDocument();
     expect(screen.queryByText(/RULES_CONFIRMED_FOR_MAIN_ITEMS/)).not.toBeInTheDocument();
   });
@@ -201,9 +213,9 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
       json(200, attempt({ status: "REVEALED", analysisId: unavailable.analysisId, comparison: unavailable })),
     );
     render(<StudyPanel decisionId={DECISION} />);
-    fireEvent.click(screen.getByRole("button", { name: /Confirmar objetivo/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Equilibrado" }));
     await screen.findByText("Thornmail");
-    fireEvent.click(screen.getByRole("button", { name: /Revelar/ }));
+    await reveal();
     expect(await screen.findByTestId("reference-source")).toHaveTextContent(/patch 16\.19/);
     expect(screen.getByLabelText("Motivo da referência indisponível")).toHaveTextContent(
       /não identifica exatamente o catálogo de origem/,
@@ -215,7 +227,7 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
       json(201, attempt({ options: [], reasonCodes: ["PATCH_UNSUPPORTED"] })),
     );
     render(<StudyPanel decisionId={DECISION} />);
-    fireEvent.click(screen.getByRole("button", { name: /Confirmar objetivo/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Equilibrado" }));
     await screen.findByText(/Não há alternativas para estudar/);
     expect(screen.getByText(/Não há regras de itens para o patch/)).toBeInTheDocument();
   });
@@ -225,7 +237,7 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
       json(201, attempt({ options: [], reasonCodes: ["STATE_VERSION_INCOMPATIBLE"] })),
     );
     render(<StudyPanel decisionId={DECISION} />);
-    fireEvent.click(screen.getByRole("button", { name: /Confirmar objetivo/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Equilibrado" }));
     await screen.findByText(/Não há alternativas para estudar/);
     expect(screen.getByText(/versão anterior da reconstrução\. Prepare a partida de novo/)).toBeInTheDocument();
   });
@@ -235,9 +247,9 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
     mock.on("POST", /^\/api\/v1\/learning-attempts$/, () => json(201, attempt()));
     mock.on("POST", /\/reveal$/, () => json(200, attempt({ status: "REVEALED", analysisId: one.analysisId, comparison: one, historicalItemId: 3075 })));
     render(<StudyPanel decisionId={DECISION} />);
-    fireEvent.click(screen.getByRole("button", { name: /Confirmar objetivo/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Equilibrado" }));
     await screen.findByText("Thornmail");
-    fireEvent.click(screen.getByRole("button", { name: /Revelar/ }));
+    await reveal();
     await screen.findByText(/Só 1 alternativa legal/);
   });
 
@@ -248,9 +260,9 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
       json(201, { ...COMPARISON, candidates: [{ ...COMPARISON.candidates[0], affordability: "WITHIN_USER_BUDGET" }] }),
     );
     render(<StudyPanel decisionId={DECISION} />);
-    fireEvent.click(screen.getByRole("button", { name: /Confirmar objetivo/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Equilibrado" }));
     await screen.findByText("Thornmail");
-    fireEvent.click(screen.getByRole("button", { name: /Revelar/ }));
+    await reveal();
     fireEvent.change(await screen.findByLabelText("Ouro"), { target: { value: "1500" } });
     fireEvent.click(screen.getByRole("button", { name: "Simular cenário" }));
     await screen.findByText(/Cenário com 1500 de ouro/);
@@ -271,11 +283,11 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
       json(201, { ...COMPARISON, objective: { priority: "DAMAGE", parserVersion: "rules_v1" }, candidates: [{ ...COMPARISON.candidates[1], rank: 1 }, { ...COMPARISON.candidates[0], rank: 2 }] }),
     );
     render(<StudyPanel decisionId={DECISION} />);
-    fireEvent.click(screen.getByRole("button", { name: /Confirmar objetivo/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Equilibrado" }));
     await screen.findByText("Thornmail");
     // Antes de revelar não há assistente: perguntar entregaria a resposta do exercício.
     expect(screen.queryByRole("button", { name: "Abrir assistente" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Revelar/ }));
+    await reveal();
     await screen.findByRole("heading", { name: "Comparação" });
     expect(screen.queryByRole("heading", { name: "Reanalisar com outro objetivo" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Abrir assistente" }));
@@ -302,9 +314,9 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
       json(201, { feedbackId: "44444444-4444-4444-8444-444444444444", analysisId: COMPARISON.analysisId, itemId: 3075, grade: null, reason: "ok", rubricVersion: "rubric_v1", reviewerRef: "abcdefabcdef" }),
     );
     render(<StudyPanel decisionId={DECISION} />);
-    fireEvent.click(screen.getByRole("button", { name: /Confirmar objetivo/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Equilibrado" }));
     await screen.findByText("Thornmail");
-    fireEvent.click(screen.getByRole("button", { name: /Revelar/ }));
+    await reveal();
     await screen.findByRole("heading", { name: "Reflexão" });
 
     fireEvent.change(screen.getByLabelText(/O que mudaria na sua escolha/), { target: { value: "<b>mais magos</b>" } });
@@ -338,17 +350,18 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
       json(200, attempt({ status: "REVEALED", analysisId: COMPARISON.analysisId, comparison: COMPARISON, historicalItemId: 3031, reflection: "mais armadura" })),
     );
     render(<StudyPanel decisionId={DECISION} />);
-    fireEvent.click(screen.getByRole("button", { name: /Confirmar objetivo/ }));
-    await waitFor(() => expect(screen.getByText(/Qual destas você compraria/)).toHaveFocus());
+    fireEvent.click(screen.getByRole("button", { name: "Equilibrado" }));
+    await waitFor(() => expect(screen.getByText("Qual item serve melhor a sobrevivência nesta partida?")).toHaveFocus());
 
     fireEvent.click(screen.getByRole("button", { name: /observar ameaças/ }));
     await waitFor(() => expect(screen.getByRole("list", { name: "Pistas abertas" })).toHaveFocus());
 
     fireEvent.click(screen.getByLabelText("Thornmail"));
-    fireEvent.click(screen.getByRole("button", { name: "Responder" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: /Revelar/ })).toHaveFocus());
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar escolha" }));
+    // Sem veredito (tentativa antiga), o foco vai direto para abrir a análise.
+    await waitFor(() => expect(screen.getByRole("button", { name: "Ver a análise completa" })).toHaveFocus());
 
-    fireEvent.click(screen.getByRole("button", { name: /Revelar/ }));
+    await reveal();
     await waitFor(() => expect(screen.getByRole("heading", { name: "Comparação" })).toHaveFocus());
 
     fireEvent.change(screen.getByLabelText(/O que mudaria na sua escolha/), { target: { value: "mais armadura" } });
@@ -363,7 +376,7 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
     expect(screen.getByText("Faltam X de ouro")).toBeInTheDocument();
     expect(screen.getByText(/Muda a ordem das opções, não o preço/)).toBeInTheDocument();
     expect(mock.callsTo("POST", /^\/api\/v1\/learning-attempts$/)).toHaveLength(0);
-    fireEvent.click(screen.getByRole("button", { name: /Confirmar objetivo/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Equilibrado" }));
     await screen.findByText("Thornmail");
     expect(screen.getByText("Glossário")).toBeInTheDocument();
     expect(mock.callsTo("POST", /\/hint$/)).toHaveLength(0);
@@ -374,14 +387,78 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
   it("modo sem pistas cria tentativa TRANSFER e não oferece pistas ou glossário", async () => {
     mock.on("POST", /^\/api\/v1\/learning-attempts$/, () => json(201, attempt({ mode: "TRANSFER" })));
     render(<StudyPanel decisionId={DECISION} />);
-    fireEvent.click(screen.getByLabelText(/Praticar sem pistas/));
+    fireEvent.click(screen.getByLabelText(/Sem pistas/));
     expect(screen.queryByText("Glossário")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Confirmar objetivo/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Equilibrado" }));
     await screen.findByText("Thornmail");
     expect(mock.callsTo("POST", /^\/api\/v1\/learning-attempts$/)[0].body).toMatchObject({ mode: "TRANSFER" });
-    expect(screen.getByText(/Modo sem pistas \(transferência\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Sem pistas\. Todos são plausíveis/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Pista/ })).toBeNull();
     expect(screen.queryByText("Glossário")).not.toBeInTheDocument();
   });
-});
 
+  describe("desafio em etapas (06/12/2026)", () => {
+    const graded = (selected: number | null, grade: string) => attempt({
+      status: "ANSWERED",
+      selectedItemId: selected,
+      skipped: selected === null,
+      verdict: { grade, bestItemId: 3075 },
+      options: [
+        { itemId: 3075, name: "Thornmail", grade: "BEST", share: 0.19, why: "70 de Armadura e 350 de Vida" },
+        { itemId: 3031, name: "Infinity Edge", grade: "WEAK", share: 0.06, why: null },
+      ],
+    });
+
+    it("mini abas montam o desafio do objetivo, travam durante a escolha e não há chat", async () => {
+      mock.on("POST", /^\/api\/v1\/learning-attempts$/, () => json(201, attempt()));
+      const { container } = render(<StudyPanel decisionId={DECISION} />);
+      expect(screen.queryByRole("textbox", { name: /objetivo/i })).toBeNull();
+      expect(screen.getByText("Escolha um objetivo para montar o desafio.")).toBeInTheDocument();
+      expect(screen.getByRole("list", { name: "Etapas do desafio" }).querySelector("[aria-current='step']")).toHaveTextContent("Objetivo");
+      fireEvent.click(screen.getByRole("button", { name: "Sobrevivência" }));
+      expect(await screen.findByText("Qual item serve melhor a sobrevivência nesta partida?")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Sobrevivência" })).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByRole("button", { name: "Dano" })).toBeDisabled();
+      expect(screen.getByRole("list", { name: "Etapas do desafio" }).querySelector("[aria-current='step']")).toHaveTextContent("Escolha");
+      // Antes de responder, nenhum selo de nota nem chance.
+      expect(container.querySelector(".practice-choice__result")).toBeNull();
+      expect(screen.queryByText("Melhor")).toBeNull();
+    });
+
+    it("veredito da melhor escolha: selo, porquê em atributos reais, XP e foco no veredito", async () => {
+      mock.on("POST", /^\/api\/v1\/learning-attempts$/, () => json(201, attempt()));
+      mock.on("POST", /\/answer$/, () => json(200, graded(3075, "BEST")));
+      render(<StudyPanel decisionId={DECISION} />);
+      fireEvent.click(screen.getByRole("button", { name: "Sobrevivência" }));
+      fireEvent.click(await screen.findByLabelText("Thornmail"));
+      fireEvent.click(screen.getByRole("button", { name: "Confirmar escolha" }));
+      const heading = await screen.findByRole("heading", { name: "Melhor escolha!" });
+      await waitFor(() => expect(heading).toHaveFocus());
+      expect(screen.getByText(/Thornmail era o item que mais servia para sobrevivência nesta partida\. Ele traz 70 de Armadura e 350 de Vida\./)).toBeInTheDocument();
+      expect(screen.getByText("+15 XP pela melhor escolha")).toBeInTheDocument();
+      expect(screen.getByText("Sua escolha")).toBeInTheDocument();
+      expect(screen.getByText("19% nesta partida")).toBeInTheDocument();
+      expect(screen.getByText("Serve menos aqui")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Ver a análise completa" })).toBeInTheDocument();
+    });
+
+    it("escolha que serve menos: compara as chances e mostra a melhor; outra aba começa um desafio novo", async () => {
+      let created = 0;
+      mock.on("POST", /^\/api\/v1\/learning-attempts$/, () => json(201, attempt({ attemptId: created++ === 0 ? ATTEMPT : "44444444-4444-4444-8444-444444444444", objective: { priority: created === 1 ? "SURVIVAL" : "DAMAGE" } })));
+      mock.on("POST", /\/answer$/, () => json(200, graded(3031, "WEAK")));
+      render(<StudyPanel decisionId={DECISION} />);
+      fireEvent.click(screen.getByRole("button", { name: "Sobrevivência" }));
+      fireEvent.click(await screen.findByLabelText("Infinity Edge"));
+      fireEvent.click(screen.getByRole("button", { name: "Confirmar escolha" }));
+      expect(await screen.findByRole("heading", { name: "Serve ao objetivo, mas pesa menos aqui" })).toBeInTheDocument();
+      expect(screen.getByText(/Infinity Edge aparece em 6% das partidas parecidas; Thornmail, em 19%\./)).toBeInTheDocument();
+      expect(screen.queryByText("+15 XP pela melhor escolha")).toBeNull();
+      const damage = screen.getByRole("button", { name: "Dano" });
+      expect(damage).toBeEnabled();
+      fireEvent.click(damage);
+      expect(await screen.findByText("Qual item serve melhor a dano nesta partida?")).toBeInTheDocument();
+      expect(mock.callsTo("POST", /^\/api\/v1\/learning-attempts$/)[1].body).toMatchObject({ objective: { priority: "DAMAGE" } });
+      expect(screen.queryByRole("heading", { name: /pesa menos/ })).toBeNull();
+    });
+  });
+});

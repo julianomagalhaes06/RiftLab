@@ -52,15 +52,15 @@ for (const locale of ["pt-BR", "en-US"]) {
       await expect(inventoryIcon).toHaveAttribute("src", "https://ddragon.leagueoflegends.com/cdn/16.19.1/img/item/3031.png");
       await expect(inventoryIcon).toHaveAttribute("alt", "");
       expect(await inventoryIcon.evaluate((image) => image.getBoundingClientRect().width)).toBe(44); // slot do inventário
-      await page.getByRole("button", { name: "Confirmar objetivo e começar" }).click();
+      await page.getByRole("button", { name: "Equilibrado", exact: true }).click();
       await expect(page.getByRole("radio", { name: "Gume do Infinito" })).toBeVisible();
-      await expect(page.locator("label.radio-option img")).toHaveAttribute("src", "https://ddragon.leagueoflegends.com/cdn/16.19.1/img/item/3031.png");
+      await expect(page.locator("label.practice-choice img")).toHaveAttribute("src", "https://ddragon.leagueoflegends.com/cdn/16.19.1/img/item/3031.png");
       await page.getByRole("radio", { name: "Gume do Infinito" }).check();
-      await page.getByRole("button", { name: "Responder", exact: true }).click();
+      await page.getByRole("button", { name: "Confirmar escolha" }).click();
       await expect(page.getByRole("radio", { name: "Gume do Infinito" })).toBeDisabled();
       expect(answeredItemId).toBe(3031);
       expect(calls.count("POST /api/v1/learning-attempts/:id/reveal")).toBe(0);
-      await page.getByRole("button", { name: "Revelar comparação" }).click();
+      await page.getByRole("button", { name: "Ver a análise completa" }).click();
       await expect(page.locator(".comparison-list").getByText("Gume do Infinito", { exact: true })).toBeVisible();
       await expect(page.getByText(/faltam 150 de ouro/)).toBeVisible();
       await expect(page.locator(".comparison-list img")).toHaveAttribute("src", "https://ddragon.leagueoflegends.com/cdn/16.19.1/img/item/3031.png");

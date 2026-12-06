@@ -22,6 +22,7 @@ def fact(
     skipped: bool = False,
     match: str = "BR1_1",
     participant: int = 1,
+    best: bool = False,
 ) -> AttemptFact:
     return AttemptFact(
         decision_id=decision,
@@ -33,6 +34,7 @@ def fact(
         hint_level=hint,
         reflected=reflected,
         lost=lost,
+        best=best,
     )
 
 
@@ -56,6 +58,16 @@ def test_xp_counts_the_best_attempt_per_decision_and_ignores_open_or_skipped() -
     assert game["xp"] == 85 and game["studiedDecisions"] == 2
     unlocked = {a["key"] for a in game["achievements"] if a["unlocked"]}
     assert {"first_study", "first_reflection"} <= unlocked and "no_hint_5" not in unlocked
+
+
+def test_choosing_the_best_item_of_the_challenge_earns_extra_xp() -> None:
+    a, b = uuid.uuid4(), uuid.uuid4()
+    facts = [
+        fact(a, status="ANSWERED", best=True),  # 20 + 15
+        fact(b, status="ANSWERED"),  # 20 (respondeu outra opção)
+        fact(b, status="ANSWERED", skipped=True, best=False),  # 0
+    ]
+    assert summarize(facts, now=NOW, eligible_by_match={})["xp"] == 55
 
 
 def test_streak_survives_until_the_end_of_the_next_day() -> None:

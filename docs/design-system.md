@@ -390,6 +390,24 @@ Revisão com as skills better-ui e ui-ux-pro-max (09/11/2026), conferida em
   - Com `prefers-reduced-motion`, nada sobe, cresce ou pulsa. Testes:
     `tests/e2e/late-explanation.spec.ts`.
 
+## Desafio da decisão
+
+Revisão de 06/12/2026 com a skill ui-ux-pro-max (`features/study/StudyPanel.tsx`, estilos em
+`review.css`, testes em `tests/e2e/study.spec.ts`):
+
+- A decisão abre no desafio. Cartões de modo na ordem do aprendizado (Praticar, depois
+  Analisar) e o atalho "Pular para a análise".
+- Etapas 1 Objetivo → 2 Escolha → 3 Veredito → 4 Aprender (`aria-current="step"`). No
+  celular só a etapa atual mostra o nome.
+- Objetivo em mini abas (pílulas de 44 px com `aria-pressed`). Elas travam enquanto o
+  desafio está aberto; depois do veredito, outra aba começa um desafio novo.
+- Itens em cartões grandes, com o rádio cobrindo o cartão inteiro. Dois por linha a partir
+  de 360 px; foco visível pelo `:has(:focus-visible)`.
+- Veredito com ícone, título e porquê em números reais. Selos com texto, não só cor:
+  Melhor (dourado), Boa (roxo), Serve menos aqui (esmaecido). XP em pílulas e medalha que
+  entra com escala. Cartões e veredito sobem 8 px com fade; `prefers-reduced-motion`
+  desliga tudo.
+
 ## Ativos
 
 - Retratos e ícones de invocador: Data Dragon da Riot, na versão do catálogo.

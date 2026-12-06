@@ -40,7 +40,7 @@ export type Route =
   | { name: "historyMatch"; matchId: string; participantId: number | null }
   | { name: "import"; jobId: string }
   | { name: "match"; matchId: string; participantId: number | null }
-  | { name: "decision"; decisionId: string }
+  | { name: "decision"; decisionId: string; mode?: "analysis" }
   | {
       name: "player";
       gameName: string;
@@ -224,7 +224,7 @@ export function routeToPath(route: Route): string {
       return route.participantId === null ? base : `${base}?participant=${route.participantId}`;
     }
     case "decision":
-      return `/decisions/${route.decisionId}`;
+      return `/decisions/${route.decisionId}${route.mode === "analysis" ? "?mode=analysis" : ""}`;
     case "player": {
       const base = `/jogador/${encodeURIComponent(route.gameName)}-${encodeURIComponent(route.tagLine)}`;
       const params = new URLSearchParams();
@@ -243,4 +243,9 @@ export function routeToPath(route: Route): string {
     case "notFound":
       return route.path;
   }
+}
+
+/** Modo da tela de decisão: o desafio é o padrão; `?mode=analysis` abre a análise direto. */
+export function decisionMode(href: string): "practice" | "analysis" {
+  return new URLSearchParams(href.split("?")[1]).get("mode") === "analysis" ? "analysis" : "practice";
 }

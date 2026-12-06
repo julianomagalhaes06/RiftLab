@@ -46,6 +46,12 @@ test.describe("saúde das regras herdadas", () => {
     return calls;
   }
 
+  /** A decisão abre no desafio; quem só quer consultar pula para a análise. */
+  async function skipToAnalysis(page: Page) {
+    await page.getByRole("link", { name: "Pular para a análise" }).click();
+    await expect(page).toHaveURL(/mode=analysis/);
+  }
+
   test("REJECT bloqueia o estudo sem ocultar o contexto, acessível pelo teclado", async ({ page }) => {
     const calls = await openDecision(page, "SUSPENDED");
     // Uma linha curta visível; os números ficam recolhidos e abrem pelo teclado.
@@ -56,7 +62,7 @@ test.describe("saúde das regras herdadas", () => {
     await page.keyboard.press("Enter");
     await expect(page.getByText(/8 divergências em 35 participantes limpos/)).toBeVisible();
     await expect(page.getByRole("heading", { name: "Inventário antes da decisão" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Estudar esta decisão" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Desafio desta decisão" })).toHaveCount(0);
     expect(calls.count("POST /api/v1/learning-attempts")).toBe(0);
     expect(calls.count("POST /api/v1/analyses")).toBe(0);
   });
@@ -66,13 +72,14 @@ test.describe("saúde das regras herdadas", () => {
     await expect(page.getByText(/Análise bloqueada: as regras de itens do patch 16\.19 precisam ser recontadas/)).toBeVisible();
     await page.locator("details.decision-inherited summary").click();
     await expect(page.getByText(/amostra atual foi invalidada e precisa de recontagem/)).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Estudar esta decisão" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Desafio desta decisão" })).toHaveCount(0);
     expect(calls.count("POST /api/v1/learning-attempts")).toBe(0);
     expect(calls.count("POST /api/v1/analyses")).toBe(0);
   });
 
   test("suspensa só fora dos itens principais: aviso de uma linha e análise disponível", async ({ page }) => {
     const calls = await openDecision(page, "SUSPENDED", false, true);
+    await skipToAnalysis(page);
     const notice = page.getByTestId("rules-main-items-confirmed");
     await expect(notice.locator("summary")).toHaveText("Regras de itens herdadas do patch 16.19, conferidas nos itens principais.");
     await expect(notice).not.toHaveAttribute("open");
@@ -84,6 +91,7 @@ test.describe("saúde das regras herdadas", () => {
 
   test("NO_SAMPLE com itens principais conferidos não diz bloqueada e mantém a análise", async ({ page }) => {
     const calls = await openDecision(page, "SUSPENDED", true, true);
+    await skipToAnalysis(page);
     const notice = page.getByTestId("rules-main-items-confirmed");
     await expect(notice.locator("summary")).toHaveText("Regras de itens herdadas do patch 16.19, conferidas nos itens principais.");
     await expect(page.getByText(/Análise bloqueada/)).toHaveCount(0);
@@ -97,11 +105,14 @@ test.describe("saúde das regras herdadas", () => {
     await page.setViewportSize({ width: 360, height: 740 });
     const calls = await openDecision(page, "UNVERIFIED");
     await expect(page.getByText(/Ainda sem amostra para conferir/)).toBeVisible();
+    // Abre no desafio; a análise continua disponível pelo atalho.
+    await expect(page.getByRole("heading", { name: "Desafio desta decisão" })).toBeVisible();
+    await skipToAnalysis(page);
     await expect(page.getByRole("heading", { name: "Análise da decisão" })).toBeVisible();
     await expect.poll(() => calls.count("POST /api/v1/analyses")).toBe(1);
     await page.getByRole("button", { name: "Praticar decisão" }).click();
-    await expect(page.getByRole("heading", { name: "Estudar esta decisão" })).toBeVisible();
-    await page.getByRole("button", { name: /Confirmar objetivo e começar/ }).click();
+    await expect(page.getByRole("heading", { name: "Desafio desta decisão" })).toBeVisible();
+    await page.getByRole("button", { name: "Equilibrado", exact: true }).click();
     await expect.poll(() => calls.count("POST /api/v1/learning-attempts")).toBe(1);
     const widths = await page.evaluate(() => ({
       viewport: document.documentElement.clientWidth,

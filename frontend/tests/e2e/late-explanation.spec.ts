@@ -52,7 +52,7 @@ async function openLateDecision(page: Page) {
     await new Promise((resolve) => setTimeout(resolve, 1200));
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(explanation(id)) });
   });
-  await page.goto(`/decisions/${DECISION_1}`);
+  await page.goto(`/decisions/${DECISION_1}?mode=analysis`);
   await expect(page.getByRole("heading", { name: "Comparação", exact: true })).toBeVisible();
 }
 

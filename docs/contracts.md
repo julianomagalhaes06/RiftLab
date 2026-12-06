@@ -189,9 +189,9 @@ CLI prevista (implementar em S1–S6): cc catalog sync; cc ingest --manifest PAT
 
 ## Contrato de aprendizagem (RF13–16)
 
-- POST /api/v1/learning-attempts: {decisionId, objective} + Idempotency-Key → 201 {attemptId,status:OPEN,context,options,hintLevel:0}. options sem rank/score/evidence que revele ordem, sem compra histórica; ordem estável aleatorizada por tentativa. Chave repetida/corpo idêntico 200, divergente 409.
+- POST /api/v1/learning-attempts: {decisionId, objective} + Idempotency-Key → 201 {attemptId,status:OPEN,context,options,hintLevel:0}. options sem rank/score/evidence que revele ordem, sem compra histórica; ordem estável aleatorizada por tentativa. Desafio study_v2 (06/12/2026): options = 1º item da análise para o objetivo + até 3 distratores coerentes (plausíveis desta decisão que servem ao objetivo, com chance menor; depois os outros candidatos da análise). Chave repetida/corpo idêntico 200, divergente 409.
 - GET /api/v1/learning-attempts/{id}: estado público da tentativa, preservando ocultação antes de REVEALED.
-- POST /api/v1/learning-attempts/{id}/answer: {itemId ou null, rationale?, skipped:boolean} → 200 ANSWERED; se não skipped, item obrigatório; máximo 1000 caracteres. Reenvio igual idempotente, alteração após ANSWERED retorna 409 ATTEMPT_LOCKED; nova escolha requer nova tentativa.
+- POST /api/v1/learning-attempts/{id}/answer: {itemId ou null, rationale?, skipped:boolean} → 200 ANSWERED; se não skipped, item obrigatório; máximo 1000 caracteres. Reenvio igual idempotente, alteração após ANSWERED retorna 409 ATTEMPT_LOCKED; nova escolha requer nova tentativa. Depois de responder (ou revelar), study_v2 traz em cada opção `grade` (BEST, GOOD, WEAK), `share` (chance estimada nesta partida, só late game) e `why` (atributos que servem ao objetivo), e `verdict` {grade: BEST|GOOD|WEAK|SKIPPED, bestItemId}. Enquanto OPEN, esses campos são nulos (o schema recusa o contrário).
 - POST /api/v1/learning-attempts/{id}/hint: {level:1|2} → pista curada, registra maior nível acessado; não muda ordem nem revela ranking.
 - POST /api/v1/learning-attempts/{id}/reveal: {explicit:true} → 200 REVEALED com analysisId/comparação; permite OPEN por pedido explícito, monotônico/idempotente. Criação da análise e atualização da tentativa atômicas quanto à persistência; inferência fora de transação longa.
 

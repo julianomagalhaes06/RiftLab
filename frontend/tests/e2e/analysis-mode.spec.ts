@@ -2,13 +2,13 @@ import { expect, test } from "@playwright/test";
 import { DECISION_1, DECISION_2, decisionState, decisionSummary, mockApi, ok } from "./support/mock-api";
 
 for (const width of [360, 1280]) {
-  test(`análise direta e prática separadas em ${width}px`, async ({ page }) => {
+  test(`análise por ?mode=analysis e desafio separados em ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     const calls = await mockApi(page);
-    await page.goto(`/decisions/${DECISION_1}`);
+    await page.goto(`/decisions/${DECISION_1}?mode=analysis`);
     await expect(page.getByRole("heading", { name: "Comparação", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Analisar decisão", exact: true })).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByText(/Qual destas você compraria/)).toHaveCount(0);
+    await expect(page.getByText(/Qual item/)).toHaveCount(0);
     expect(calls.count("POST /api/v1/learning-attempts")).toBe(0);
     expect(calls.count("POST /api/v1/analyses")).toBe(1);
     await expect(page.getByRole("link", { name: /Baixar análise/ })).toHaveCount(0);
@@ -21,12 +21,17 @@ for (const width of [360, 1280]) {
     const practice = page.getByRole("button", { name: "Praticar decisão", exact: true });
     await practice.focus();
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(/mode=practice/);
+    await expect(page).not.toHaveURL(/mode=/);
     await expect(page.getByRole("heading", { name: "Comparação", exact: true })).toHaveCount(0);
-    await page.getByRole("button", { name: "Confirmar objetivo e começar" }).click();
-    await expect(page.getByText(/Qual destas você compraria/)).toBeVisible();
+    await page.getByRole("button", { name: "Equilibrado", exact: true }).click();
+    await expect(page.getByText("Qual item você compraria neste momento?")).toBeVisible();
     expect(calls.count("POST /api/v1/learning-attempts/:id/reveal")).toBe(0);
-    await page.getByRole("button", { name: "Revelar comparação" }).click();
+    // A análise só abre depois de responder: primeiro o veredito.
+    await expect(page.getByRole("button", { name: "Ver a análise completa" })).toHaveCount(0);
+    await page.getByText("Não sei", { exact: true }).click();
+    await page.getByRole("button", { name: "Confirmar escolha" }).click();
+    await expect(page.getByRole("heading", { name: "Sem resposta desta vez" })).toBeVisible();
+    await page.getByRole("button", { name: "Ver a análise completa" }).click();
     await expect(page.getByRole("heading", { name: "Comparação", exact: true })).toBeVisible();
   });
 }
@@ -43,7 +48,7 @@ test("trocar de momento mantém decisão e análise na tela, sem piscar nem volt
     if (/\/decisions\/|\/analyses$/.test(new URL(route.request().url()).pathname)) await new Promise((r) => setTimeout(r, 400));
     await route.fallback();
   });
-  await page.goto(`/decisions/${DECISION_1}`);
+  await page.goto(`/decisions/${DECISION_1}?mode=analysis`);
   await expect(page.getByRole("heading", { name: "Comparação", exact: true })).toBeVisible();
   const strip = page.getByRole("link", { name: "Ir para a decisão em 15:05" });
   await strip.scrollIntoViewIfNeeded();
@@ -91,7 +96,7 @@ test("trocar de momento: o marcador desliza na faixa e o item que entrou brilha"
     "GET /api/v1/decisions/:id": ({ url }) => ok(url.pathname.endsWith(DECISION_2) ? decisionState(later) : decisionState()),
     "GET /api/v1/matches/:id/decisions": () => ok({ items: [decisionSummary(), decisionSummary(later)], nextCursor: null }),
   });
-  await page.goto(`/decisions/${DECISION_1}`);
+  await page.goto(`/decisions/${DECISION_1}?mode=analysis`);
   await expect(page.locator(".decision-strip__marker")).toHaveCount(1);
   await expect(page.locator(".inventory-grid__glow")).toHaveCount(0); // entrada direta: nada a comparar
   const motion = page.evaluate(() => new Promise<{ positions: number[]; glow: number[]; finalGlow: number }>((done) => {

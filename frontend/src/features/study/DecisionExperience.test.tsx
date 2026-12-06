@@ -14,14 +14,14 @@ const result = {
 };
 let mock: MockApi;
 beforeEach(() => {
-  window.history.replaceState(null, "", `/decisions/${decisionId}`);
+  window.history.replaceState(null, "", `/decisions/${decisionId}?mode=analysis`);
   mock = createMockApi();
   vi.stubGlobal("fetch", mock.fetch);
 });
 afterEach(() => { vi.unstubAllGlobals(); window.history.replaceState(null, "", "/"); });
 function open() { render(<RouterProvider><DecisionExperience decisionId={decisionId} /></RouterProvider>); }
 
-describe("Analisar como padrão, praticar opcionalmente", () => {
+describe("Análise por ?mode=analysis; a decisão abre no desafio", () => {
   it("compara diretamente com objetivo equilibrado sem criar tentativa ou exigir resposta", async () => {
     mock.on("POST", /^\/api\/v1\/analyses$/, () => json(201, result));
     open();
@@ -68,13 +68,19 @@ describe("Analisar como padrão, praticar opcionalmente", () => {
     expect(mock.callsTo("POST", /learning-attempts/)).toHaveLength(0);
   });
 
-  it("o link explícito de prática não analisa nem revela automaticamente", () => {
-    window.history.replaceState(null, "", `/decisions/${decisionId}?mode=practice`);
+  it("sem modo na URL, a decisão abre no desafio: nada analisado nem revelado, e dá para pular", () => {
+    window.history.replaceState(null, "", `/decisions/${decisionId}`);
     open();
-    expect(screen.getByRole("heading", { name: "Estudar esta decisão" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Desafio desta decisão" })).toBeInTheDocument();
     expect(mock.callsTo("POST", /analyses|learning-attempts/)).toHaveLength(0);
     expect(screen.queryByRole("heading", { name: "Comparação" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Praticar decisão" })).toHaveAttribute("aria-pressed", "true");
+    // Praticar vem primeiro também na ordem dos cartões de modo.
+    const modes = screen.getAllByRole("button", { name: /decisão$/ }).map((button) => button.textContent);
+    expect(modes[0]).toContain("Praticar decisão");
+    fireEvent.click(screen.getByRole("link", { name: "Pular para a análise" }));
+    expect(window.location.search).toBe("?mode=analysis");
+    expect(screen.getByRole("button", { name: "Analisar decisão" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("preserva abstenção sem inventar uma recomendação", async () => {
@@ -104,6 +110,6 @@ describe("Analisar como padrão, praticar opcionalmente", () => {
     expect(mock.callsTo("POST", /^\/api\/v1\/analyses$/)[0].signal?.aborted).toBe(true);
     await act(async () => { resolve(json(201, result)); });
     expect(screen.queryByRole("heading", { name: "Comparação" })).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Estudar esta decisão" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Desafio desta decisão" })).toBeInTheDocument();
   });
 });

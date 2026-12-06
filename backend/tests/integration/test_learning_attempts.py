@@ -32,10 +32,14 @@ async def test_choice_before_reveal_then_comparison(
     again = await _attempt(app_client, decision["decisionId"], key)
     assert created.status_code == 201 and again.status_code == 200
     state = created.json()
-    assert state["status"] == "OPEN" and state["options"] == [
-        {"itemId": 100010, "name": "Item Composto Sintético"}
-    ]
-    assert all(set(option) == {"itemId", "name"} for option in state["options"])
+    assert state["status"] == "OPEN" and [
+        {"itemId": o["itemId"], "name": o["name"]} for o in state["options"]
+    ] == [{"itemId": 100010, "name": "Item Composto Sintético"}]
+    # Antes de responder, nada de nota, chance ou atributos do objetivo.
+    assert all(
+        o["grade"] is None and o["share"] is None and o["why"] is None for o in state["options"]
+    )
+    assert state["verdict"] is None
     assert (
         state["historicalItemId"] is None
         and state["comparison"] is None
@@ -59,6 +63,9 @@ async def test_choice_before_reveal_then_comparison(
         f"/api/v1/learning-attempts/{attempt}/answer", json={"skipped": True}
     )
     assert first.status_code == 200 and first.json()["status"] == "ANSWERED"
+    # Desafio (study_v2): ao responder vêm a nota de cada opção e qual era a melhor.
+    assert first.json()["verdict"] == {"grade": "BEST", "bestItemId": 100010}
+    assert first.json()["options"][0]["grade"] == "BEST"
     assert repeat.status_code == 200
     assert change.status_code == 409 and change.json()["code"] == "ATTEMPT_LOCKED"
 
@@ -247,6 +254,9 @@ async def test_study_options_come_from_the_same_computation_as_the_reveal(
     assert options["step"] == "options" and reveal["step"] == "reveal"
     assert options["session_factory"] is not None and options["artifacts_dir"] == late_dir
     assert reveal["artifacts_dir"] == late_dir
-    assert sorted(o["itemId"] for o in state["options"]) == sorted(
-        c["itemId"] for c in revealed["comparison"]["candidates"]
-    )
+    # O desafio não repete a análise: o melhor item é o 1º da comparação; os distratores podem
+    # ser plausíveis que a comparação não mostra.
+    assert options["pool"] == learning_app.PRACTICE_POOL
+    best = revealed["verdict"]["bestItemId"]  # revelou sem responder: SKIPPED, com a melhor
+    assert best == revealed["comparison"]["candidates"][0]["itemId"]
+    assert best in {o["itemId"] for o in state["options"]}

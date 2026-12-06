@@ -5,7 +5,7 @@ for (const width of [1280, 360]) {
   test(`glossário em ${width}px: teclado, estudo e prática sem ajuda`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     const api = await mockApi(page);
-    await page.goto(`/decisions/${DECISION_1}?mode=practice`);
+    await page.goto(`/decisions/${DECISION_1}`);
     const glossary = page.locator("details.glossary");
     const summary = glossary.locator("summary");
     await expect(summary).toBeVisible();
@@ -21,18 +21,23 @@ for (const width of [1280, 360]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.keyboard.press("Space");
     await expect(glossary).not.toHaveAttribute("open");
-    await page.getByLabel(/Praticar sem pistas/).check();
+    await page.getByLabel(/Sem pistas/).check();
     await expect(summary).toHaveCount(0);
-    await page.getByLabel(/Praticar sem pistas/).uncheck();
+    await page.getByLabel(/Sem pistas/).uncheck();
     await expect(summary).toBeVisible();
-    await page.getByRole("button", { name: "Confirmar objetivo e começar" }).click();
-    await expect(page.getByText("Qual destas você compraria? (ordem sem significado)")).toBeVisible();
+    await page.getByRole("button", { name: "Equilibrado", exact: true }).click();
+    await expect(page.getByText("Qual item você compraria neste momento?")).toBeVisible();
     await expect(summary).toBeVisible();
     await summary.click();
     expect(api.count("POST /api/v1/learning-attempts/:id/hint")).toBe(0);
     expect(api.count("POST /api/v1/learning-attempts/:id/reveal")).toBe(0);
-    await page.getByRole("button", { name: "Revelar comparação" }).click();
+    await page.getByText("Não sei", { exact: true }).click();
+    await page.getByRole("button", { name: "Confirmar escolha" }).click();
+    await page.getByRole("button", { name: "Ver a análise completa" }).click();
     await expect(page.getByRole("heading", { name: "Comparação", exact: true })).toBeVisible();
-    await expect(summary).toBeVisible();
+    // Depois de revelar, os termos ficam no "Como ler", como na análise.
+    await expect(summary).toHaveCount(0);
+    await page.getByText("Como ler esta comparação").click();
+    await expect(page.getByText("O que significa cada termo")).toBeVisible();
   });
 }

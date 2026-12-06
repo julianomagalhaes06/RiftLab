@@ -2142,13 +2142,20 @@ export interface components {
          * LearningAttemptOption
          * @description Alternativa exibida antes do reveal: "sem rank/score/evidence que
          *     revele ordem, sem compra historica; ordem estavel aleatorizada por
-         *     tentativa" (docs/contracts.md) — por isso o schema nao tem esses campos.
+         *     tentativa" (docs/contracts.md). Só depois de responder (study_v2) vêm a nota da opção,
+         *     a chance estimada nesta partida (late game) e os atributos que servem ao objetivo.
          */
         LearningAttemptOption: {
+            /** Grade */
+            grade?: ("BEST" | "GOOD" | "WEAK") | null;
             /** Itemid */
             itemId: number;
             /** Name */
             name?: string | null;
+            /** Share */
+            share?: number | null;
+            /** Why */
+            why?: string | null;
         };
         /**
          * LearningAttemptPublicState
@@ -2205,6 +2212,7 @@ export interface components {
              */
             skipped: boolean;
             status: components["schemas"]["LearningAttemptState"];
+            verdict?: components["schemas"]["LearningAttemptVerdict"] | null;
         };
         /**
          * LearningAttemptReflectionRequest
@@ -2275,6 +2283,20 @@ export interface components {
             /** Skipped */
             skipped: boolean;
             status: components["schemas"]["LearningAttemptState"];
+        };
+        /**
+         * LearningAttemptVerdict
+         * @description Julgamento da resposta (study_v2): a nota da escolha e qual era a melhor para o
+         *     objetivo. SKIPPED quando a pessoa respondeu "Não sei".
+         */
+        LearningAttemptVerdict: {
+            /** Bestitemid */
+            bestItemId?: number | null;
+            /**
+             * Grade
+             * @enum {string}
+             */
+            grade: "BEST" | "GOOD" | "WEAK" | "SKIPPED";
         };
         /**
          * LearningGamification

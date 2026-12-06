@@ -5,27 +5,26 @@ import {
   type AnalysisReferenceSource,
   type AnalysisResult,
   type LearningAttempt,
-  type LearningProgress,
-  type ObjectiveForm,
+  type ObjectivePriority,
 } from "../../shared/api/client";
 import { ErrorNotice } from "../../shared/ui/ErrorNotice";
-import { ObjectivePicker } from "../objectives/ObjectivePicker";
 import { Reflection, ReviewerFeedback } from "../reports/AfterComparison";
 import { AssistantDock } from "../assistant/AssistantDock";
-import { objectiveLabel, objectiveOrigin } from "../objectives/objectiveText";
+import { OBJECTIVES, objectiveLabel, objectiveOrigin } from "../objectives/objectiveText";
 import { GlossaryDisclosure, GlossaryTerms } from "../review/components/GlossaryDisclosure";
 import { useItemName } from "../../shared/hooks/useItemName";
 import { ItemIcon } from "../../shared/ui/ItemIcon";
 import "../review/review.css";
-import { count } from "../../shared/text/count";
+import { GameIcon } from "../../shared/ui/GameIcon";
 import { CommitmentNote, LateChance, LateExplanation } from "./LateInsight";
 import { lateRole, lateSummaryText } from "./lateText";
 
 /**
- * Jornada de estudo de uma decisão (CC-304/305, docs/learning-design.md): escolher o
- * objetivo, escolher entre alternativas em ordem neutra (ou "não sei"), consultar pistas
- * e só então revelar a comparação. Antes de revelar não há posição, pontuação, custo nem
- * compra histórica na tela.
+ * Desafio de uma decisão (CC-304/305, docs/learning-design.md; desafio em etapas 06/12/2026):
+ * escolher o objetivo nas mini abas, escolher entre o melhor item e distratores coerentes do
+ * mesmo objetivo (ordem neutra, ou "não sei"), consultar pistas, receber o veredito e só então
+ * abrir a análise completa. Antes de responder não há posição, pontuação, custo nem compra
+ * histórica na tela; o objetivo por texto fica no assistente da análise, não aqui.
  */
 
 const ENGINE_TEXT: Readonly<Record<string, string>> = {
@@ -327,31 +326,147 @@ export function Scenario({ decisionId, comparison }: { decisionId: string; compa
  * anterior continua na tela; falha ou timeout da interpretação não a apagam.
  */
 /** Progresso local descritivo (CC-505): contagens, sem nota nem estimativa de habilidade. */
-function Progress() {
-  const [progress, setProgress] = useState<LearningProgress | null>(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    api
-      .getProgress(controller.signal)
-      .then(setProgress)
-      .catch(() => setProgress(null));
-    return () => controller.abort();
-  }, []);
-  if (!progress || progress.study.attempts + progress.transfer.attempts === 0) {
-    return null;
-  }
+/** Etapas do desafio: a ordem é o próprio método (escolher, ser julgado, depois aprender). */
+const STEPS = ["Objetivo", "Escolha", "Veredito", "Aprender"] as const;
+
+function PracticeSteps({ current }: { current: number }) {
   return (
-    <p className="muted">
-      Neste computador: {count(progress.study.attempts, "estudo", "estudos")}, {progress.study.reflections} com
-      reflexão, {progress.study.usedHints} com pistas; {count(progress.transfer.attempts, "prática", "práticas")} sem
-      pistas. São só contagens: não medem habilidade.
-    </p>
+    <ol className="practice-steps" aria-label="Etapas do desafio">
+      {STEPS.map((step, index) => (
+        <li
+          key={step}
+          className={index < current ? "practice-steps__step is-done" : index === current ? "practice-steps__step is-current" : "practice-steps__step"}
+          aria-current={index === current ? "step" : undefined}
+        >
+          <span className="practice-steps__dot" aria-hidden="true">{index + 1}</span>
+          <span className="practice-steps__label">{step}</span>
+          {index < current ? <span className="sr-only"> (feito)</span> : null}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Mini abas do objetivo: escolher uma já monta o desafio daquele objetivo. Depois do veredito,
+ * outra aba começa um desafio novo (a tentativa anterior fica salva). */
+function ObjectiveTabs({ value, disabled, onPick }: {
+  value: ObjectivePriority | null;
+  disabled: boolean;
+  onPick: (priority: ObjectivePriority) => void;
+}) {
+  const current = OBJECTIVES.find((option) => option.value === value);
+  return (
+    <div className="practice-objective">
+      <div className="practice-tabs" role="group" aria-labelledby="practice-objective-label">
+        <span id="practice-objective-label" className="practice-tabs__label">Objetivo desta compra</span>
+        {OBJECTIVES.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            className="practice-tabs__tab"
+            aria-pressed={value === option.value}
+            disabled={disabled}
+            onClick={() => onPick(option.value)}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+      <p className="practice-objective__hint">
+        {current ? `${current.label}: ${current.hint}.` : "Escolha um objetivo para montar o desafio."}
+      </p>
+    </div>
+  );
+}
+
+const GRADE: Readonly<Record<string, { badge: string; className: string }>> = {
+  BEST: { badge: "Melhor", className: "practice-choice--best" },
+  GOOD: { badge: "Boa", className: "practice-choice--good" },
+  WEAK: { badge: "Serve menos aqui", className: "practice-choice--weak" },
+};
+
+type Option = LearningAttempt["options"][number];
+
+function ChoiceCard({ option, order, name, checked, answered, chosen, onChange }: {
+  option: Option;
+  order: number;
+  name: string;
+  checked: boolean;
+  answered: boolean;
+  chosen: boolean;
+  onChange: () => void;
+}) {
+  const grade = answered && option.grade ? GRADE[option.grade] : null;
+  const classes = ["practice-choice", checked ? "practice-choice--checked" : "", grade?.className ?? ""].filter(Boolean).join(" ");
+  return (
+    <label className={classes} style={{ "--enter-order": order } as CSSProperties}>
+      <input type="radio" name="choice" className="practice-choice__input" checked={checked} onChange={onChange} />
+      <span className="practice-choice__icon"><ItemIcon itemId={option.itemId} /></span>
+      <span className="practice-choice__name">{name}</span>
+      {grade ? (
+        <span className="practice-choice__result">
+          <span className="practice-choice__badge">
+            {option.grade === "BEST" ? <GameIcon name="star" size={14} /> : null}
+            {grade.badge}
+          </span>
+          {option.share != null ? <span className="practice-choice__share">{percent(option.share)} nesta partida</span> : null}
+          {option.why ? <span className="practice-choice__why">{option.why}</span> : null}
+        </span>
+      ) : null}
+      {chosen ? <span className="practice-choice__mine">Sua escolha</span> : null}
+    </label>
+  );
+}
+
+function percent(value: number): string {
+  return `${Math.round(value * 100)}%`;
+}
+
+/** Veredito logo depois de responder: a nota da escolha, a melhor opção e o porquê em números
+ * reais (chance nesta partida e atributos que servem ao objetivo). Não é nota de habilidade. */
+function Verdict({ attempt, name, headingRef }: {
+  attempt: LearningAttempt;
+  name: (option: Option) => string;
+  headingRef: RefObject<HTMLHeadingElement | null>;
+}) {
+  const verdict = attempt.verdict;
+  if (!verdict) return null;
+  const best = attempt.options.find((option) => option.itemId === verdict.bestItemId);
+  const chosen = attempt.options.find((option) => option.itemId === attempt.selectedItemId);
+  const goal = objectiveLabel(attempt.objective?.priority).toLowerCase();
+  const forGoal = attempt.objective?.priority === "BALANCED" ? "neste momento" : `para ${goal}`;
+  const bestName = best ? name(best) : "O 1º item da análise";
+  const compare = best?.share != null && chosen?.share != null && chosen !== best
+    ? ` ${name(chosen)} aparece em ${percent(chosen.share)} das partidas parecidas; ${bestName}, em ${percent(best.share)}.`
+    : "";
+  const text: Record<string, { title: string; body: string; icon: "trophy" | "star" | "target" | "info" }> = {
+    BEST: { title: "Melhor escolha!", body: `${bestName} era o item que mais servia ${forGoal} nesta partida.${best?.why ? ` Ele traz ${best.why}.` : ""}`, icon: "trophy" },
+    GOOD: { title: "Boa escolha, mas havia uma melhor", body: `${bestName} servia mais ${forGoal}.${compare}`, icon: "star" },
+    WEAK: { title: "Serve ao objetivo, mas pesa menos aqui", body: `${bestName} era a melhor opção ${forGoal}.${compare}`, icon: "target" },
+    SKIPPED: { title: "Sem resposta desta vez", body: `${bestName} era a melhor opção ${forGoal}. Na próxima, arrisque um palpite: errar também ensina.`, icon: "info" },
+  };
+  const view = text[verdict.grade] ?? text.SKIPPED;
+  return (
+    <section className={`practice-verdict practice-verdict--${verdict.grade.toLowerCase()}`} aria-labelledby="practice-verdict-heading">
+      <span className="practice-verdict__icon" aria-hidden="true"><GameIcon name={view.icon} size={26} /></span>
+      <div className="practice-verdict__body">
+        <h4 id="practice-verdict-heading" ref={headingRef} tabIndex={-1}>{view.title}</h4>
+        <p>{view.body}</p>
+        {verdict.grade !== "SKIPPED" ? (
+          <p className="practice-verdict__xp">
+            <span className="practice-xp">+20 XP por estudar</span>
+            {verdict.grade === "BEST" ? <span className="practice-xp practice-xp--gold">+15 XP pela melhor escolha</span> : null}
+            <span className="practice-verdict__note">uma vez por decisão</span>
+          </p>
+        ) : null}
+      </div>
+    </section>
   );
 }
 
 export function StudyPanel({ decisionId }: { decisionId: string }) {
   const name = useItemName();
-  const [objective, setObjective] = useState<ObjectiveForm>({ priority: "BALANCED" });
+  const [priority, setPriority] = useState<ObjectivePriority | null>(null);
   const [transfer, setTransfer] = useState(false);
   const [attempt, setAttempt] = useState<LearningAttempt | null>(null);
   const [choice, setChoice] = useState<number | "skip" | null>(null);
@@ -360,9 +475,9 @@ export function StudyPanel({ decisionId }: { decisionId: string }) {
   const [error, setError] = useState<unknown>(null);
   // O botão clicado some quando a tentativa avança; o foco vai para o próximo passo em vez
   // de cair no topo da página (teclado e leitor de tela).
-  const studyHeading = useRef<HTMLHeadingElement>(null);
   const choiceLegend = useRef<HTMLLegendElement>(null);
   const hintList = useRef<HTMLUListElement>(null);
+  const verdictHeading = useRef<HTMLHeadingElement>(null);
   const revealButton = useRef<HTMLButtonElement>(null);
   const comparisonHeading = useRef<HTMLHeadingElement>(null);
   const previous = useRef<LearningAttempt | null>(null);
@@ -373,14 +488,14 @@ export function StudyPanel({ decisionId }: { decisionId: string }) {
     if (attempt === null || before === attempt) {
       return;
     }
-    if (before === null) {
-      (choiceLegend.current ?? studyHeading.current)?.focus();
+    if (before === null || before.attemptId !== attempt.attemptId) {
+      choiceLegend.current?.focus();
     } else if (attempt.status === "REVEALED" && before.status !== "REVEALED") {
       comparisonHeading.current?.focus();
     } else if (attempt.hintLevel > before.hintLevel) {
       hintList.current?.focus();
     } else if (attempt.status === "ANSWERED" && before.status === "OPEN") {
-      revealButton.current?.focus();
+      (verdictHeading.current ?? revealButton.current)?.focus();
     }
   }, [attempt]);
 
@@ -396,51 +511,40 @@ export function StudyPanel({ decisionId }: { decisionId: string }) {
     }
   }
 
-  if (attempt === null) {
-    return (
-      <section className="surface match-panel study-panel" aria-labelledby="study-heading">
-        <h3 id="study-heading">Estudar esta decisão</h3>
-        <p className="muted">Escolha o que você queria priorizar antes de ver as alternativas.</p>
-        {!transfer ? <GlossaryDisclosure /> : null}
-        <ObjectivePicker idPrefix="study" value={objective} onChange={setObjective} />
-        <label className="radio-option">
-          <input type="checkbox" checked={transfer} onChange={(event) => setTransfer(event.target.checked)} />
-          Praticar sem pistas (transferência): use numa decisão diferente da que você estudou.
-        </label>
-        <Progress />
-        <div className="actions">
-          <button
-            type="button"
-            className="button"
-            disabled={busy}
-            onClick={() => run(() =>
-                api.createAttempt(
-                  decisionId,
-                  objective,
-                  crypto.randomUUID(),
-                  undefined,
-                  transfer ? "TRANSFER" : "STUDY",
-                ),
-              )}
-          >
-            Confirmar objetivo e começar
-          </button>
-        </div>
-        {error ? <ErrorNotice error={error} /> : null}
-      </section>
-    );
+  function start(next: ObjectivePriority) {
+    setPriority(next);
+    setChoice(null);
+    setRationale("");
+    void run(() => api.createAttempt(decisionId, { priority: next }, crypto.randomUUID(), undefined, transfer ? "TRANSFER" : "STUDY"));
   }
 
-  const revealed = attempt.status === "REVEALED";
-  const answered = attempt.status !== "OPEN";
+  const revealed = attempt?.status === "REVEALED";
+  const answered = attempt !== null && attempt.status !== "OPEN";
+  const step = attempt === null ? 0 : revealed ? 3 : answered ? 2 : 1;
+  // Durante o desafio aberto, trocar de objetivo descartaria a escolha: as abas travam até o
+  // veredito (ou até revelar), quando outra aba vira um desafio novo.
+  const tabsLocked = busy || (attempt !== null && !answered && attempt.options.length > 0);
+  const goal = attempt?.objective?.priority;
+  const question = goal && goal !== "BALANCED"
+    ? `Qual item serve melhor a ${objectiveLabel(goal).toLowerCase()} nesta partida?`
+    : "Qual item você compraria neste momento?";
   return (
-    <section className="surface match-panel study-panel" aria-labelledby="study-heading">
-      <h3 id="study-heading" ref={studyHeading} tabIndex={-1}>
-        Estudar esta decisão
-      </h3>
-      {attempt.mode === "TRANSFER" ? <p className="muted">Modo sem pistas (transferência).</p> : null}
-      {attempt.mode !== "TRANSFER" ? <GlossaryDisclosure /> : null}
-      {attempt.options.length === 0 ? (
+    <section className="surface match-panel study-panel practice" aria-labelledby="study-heading">
+      <div className="practice__head">
+        <h3 id="study-heading">Desafio desta decisão</h3>
+        <PracticeSteps current={step} />
+      </div>
+      <ObjectiveTabs value={priority} disabled={tabsLocked} onPick={start} />
+      {attempt === null ? (
+        <label className="practice-transfer">
+          <input type="checkbox" checked={transfer} onChange={(event) => setTransfer(event.target.checked)} />
+          Sem pistas: para uma decisão que você ainda não estudou
+        </label>
+      ) : null}
+      {/* Glossário curto até revelar (depois, os termos ficam no "Como ler" da comparação);
+          o modo sem pistas não tem glossário. */}
+      {(attempt === null ? !transfer : attempt.mode !== "TRANSFER" && !revealed) ? <GlossaryDisclosure /> : null}
+      {attempt !== null && attempt.options.length === 0 ? (
         <div className="notice notice--info" role="note">
           <p>Não há alternativas para estudar nesta decisão.</p>
           <ul>
@@ -449,109 +553,95 @@ export function StudyPanel({ decisionId }: { decisionId: string }) {
             ))}
           </ul>
         </div>
-      ) : (
-        <fieldset className="field" disabled={answered || busy}>
-          <legend ref={choiceLegend} tabIndex={-1}>
-            Qual destas você compraria? (ordem sem significado)
-          </legend>
-          {attempt.options.map((option) => (
-            <label key={option.itemId} className="radio-option">
-              <input
-                type="radio"
-                name="choice"
+      ) : null}
+      {attempt !== null && attempt.options.length > 0 ? (
+        <fieldset className="practice-challenge" disabled={answered || busy} key={attempt.attemptId}>
+          <legend ref={choiceLegend} tabIndex={-1} className="practice-challenge__question">{question}</legend>
+          <p className="practice-challenge__sub">
+            {attempt.mode === "TRANSFER" ? "Sem pistas. " : ""}Todos são plausíveis aqui, mas só um é o melhor. A ordem não tem significado.
+          </p>
+          <div className="practice-choices">
+            {attempt.options.map((option, index) => (
+              <ChoiceCard
+                key={option.itemId}
+                option={option}
+                order={index}
+                name={name(option)}
                 checked={answered ? attempt.selectedItemId === option.itemId : choice === option.itemId}
+                answered={answered}
+                chosen={answered && attempt.selectedItemId === option.itemId}
                 onChange={() => setChoice(option.itemId)}
               />
-              <span className="item-with-icon"><ItemIcon itemId={option.itemId} /><span>{name(option)}</span></span>
-            </label>
-          ))}
-          <label className="radio-option">
-            <input
-              type="radio"
-              name="choice"
-              checked={answered ? attempt.skipped === true : choice === "skip"}
-              onChange={() => setChoice("skip")}
-            />
-            Não sei
-          </label>
-          <label htmlFor="rationale">Por quê? (opcional)</label>
-          <textarea
-            id="rationale"
-            maxLength={1000}
-            value={answered ? (attempt.rationale ?? "") : rationale}
-            onChange={(event) => setRationale(event.target.value)}
-          />
+            ))}
+          </div>
+          {!answered ? (
+            <>
+              <label className="practice-skip">
+                <input type="radio" name="choice" checked={choice === "skip"} onChange={() => setChoice("skip")} />
+                Não sei
+              </label>
+              <label htmlFor="rationale" className="practice-rationale__label">Por quê? (opcional)</label>
+              <textarea id="rationale" className="practice-rationale" maxLength={1000} rows={2} value={rationale} onChange={(event) => setRationale(event.target.value)} />
+            </>
+          ) : attempt.rationale ? <p className="practice-rationale__saved">Seu porquê: {attempt.rationale}</p> : null}
         </fieldset>
-      )}
-      {(attempt.hints ?? []).length > 0 ? (
-        <ul className="hint-text" ref={hintList} tabIndex={-1} aria-label="Pistas abertas">
-          {(attempt.hints ?? []).map((hint) => (
+      ) : null}
+      {(attempt?.hints ?? []).length > 0 ? (
+        <ul className="practice-hints" ref={hintList} tabIndex={-1} aria-label="Pistas abertas">
+          {(attempt?.hints ?? []).map((hint) => (
             <li key={hint.text}>
               Pista {hint.level}: {hint.text}
             </li>
           ))}
         </ul>
       ) : null}
-      <div className="actions">
-        {!answered && attempt.options.length > 0 ? (
-          <button
-            type="button"
-            className="button"
-            disabled={choice === null || busy}
-            onClick={() =>
-              run(() =>
-                api.answerAttempt(attempt.attemptId, {
-                  itemId: choice === "skip" ? null : choice,
-                  skipped: choice === "skip",
-                  rationale: rationale.trim() || null,
-                }),
-              )
-            }
-          >
-            Responder
-          </button>
-        ) : null}
-        {!revealed && attempt.mode !== "TRANSFER" && attempt.options.length > 0 && attempt.hintLevel < 1 ? (
-          <button
-            type="button"
-            className="button button--secondary"
-            disabled={busy}
-            onClick={() => run(() => api.hintAttempt(attempt.attemptId, 1))}
-          >
-            Pista: observar ameaças
-          </button>
-        ) : null}
-        {!revealed && attempt.mode !== "TRANSFER" && attempt.options.length > 0 && attempt.hintLevel < 2 ? (
-          <button
-            type="button"
-            className="button button--secondary"
-            disabled={busy}
-            onClick={() => run(() => api.hintAttempt(attempt.attemptId, 2))}
-          >
-            Pista: custo e atributos
-          </button>
-        ) : null}
-        {!revealed ? (
-          <button
-            ref={revealButton}
-            type="button"
-            className="button button--secondary"
-            disabled={busy}
-            onClick={() => run(() => api.revealAttempt(attempt.attemptId))}
-          >
-            Revelar comparação
-          </button>
-        ) : null}
-      </div>
+      {attempt !== null && answered ? <Verdict attempt={attempt} name={name} headingRef={verdictHeading} /> : null}
+      {attempt !== null && attempt.options.length > 0 && !revealed ? (
+        <div className="actions practice-actions">
+          {!answered ? (
+            <button
+              type="button"
+              className="button"
+              disabled={choice === null || busy}
+              onClick={() =>
+                run(() =>
+                  api.answerAttempt(attempt.attemptId, {
+                    itemId: choice === "skip" ? null : choice,
+                    skipped: choice === "skip",
+                    rationale: rationale.trim() || null,
+                  }),
+                )
+              }
+            >
+              Confirmar escolha
+            </button>
+          ) : (
+            <button ref={revealButton} type="button" className="button" disabled={busy} onClick={() => run(() => api.revealAttempt(attempt.attemptId))}>
+              Ver a análise completa
+            </button>
+          )}
+          {!answered && attempt.mode !== "TRANSFER" && attempt.hintLevel < 1 ? (
+            <button type="button" className="button button--secondary" disabled={busy} onClick={() => run(() => api.hintAttempt(attempt.attemptId, 1))}>
+              Pista: observar ameaças
+            </button>
+          ) : null}
+          {!answered && attempt.mode !== "TRANSFER" && attempt.hintLevel < 2 ? (
+            <button type="button" className="button button--secondary" disabled={busy} onClick={() => run(() => api.hintAttempt(attempt.attemptId, 2))}>
+              Pista: custo e atributos
+            </button>
+          ) : null}
+          {answered ? <p className="practice-actions__note">Ou escolha outro objetivo acima para um desafio novo.</p> : null}
+        </div>
+      ) : null}
       {error ? <ErrorNotice error={error} /> : null}
-      {revealed ? <Comparison comparison={attempt.comparison ?? null} selectedItemId={attempt.selectedItemId} historicalItemId={attempt.historicalItemId} headingRef={comparisonHeading} commitment={attempt.commitment} /> : null}
-      {revealed ? <Scenario decisionId={decisionId} comparison={attempt.comparison ?? null} /> : null}
-
-      {revealed ? <Reflection attempt={attempt} onSaved={setAttempt} /> : null}
-
-      {revealed ? <ReviewerFeedback attempt={attempt} /> : null}
+      {attempt !== null && revealed ? <>
+        <Comparison comparison={attempt.comparison ?? null} selectedItemId={attempt.selectedItemId} historicalItemId={attempt.historicalItemId} headingRef={comparisonHeading} commitment={attempt.commitment} terms={attempt.mode !== "TRANSFER"} />
+        <Scenario decisionId={decisionId} comparison={attempt.comparison ?? null} />
+        <Reflection attempt={attempt} onSaved={setAttempt} />
+        <ReviewerFeedback attempt={attempt} />
+      </> : null}
       {/* Assistente só depois de revelar: perguntar antes entregaria a resposta do exercício. */}
-      {revealed && attempt.comparison && (attempt.comparison.candidates ?? []).length > 0 ? (
+      {attempt !== null && revealed && attempt.comparison && (attempt.comparison.candidates ?? []).length > 0 ? (
         <AssistantDock
           questionAnalysisId={attempt.comparison.late ? attempt.comparison.analysisId : null}
           objective={attempt.objective ?? undefined}

@@ -3034,8 +3034,24 @@
       },
       "LearningAttemptOption": {
         "additionalProperties": false,
-        "description": "Alternativa exibida antes do reveal: \"sem rank/score/evidence que\nrevele ordem, sem compra historica; ordem estavel aleatorizada por\ntentativa\" (docs/contracts.md) — por isso o schema nao tem esses campos.",
+        "description": "Alternativa exibida antes do reveal: \"sem rank/score/evidence que\nrevele ordem, sem compra historica; ordem estavel aleatorizada por\ntentativa\" (docs/contracts.md). Só depois de responder (study_v2) vêm a nota da opção,\na chance estimada nesta partida (late game) e os atributos que servem ao objetivo.",
         "properties": {
+          "grade": {
+            "anyOf": [
+              {
+                "enum": [
+                  "BEST",
+                  "GOOD",
+                  "WEAK"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grade"
+          },
           "itemId": {
             "minimum": 0.0,
             "title": "Itemid",
@@ -3051,6 +3067,30 @@
               }
             ],
             "title": "Name"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
           }
         },
         "required": [
@@ -3216,6 +3256,16 @@
           },
           "status": {
             "$ref": "#/components/schemas/LearningAttemptState"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LearningAttemptVerdict"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -3354,6 +3404,38 @@
           "createdAt"
         ],
         "title": "LearningAttemptSummary",
+        "type": "object"
+      },
+      "LearningAttemptVerdict": {
+        "additionalProperties": false,
+        "description": "Julgamento da resposta (study_v2): a nota da escolha e qual era a melhor para o\nobjetivo. SKIPPED quando a pessoa respondeu \"Não sei\".",
+        "properties": {
+          "bestItemId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bestitemid"
+          },
+          "grade": {
+            "enum": [
+              "BEST",
+              "GOOD",
+              "WEAK",
+              "SKIPPED"
+            ],
+            "title": "Grade",
+            "type": "string"
+          }
+        },
+        "required": [
+          "grade"
+        ],
+        "title": "LearningAttemptVerdict",
         "type": "object"
       },
       "LearningGamification": {

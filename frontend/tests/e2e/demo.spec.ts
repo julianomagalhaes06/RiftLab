@@ -19,10 +19,10 @@ async function openDecision(page: Page, matchId: string) {
 
 async function revealByForm(page: Page): Promise<string[]> {
   await page.getByRole("button", { name: "Praticar decisão", exact: true }).click();
-  await page.getByRole("button", { name: "Confirmar objetivo e começar" }).click();
+  await page.getByRole("button", { name: "Equilibrado", exact: true }).click();
   await page.getByText("Não sei", { exact: true }).click();
-  await page.getByRole("button", { name: "Responder" }).click();
-  await page.getByRole("button", { name: "Revelar comparação" }).click();
+  await page.getByRole("button", { name: "Confirmar escolha" }).click();
+  await page.getByRole("button", { name: "Ver a análise completa" }).click();
   await expect(page.getByRole("heading", { name: "Comparação" })).toBeFocused();
   return page.locator(".comparison-list > li > strong").allInnerTexts();
 }
@@ -50,7 +50,7 @@ test.describe("Roteiro da demonstração (stack de demonstração semeada)", () 
     await openDecision(page, "DEMO-0011");
     await expect(page.getByText("Inelegível para análise")).toBeVisible();
     await expect(page.getByText(/incerto/).first()).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Estudar esta decisão" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Desafio desta decisão" })).toHaveCount(0);
     await page.screenshot({ path: `${evidence}/evidencia-insuficiente.png`, fullPage: true });
   });
 

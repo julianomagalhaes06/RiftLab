@@ -28,13 +28,28 @@ class LearningAttemptCreateRequest(CamelModel):
     mode: Literal["STUDY", "TRANSFER"] = "STUDY"
 
 
+PracticeGrade = Literal["BEST", "GOOD", "WEAK"]
+
+
 class LearningAttemptOption(CamelModel):
     """Alternativa exibida antes do reveal: "sem rank/score/evidence que
     revele ordem, sem compra historica; ordem estavel aleatorizada por
-    tentativa" (docs/contracts.md) — por isso o schema nao tem esses campos."""
+    tentativa" (docs/contracts.md). Só depois de responder (study_v2) vêm a nota da opção,
+    a chance estimada nesta partida (late game) e os atributos que servem ao objetivo."""
 
     item_id: int = Field(ge=0)
     name: str | None = None
+    grade: PracticeGrade | None = None
+    share: float | None = Field(default=None, ge=0, le=1)
+    why: str | None = None
+
+
+class LearningAttemptVerdict(CamelModel):
+    """Julgamento da resposta (study_v2): a nota da escolha e qual era a melhor para o
+    objetivo. SKIPPED quando a pessoa respondeu "Não sei"."""
+
+    grade: Literal["BEST", "GOOD", "WEAK", "SKIPPED"]
+    best_item_id: int | None = None
 
 
 class LearningAttemptHint(CamelModel):
@@ -55,6 +70,7 @@ class LearningAttemptPublicState(CamelModel):
     status: LearningAttemptState
     context: dict[str, Any]
     options: list[LearningAttemptOption]
+    verdict: LearningAttemptVerdict | None = None  # só depois de responder
     hint_level: int = Field(ge=0, le=2)
     analysis_id: UUID | None = None
     decision_id: UUID | None = None
@@ -86,6 +102,10 @@ class LearningAttemptPublicState(CamelModel):
                 "analysisId so pode aparecer apos REVEALED (docs/domain-model.md: "
                 "analysis_id nullable ate revelacao)"
             )
+        if self.status == LearningAttemptState.OPEN and (
+            self.verdict is not None or any(o.grade or o.share or o.why for o in self.options)
+        ):
+            raise ValueError("nota e veredito só depois de responder")
         return self
 
 

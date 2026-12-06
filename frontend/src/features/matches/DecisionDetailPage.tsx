@@ -23,7 +23,8 @@ import { ItemNames } from "../../shared/ui/ItemNames";
 import { useItemName } from "../../shared/hooks/useItemName";
 import { ItemIcon } from "../../shared/ui/ItemIcon";
 import { useDemoNotice } from "../../app/demoNotice";
-import { isDemoMatchId, routeToPath } from "../../shared/router/routes";
+import { decisionMode, isDemoMatchId, routeToPath } from "../../shared/router/routes";
+import { useRouter } from "../../shared/router/context";
 import { DecisionTrace } from "./DecisionTrace";
 import { useSlowWait } from "../../shared/hooks/useSlowWait";
 
@@ -247,6 +248,9 @@ function useDecisionContext(matchId: string | null, participantId: number | null
 
 /** `currentId`: o momento pedido na URL, marcado já no clique, antes de a decisão chegar. */
 function DecisionStrip({ currentId, decisions, durationSeconds }: { currentId: string; decisions: DecisionSummary[]; durationSeconds: number | null }) {
+  // Quem pulou para a análise continua nela ao trocar de momento; o padrão é o desafio.
+  const { href } = useRouter();
+  const mode = decisionMode(href) === "analysis" ? ("analysis" as const) : undefined;
   if (decisions.length < 2) return null;
   const sorted = [...decisions].sort((a, b) => decisionTimeMs(a) - decisionTimeMs(b));
   const index = sorted.findIndex((d) => d.decisionId === currentId);
@@ -269,13 +273,13 @@ function DecisionStrip({ currentId, decisions, durationSeconds }: { currentId: s
   return (
     <nav className="decision-strip" aria-label="Outras decisões deste participante">
       {previous ? (
-        <Link to={{ name: "decision", decisionId: previous.decisionId }} className="decision-strip__step">← {formatGameTime(decisionTimeMs(previous))}</Link>
+        <Link to={{ name: "decision", decisionId: previous.decisionId, mode }} className="decision-strip__step">← {formatGameTime(decisionTimeMs(previous))}</Link>
       ) : <span className="decision-strip__step decision-strip__step--off" aria-hidden="true">←</span>}
       <div className="decision-strip__track">
         {sorted.map((d) => (
           <Link
             key={d.decisionId}
-            to={{ name: "decision", decisionId: d.decisionId }}
+            to={{ name: "decision", decisionId: d.decisionId, mode }}
             className={`decision-strip__dot${d.decisionId === currentId ? " decision-strip__dot--current" : ""}${d.eligible ? " decision-strip__dot--eligible" : ""}`}
             style={{ left: `${(decisionTimeMs(d) / end) * 100}%` }}
             aria-label={`Ir para a decisão em ${formatGameTime(decisionTimeMs(d))}${d.decisionId === currentId ? " (atual)" : ""}`}
@@ -296,7 +300,7 @@ function DecisionStrip({ currentId, decisions, durationSeconds }: { currentId: s
         ) : null}
       </div>
       {next ? (
-        <Link to={{ name: "decision", decisionId: next.decisionId }} className="decision-strip__step">{formatGameTime(decisionTimeMs(next))} →</Link>
+        <Link to={{ name: "decision", decisionId: next.decisionId, mode }} className="decision-strip__step">{formatGameTime(decisionTimeMs(next))} →</Link>
       ) : <span className="decision-strip__step decision-strip__step--off" aria-hidden="true">→</span>}
     </nav>
   );

@@ -1,8 +1,8 @@
 # Aprendizagem estratégica e autonomia
 
-## Análise direta e prática opcional
+## Praticar primeiro, análise por atalho
 
-A tela de decisão abre por padrão em Analisar partida, com comparação direta e objetivo equilibrado, sem criar tentativa de aprendizagem, pedir escolha ou contabilizar resposta/reflexão. Praticar decisão é explícito, inclusive por `?mode=practice`, e mantém a sessão pedagógica abaixo. A comparação usa o critério realmente servido, não garantia de adequação estratégica. Ver análise antes de praticar contamina uma avaliação independente daquela decisão; a interface recomenda outra decisão e os registros de prática não constituem, por si, evidência de aprendizagem. Trocar de modo reinicia a visualização, mas não apaga registros persistidos. Resultados e gates de pesquisa permanecem inalterados.
+Desde 06/12/2026 a tela de decisão abre no desafio (Praticar decisão): o jogador escolhe antes de ver a resposta, recebe um veredito e só então abre a análise completa. Isso segue a ordem de aprendizagem (tentar, ser julgado, aprender). Quem só quer consultar usa "Pular para a análise" ou `?mode=analysis`, que abre a comparação direta com objetivo equilibrado, sem criar tentativa nem contabilizar resposta ou reflexão; a faixa de momentos mantém o modo de análise de quem pulou. A comparação usa o critério realmente servido, não garantia de adequação estratégica. Ver a análise antes de praticar contamina uma avaliação independente daquela decisão; os registros de prática não constituem, por si, evidência de aprendizagem. Trocar de modo reinicia a visualização, mas não apaga registros persistidos. Resultados e gates de pesquisa permanecem inalterados.
 
 ## Público e objetivo
 
@@ -12,10 +12,10 @@ Iniciantes e jogadores de elos mais baixos que querem compreender decisões de i
 
 1. Abrir uma partida já encerrada ou cenário didático identificado.
 2. Mostrar somente informações pré-decisão, sem resultado final, compra histórica, score ou ordem do modelo.
-3. Perguntar: qual necessidade você priorizaria? Mostrar opções de objetivo e glossário.
-4. Apresentar até três alternativas plausíveis em ordem neutra; pedir escolha e justificativa curta opcional. Incluir “não sei”. A ordem neutra é estável por tentativa e não expõe o ranking por outro indicador.
+3. Perguntar: qual necessidade você priorizaria? Mostrar o objetivo como mini abas (Equilibrado, Sobrevivência, Dano, Utilidade) e o glossário. Escolher uma aba monta o desafio daquele objetivo; o objetivo por texto fica no assistente, depois de revelar.
+4. Apresentar até quatro alternativas em ordem neutra: o 1º item da análise para o objetivo e até três distratores coerentes (study_v2). Os distratores são itens plausíveis desta decisão que também servem ao objetivo, mas com chance menor (até dois), depois o 2º da análise, para haver uma resposta boa que não é a melhor; plausíveis que não servem ao objetivo só completam. O desafio não repete a análise e não sorteia itens sem sentido. Pedir escolha e justificativa curta opcional. Incluir “não sei”. A ordem neutra é estável por tentativa e não expõe o ranking por outro indicador.
 5. Oferecer pistas em dois níveis: observar ameaças e conferir custo/atributos. Pistas se baseiam em fatos disponíveis, não revelam um vencedor.
-6. Após resposta ou pedido explícito para revelar, comparar alternativas e compromissos. Não tratar a compra histórica nem o top-1 do modelo como gabarito universal. Onde houver rubrica de especialista, identificar essa origem; onde não houver, falar em comparação, sem nota automática de acerto.
+6. Ao responder, mostrar o veredito: a nota de cada opção (Melhor, Boa, Serve menos aqui), a chance estimada nesta partida e os atributos que servem ao objetivo, quando existem. "Melhor" significa o 1º item da análise para aquele objetivo nesta partida, não um gabarito universal. Depois, abrir a análise completa e comparar alternativas e compromissos. Não tratar a compra histórica nem o top-1 do modelo como gabarito universal: o veredito é relativo à análise, e o texto da comparação continua dizendo que não é gabarito. Onde houver rubrica de especialista, identificar essa origem. A melhor escolha vale +15 XP na gamificação (uma vez por decisão); o XP mede prática, não habilidade.
 7. Registrar reflexão: o que mudaria se a ameaça ou o orçamento fosse diferente?
 8. Apresentar cenário independente do conjunto didático para tentativa sem dicas e acompanhar evolução local.
 
