@@ -39,6 +39,23 @@ def test_best_is_first_of_analysis_and_distractors_serve_the_objective() -> None
     assert 10 not in {o["itemId"] for o in options}  # não serve à sobrevivência
 
 
+def test_with_an_objective_the_best_is_the_item_the_analysis_marks_for_it() -> None:
+    """Mordekaiser com Sobrevivência: a análise marca Semblante (3º por chance) como o item do
+    objetivo; ele é o melhor do desafio e o 1º por chance vira uma resposta boa."""
+    main = [_entry(1, fit=1.0, p=0.19), _entry(2, fit=0.7, p=0.19), _entry(3, fit=1.6, p=0.10)]
+    main[2]["isObjectivePick"] = True
+    pool = [_entry(10, fit=0.7, p=0.14), _entry(11, fit=0.6, p=0.07)]
+    options = practice_options(_analysis(main, pool), "SURVIVAL")
+    assert [(o["itemId"], o["grade"]) for o in options] == [
+        (3, "BEST"),
+        (10, "WEAK"),
+        (11, "WEAK"),
+        (1, "GOOD"),
+    ]
+    # Equilibrado ignora a marca: o melhor é o 1º da análise.
+    assert practice_options(_analysis(main, pool), "BALANCED")[0]["itemId"] == 1
+
+
 def test_without_fitting_pool_items_the_analysis_completes_then_any_plausible() -> None:
     main = [_entry(1), _entry(2), _entry(3)]
     pool = [_entry(10, p=0.05)]

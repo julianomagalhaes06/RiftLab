@@ -58,16 +58,23 @@ def _option(entry: dict[str, Any], grade: str) -> dict[str, Any]:
 
 
 def practice_options(analysis: dict[str, Any], priority: str) -> list[dict[str, Any]]:
-    """O melhor item para o objetivo (1º da análise) e até 3 distratores coerentes.
+    """O melhor item para o objetivo e até 3 distratores coerentes.
+
+    O melhor é o item que a análise marca para o objetivo (`isObjectivePick`, o cartão "Para
+    Sobrevivência" da comparação); sem essa marca (Equilibrado, motor de regras), o 1º da
+    análise. Os outros candidatos da análise viram respostas boas (GOOD).
 
     Ordem de preferência dos distratores: até 2 plausíveis abaixo da análise que servem ao
-    objetivo (WEAK); depois o 2º da análise (GOOD), para haver uma resposta boa que não é a
-    melhor; depois os demais. Plausíveis que não servem ao objetivo só completam. Com o
+    objetivo (WEAK); depois os outros da análise (GOOD), para haver uma resposta boa que não é
+    a melhor; depois os demais. Plausíveis que não servem ao objetivo só completam. Com o
     objetivo Equilibrado, todo plausível conta como servindo."""
     main = list(analysis.get("candidates") or [])
     if not main:
         return []
     pool = list(analysis.get("practicePool") or [])
+    pick = next((e for e in main if e.get("isObjectivePick")), None)
+    best = pick if pick is not None and priority != "BALANCED" else main[0]
+    others = [e for e in main if e is not best]
 
     def serves(entry: dict[str, Any]) -> bool:
         return priority == "BALANCED" or (entry.get("objectiveFit") or 0) > 0
@@ -75,7 +82,7 @@ def practice_options(analysis: dict[str, Any], priority: str) -> list[dict[str, 
     fitting = [(e, "WEAK") for e in pool if serves(e)]
     ordered = [
         *fitting[:2],
-        *[(e, "GOOD") for e in main[1:]],
+        *[(e, "GOOD") for e in others],
         *fitting[2:],
         *[(e, "WEAK") for e in pool if not serves(e)],
     ]
@@ -85,7 +92,7 @@ def practice_options(analysis: dict[str, Any], priority: str) -> list[dict[str, 
             break
         if all(d["itemId"] != entry["itemId"] for d in distractors):
             distractors.append(_option(entry, grade))
-    return [_option(main[0], "BEST"), *distractors]
+    return [_option(best, "BEST"), *distractors]
 
 
 def _verdict(row: LearningAttemptModel) -> dict[str, Any] | None:

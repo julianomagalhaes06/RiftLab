@@ -436,9 +436,17 @@ function Verdict({ attempt, name, headingRef }: {
   const goal = objectiveLabel(attempt.objective?.priority).toLowerCase();
   const forGoal = attempt.objective?.priority === "BALANCED" ? "neste momento" : `para ${goal}`;
   const bestName = best ? name(best) : "O 1º item da análise";
-  const compare = best?.share != null && chosen?.share != null && chosen !== best
-    ? ` ${name(chosen)} aparece em ${percent(chosen.share)} das partidas parecidas; ${bestName}, em ${percent(best.share)}.`
-    : "";
+  // A melhor para o objetivo nem sempre é a mais comum: quando a escolhida aparece mais, o
+  // porquê vem dos atributos, não da chance (senão o texto contradiria o veredito).
+  const compare = (() => {
+    if (!best || !chosen || chosen === best) return "";
+    if (best.share != null && chosen.share != null && chosen.share < best.share) {
+      return ` ${name(chosen)} aparece em ${percent(chosen.share)} das partidas parecidas; ${bestName}, em ${percent(best.share)}.`;
+    }
+    if (!best.why) return "";
+    const common = chosen.share != null ? ` (${percent(chosen.share)})` : "";
+    return ` ${name(chosen)} é mais comum em partidas parecidas${common}, mas ${bestName} traz ${best.why}${chosen.why ? `, contra ${chosen.why}` : ""}.`;
+  })();
   const text: Record<string, { title: string; body: string; icon: "trophy" | "star" | "target" | "info" }> = {
     BEST: { title: "Melhor escolha!", body: `${bestName} era o item que mais servia ${forGoal} nesta partida.${best?.why ? ` Ele traz ${best.why}.` : ""}`, icon: "trophy" },
     GOOD: { title: "Boa escolha, mas havia uma melhor", body: `${bestName} servia mais ${forGoal}.${compare}`, icon: "star" },

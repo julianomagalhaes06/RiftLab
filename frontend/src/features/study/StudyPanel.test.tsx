@@ -442,6 +442,26 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
       expect(screen.getByRole("button", { name: "Ver a análise completa" })).toBeInTheDocument();
     });
 
+    it("resposta boa mais comum que a melhor: o porquê vem dos atributos, sem contradizer o veredito", async () => {
+      mock.on("POST", /^\/api\/v1\/learning-attempts$/, () => json(201, attempt()));
+      mock.on("POST", /\/answer$/, () => json(200, attempt({
+        status: "ANSWERED",
+        selectedItemId: 3031,
+        verdict: { grade: "GOOD", bestItemId: 3075 },
+        options: [
+          { itemId: 3075, name: "Semblante Espiritual", grade: "BEST", share: 0.16, why: "50 de Resistência Mágica e 400 de Vida" },
+          { itemId: 3031, name: "Hexoplaca Experimental", grade: "GOOD", share: 0.19, why: "450 de Vida" },
+        ],
+      })));
+      render(<StudyPanel decisionId={DECISION} />);
+      fireEvent.click(screen.getByRole("button", { name: "Sobrevivência" }));
+      fireEvent.click(await screen.findByLabelText("Infinity Edge"));
+      fireEvent.click(screen.getByRole("button", { name: "Confirmar escolha" }));
+      expect(await screen.findByRole("heading", { name: "Boa escolha, mas havia uma melhor" })).toBeInTheDocument();
+      expect(screen.getByText(/Hexoplaca Experimental é mais comum em partidas parecidas \(19%\), mas Semblante Espiritual traz 50 de Resistência Mágica e 400 de Vida, contra 450 de Vida\./)).toBeInTheDocument();
+      expect(screen.queryByText(/aparece em 19%/)).toBeNull();
+    });
+
     it("escolha que serve menos: compara as chances e mostra a melhor; outra aba começa um desafio novo", async () => {
       let created = 0;
       mock.on("POST", /^\/api\/v1\/learning-attempts$/, () => json(201, attempt({ attemptId: created++ === 0 ? ATTEMPT : "44444444-4444-4444-8444-444444444444", objective: { priority: created === 1 ? "SURVIVAL" : "DAMAGE" } })));
