@@ -159,6 +159,44 @@ describe("StudyPanel: escolha guiada", () => {
   });
 });
 
+describe("StudyPanel: continue aprendendo", () => {
+  it("abas com teclado, começos de frase na reflexão e marca de feita", async () => {
+    mock.on("POST", /^\/api\/v1\/learning-attempts$/, () => json(201, attempt()));
+    mock.on("POST", /\/reveal$/, () => json(200, attempt({ status: "REVEALED", analysisId: COMPARISON.analysisId, comparison: COMPARISON, historicalItemId: 3031 })));
+    mock.on("POST", /\/reflection$/, () => json(200, attempt({ status: "REVEALED", analysisId: COMPARISON.analysisId, comparison: COMPARISON, reflection: "Com menos ouro, eu iria de Thornmail" })));
+    render(<StudyPanel decisionId={DECISION} />);
+    fireEvent.click(screen.getByRole("button", { name: "Equilibrado" }));
+    await screen.findByText("Thornmail");
+    await reveal();
+
+    const reflect = await screen.findByRole("tab", { name: /Refletir/ });
+    const scenario = screen.getByRole("tab", { name: /E se o ouro fosse outro\?/ });
+    expect(reflect).toHaveAttribute("aria-selected", "true");
+    expect(reflect).toHaveTextContent("+15 XP");
+    // Uma atividade por vez: o cenário está montado, mas escondido.
+    expect(screen.getByRole("tabpanel", { name: /Refletir/ })).toBeVisible();
+    expect(screen.getByLabelText("Ouro")).not.toBeVisible();
+
+    fireEvent.keyDown(reflect, { key: "ArrowRight" });
+    expect(scenario).toHaveAttribute("aria-selected", "true");
+    expect(scenario).toHaveFocus();
+    expect(screen.getByLabelText("Ouro")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: /Thornmail · 1200/ }));
+    expect(screen.getByLabelText("Ouro")).toHaveValue("1200");
+    fireEvent.keyDown(scenario, { key: "Home" });
+    expect(reflect).toHaveFocus();
+
+    fireEvent.click(screen.getByRole("button", { name: "Com menos ouro, eu…" }));
+    const box = screen.getByLabelText(/O que mudaria na sua escolha/);
+    expect(box).toHaveValue("Com menos ouro, eu…");
+    fireEvent.change(box, { target: { value: "Com menos ouro, eu iria de Thornmail" } });
+    fireEvent.click(screen.getByRole("button", { name: "Registrar reflexão" }));
+    await screen.findByText(/Sua reflexão registrada/);
+    expect(screen.getByRole("tab", { name: /Refletir/ })).toHaveTextContent("Feita");
+    expect(screen.getByText("+15 XP pela reflexão")).toBeInTheDocument();
+  });
+});
+
 describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
   it("objetivo confirmado antes; nada de custo, posição ou histórico antes de revelar", async () => {
     mock.on("POST", /^\/api\/v1\/learning-attempts$/, () => json(201, attempt()));
@@ -355,6 +393,7 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
     fireEvent.click(screen.getByRole("button", { name: "Equilibrado" }));
     await screen.findByText("Thornmail");
     await reveal();
+    fireEvent.click(await screen.findByRole("tab", { name: /E se o ouro fosse outro\?/ }));
     fireEvent.change(await screen.findByLabelText("Ouro"), { target: { value: "1500" } });
     fireEvent.click(screen.getByRole("button", { name: "Simular cenário" }));
     await screen.findByText(/Cenário com 1500 de ouro/);
@@ -409,7 +448,7 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
     fireEvent.click(screen.getByRole("button", { name: "Equilibrado" }));
     await screen.findByText("Thornmail");
     await reveal();
-    await screen.findByRole("heading", { name: "Reflexão" });
+    await screen.findByRole("tab", { name: /Refletir/ });
 
     fireEvent.change(screen.getByLabelText(/O que mudaria na sua escolha/), { target: { value: "<b>mais magos</b>" } });
     fireEvent.click(screen.getByRole("button", { name: "Registrar reflexão" }));

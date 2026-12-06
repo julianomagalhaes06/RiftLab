@@ -18,7 +18,7 @@ Iniciantes e jogadores de elos mais baixos que querem compreender decisões de i
    - ameaças: retratos, a divisão do dano mágico e físico e os traços do time inimigo, com os mesmos números que a análise usa;
    - custo/atributos: o ouro que falta e os atributos reais de cada item, em números e em português, em vez de tags cruas do catálogo.
 6. Ao responder, mostrar o veredito: a nota de cada opção (Melhor, Boa, Serve menos aqui), a chance estimada nesta partida e os atributos que servem ao objetivo, quando existem. "Melhor" significa o item da análise para aquele objetivo nesta partida, não um gabarito universal; quando a resposta escolhida é mais comum que a melhor, o porquê vem dos atributos, não da chance. Depois, abrir a análise completa e comparar alternativas e compromissos. Não tratar a compra histórica nem o top-1 do modelo como gabarito universal: o veredito é relativo à análise, e o texto da comparação continua dizendo que não é gabarito. Onde houver rubrica de especialista, identificar essa origem. A melhor escolha vale +15 XP na gamificação (uma vez por decisão); o XP mede prática, não habilidade.
-7. Registrar reflexão: o que mudaria se a ameaça ou o orçamento fosse diferente?
+7. Registrar reflexão: o que mudaria se a ameaça ou o orçamento fosse diferente? Começos de frase opcionais ajudam a sair do branco e a escrever algo específico (andaime que pode ser retirado depois). A reflexão e o cenário de ouro ficam em abas de "Continue aprendendo", uma atividade por vez.
 8. Apresentar cenário independente do conjunto didático para tentativa sem dicas e acompanhar evolução local.
 
 ## Fronteira de integração

@@ -8,7 +8,7 @@ import {
   type ObjectivePriority,
 } from "../../shared/api/client";
 import { ErrorNotice } from "../../shared/ui/ErrorNotice";
-import { Reflection, ReviewerFeedback } from "../reports/AfterComparison";
+import { ReviewerFeedback } from "../reports/AfterComparison";
 import { AssistantDock } from "../assistant/AssistantDock";
 import { OBJECTIVES, objectiveLabel, objectiveOrigin } from "../objectives/objectiveText";
 import { GlossaryDisclosure, GlossaryTerms } from "../review/components/GlossaryDisclosure";
@@ -18,6 +18,7 @@ import "../review/review.css";
 import { GameIcon } from "../../shared/ui/GameIcon";
 import { CommitmentNote, LateChance, LateExplanation } from "./LateInsight";
 import { PracticeHints } from "./PracticeHints";
+import { LearnHub } from "./LearnHub";
 import { lateRole, lateSummaryText } from "./lateText";
 
 /**
@@ -262,65 +263,7 @@ export function Comparison({ comparison, selectedItemId, historicalItemId, headi
   );
 }
 
-const AFFORDABILITY_TEXT: Readonly<Record<string, string>> = {
-  WITHIN_USER_BUDGET: "cabe no ouro informado",
-  ABOVE_USER_BUDGET: "não cabe no ouro informado",
-  UNKNOWN: "sem orçamento conhecido",
-};
-
-export function Scenario({ decisionId, comparison }: { decisionId: string; comparison: AnalysisResult | null }) {
-  const name = useItemName();
-  const [gold, setGold] = useState("");
-  const [result, setResult] = useState<AnalysisResult | null>(null);
-  const [error, setError] = useState<unknown>(null);
-  if (!comparison || (comparison.candidates ?? []).length === 0) {
-    return null;
-  }
-  const value = Number.parseInt(gold, 10);
-  const valid = Number.isInteger(value) && value >= 0 && value <= 100000;
-  return (
-    <section className="section" aria-labelledby="scenario-heading">
-      <h4 id="scenario-heading">Cenário: e se eu tivesse outro ouro?</h4>
-      <p className="muted">O cenário é separado do histórico: não muda o que aconteceu na partida.</p>
-      <div className="field">
-        <label htmlFor="scenario-gold">Ouro</label>
-        <input
-          id="scenario-gold"
-          className="form__input"
-          inputMode="numeric"
-          value={gold}
-          onChange={(event) => setGold(event.target.value)}
-        />
-      </div>
-      <div className="actions">
-        <button
-          type="button"
-          className="button button--secondary"
-          disabled={!valid}
-          onClick={() =>
-            api
-              .createScenarioAnalysis(decisionId, comparison.objective, value, crypto.randomUUID())
-              .then(setResult)
-              .catch(setError)
-          }
-        >
-          Simular cenário
-        </button>
-      </div>
-      {error ? <ErrorNotice error={error} /> : null}
-      {result ? (
-        <ul className="comparison-list">
-          {(result.candidates ?? []).map((candidate) => (
-            <li key={candidate.itemId}>
-              Cenário com {value} de ouro — <span className="item-with-icon"><ItemIcon itemId={candidate.itemId} /><span>{name(candidate)}</span></span>: faltam {candidate.remainingCost};{" "}
-              {AFFORDABILITY_TEXT[candidate.affordability] ?? candidate.affordability}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </section>
-  );
-}
+export { Scenario } from "./ScenarioExplorer";
 
 /**
  * Reanalisar com outro objetivo (UC03): a nova análise aparece separada e a comparação
@@ -676,8 +619,7 @@ export function StudyPanel({ decisionId }: { decisionId: string }) {
       {error ? <ErrorNotice error={error} /> : null}
       {attempt !== null && revealed ? <>
         <Comparison comparison={attempt.comparison ?? null} selectedItemId={attempt.selectedItemId} historicalItemId={attempt.historicalItemId} headingRef={comparisonHeading} commitment={attempt.commitment} terms={attempt.mode !== "TRANSFER"} />
-        <Scenario decisionId={decisionId} comparison={attempt.comparison ?? null} />
-        <Reflection attempt={attempt} onSaved={setAttempt} />
+        <LearnHub attempt={attempt} decisionId={decisionId} onSaved={setAttempt} />
         <ReviewerFeedback attempt={attempt} />
       </> : null}
       {/* Assistente só depois de revelar: perguntar antes entregaria a resposta do exercício. */}

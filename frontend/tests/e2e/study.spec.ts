@@ -80,9 +80,21 @@ test("desafio: objetivo → escolha → veredito → análise → reflexão → 
   await expect(page.getByText(/não é um gabarito/)).toBeVisible();
   await page.screenshot({ path: `${evidence}/comparacao-1280.png`, fullPage: true });
 
+  // Continue aprendendo: uma atividade por vez, em abas; a reflexão vem primeiro.
+  const hub = page.locator(".learn-hub");
+  await expect(page.getByRole("tab", { name: /Refletir/ })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("button", { name: "Com menos ouro, eu…" }).click();
+  await expect(page.getByLabel(/O que mudaria na sua escolha/)).toBeFocused();
+  await hub.screenshot({ path: `${evidence}/aprender-reflexao-1280.png`, animations: "disabled" });
   await page.getByLabel(/O que mudaria na sua escolha/).fill("Com mais magos eu iria de resistência mágica");
   await page.getByRole("button", { name: "Registrar reflexão" }).click();
   await expect(page.getByText(/Sua reflexão registrada/)).toBeFocused();
+  await expect(page.getByRole("tab", { name: /Refletir/ })).toContainText("Feita");
+  await page.getByRole("tab", { name: /E se o ouro fosse outro\?/ }).click();
+  await page.getByRole("group", { name: /Atalhos/ }).getByRole("button").first().click();
+  await page.getByRole("button", { name: "Simular cenário" }).click();
+  await expect(page.getByText(/^Cenário com \d+ de ouro$/)).toBeVisible();
+  await hub.screenshot({ path: `${evidence}/aprender-cenario-1280.png`, animations: "disabled" });
 
   // Downloads crus saíram da decisão (05/12/2026); o relatório segue na API (real-stack cobre).
   await expect(page.getByRole("link", { name: /Baixar (HTML|JSON)/ })).toHaveCount(0);
@@ -147,6 +159,13 @@ test("360 px: desafio, veredito, análise e assistente sem rolagem horizontal", 
   await page.getByRole("button", { name: "Ver a análise completa" }).click();
   await expect(page.getByRole("heading", { name: "Comparação" })).toBeVisible();
   await noHorizontalScroll(page);
+  await page.locator(".learn-hub").screenshot({ path: `${evidence}/aprender-reflexao-360.png`, animations: "disabled" });
+  await page.getByRole("tab", { name: /E se o ouro fosse outro\?/ }).click();
+  await page.getByRole("group", { name: /Atalhos/ }).getByRole("button").first().click();
+  await page.getByRole("button", { name: "Simular cenário" }).click();
+  await expect(page.getByText(/^Cenário com \d+ de ouro$/)).toBeVisible();
+  await noHorizontalScroll(page);
+  await page.locator(".learn-hub").screenshot({ path: `${evidence}/aprender-cenario-360.png`, animations: "disabled" });
 
   // O objetivo por texto fica no assistente, depois de revelar.
   await page.getByRole("button", { name: "Abrir assistente" }).click();
