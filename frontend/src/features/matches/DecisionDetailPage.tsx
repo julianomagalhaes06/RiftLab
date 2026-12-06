@@ -157,22 +157,25 @@ function InheritedRules({ decision, patch, queue }: { decision: DecisionState; p
   const source = decision.versions.reconstructionRulesPatch ?? "anterior";
   const { reconstructionRulesHealth: health, reconstructionRulesCleanParticipants: n, reconstructionRulesFailures: failures } = decision.versions;
   // Suspensões: uma linha curta visível; números e justificativa ficam recolhidos (como no CC-904).
+  // Itens principais conferidos liberam a análise (rulesBlockAnalysis, CC-1504) mesmo com a amostra
+  // do inventário completo pendente de recontagem; por isso este caso vem antes do NO_SAMPLE.
+  if (health === "SUSPENDED" && decision.versions.reconstructionRulesMainVerdict === "ACCEPT") return (
+    <details className="decision-inherited" role="note" data-testid="rules-main-items-confirmed">
+      <summary>Regras de itens herdadas do patch {source}, conferidas nos itens principais.</summary>
+      <p>
+        {decision.versions.reconstructionRulesVerdict === "NO_SAMPLE"
+          ? `A amostra do inventário completo foi invalidada e precisa de recontagem; a conferência anterior achou ${failures} divergências em ${n} participantes limpos.`
+          : `A conferência completa achou ${failures} divergências em ${n} participantes limpos, quase sempre em botas, sentinelas e etapas do item de suporte.`}{" "}
+        Elas não entram na análise, que usa só itens principais e componentes.
+      </p>
+    </details>
+  );
   if (health === "SUSPENDED" && decision.versions.reconstructionRulesVerdict === "NO_SAMPLE") return (
     <details className="decision-inherited" role="note">
       <summary>Análise bloqueada: as regras de itens do patch {source} precisam ser recontadas.</summary>
       <p>
         A amostra atual foi invalidada e precisa de recontagem. Até lá vale a suspensão anterior, que
         encontrou {failures} divergências em {n} participantes limpos.
-      </p>
-    </details>
-  );
-  if (health === "SUSPENDED" && decision.versions.reconstructionRulesMainVerdict === "ACCEPT") return (
-    <details className="decision-inherited" role="note" data-testid="rules-main-items-confirmed">
-      <summary>Regras de itens herdadas do patch {source}, conferidas nos itens principais.</summary>
-      <p>
-        A conferência completa achou {failures} divergências em {n} participantes limpos, quase sempre em
-        botas, sentinelas e etapas do item de suporte. Elas não entram na análise, que usa só itens
-        principais e componentes.
       </p>
     </details>
   );

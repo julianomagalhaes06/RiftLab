@@ -82,6 +82,17 @@ test.describe("saúde das regras herdadas", () => {
     await expect(notice.getByText(/8 divergências em 35 participantes limpos/)).toBeVisible();
   });
 
+  test("NO_SAMPLE com itens principais conferidos não diz bloqueada e mantém a análise", async ({ page }) => {
+    const calls = await openDecision(page, "SUSPENDED", true, true);
+    const notice = page.getByTestId("rules-main-items-confirmed");
+    await expect(notice.locator("summary")).toHaveText("Regras de itens herdadas do patch 16.19, conferidas nos itens principais.");
+    await expect(page.getByText(/Análise bloqueada/)).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Análise da decisão" })).toBeVisible();
+    await expect.poll(() => calls.count("POST /api/v1/analyses")).toBe(1);
+    await notice.locator("summary").click();
+    await expect(notice.getByText(/precisa de recontagem/)).toBeVisible();
+  });
+
   test("UNVERIFIED mantém o fluxo disponível em viewport móvel sem rolagem horizontal", async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
     const calls = await openDecision(page, "UNVERIFIED");
