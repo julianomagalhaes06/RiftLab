@@ -1,11 +1,15 @@
 {
+ "championDamage": {
+  "file": "champion-damage.json",
+  "sha256": "a0ebe290b8371b20ce4803521ffe629d8931a02debe836a12b2964265802ca0c"
+ },
  "gate": {
   "G1": true,
   "G2": true,
   "G3": true,
   "claimStrong": true,
   "passed": true,
-  "preregistration": "validation/sprint-15/CC-1503/04-pre-registro-16.23.md"
+  "preregistration": "validation/sprint-15/MVP/05-pre-registro-v4.md"
  },
  "params": {
   "allow_writing_files": false,
@@ -13,35 +17,33 @@
   "depth": 6,
   "devices": "0",
   "eval_metric": "QuerySoftMax",
-  "iterations": 1500,
-  "learning_rate": 0.1,
-  "loss_function": "QuerySoftMax",
+  "iterations": 4000,
+  "learning_rate": 0.05,
+  "loss_function": "YetiRank",
   "max_ctr_complexity": 1,
   "od_type": "Iter",
-  "od_wait": 60,
+  "od_wait": 100,
   "random_seed": 1503,
   "task_type": "GPU"
  },
  "patch": "16.23",
- "priorOrdinals": [
-  6
- ],
+ "priorOrdinals": [],
  "rowDefaults": {
   "elo": "MASTER_PLUS",
   "patch": "16.23"
  },
- "rowsSha256": "e2fc10761fe10b8577df1ed580b57d5f202f08d6c8c8c4f38b0c761751a13e0c",
+ "rowsSha256": "0b4838cfd4f3ee1355995b226317e69221c48aee6544783790e5796d2d8129a1",
  "sources": [
   {
    "itemJsonSha256": "06f6d99d4c1450741d338b42163c64b9a5fc688f864ddd09baa40273cdd9ece2",
    "patch": "16.23",
-   "rowsSha256": "e2fc10761fe10b8577df1ed580b57d5f202f08d6c8c8c4f38b0c761751a13e0c",
+   "rowsSha256": "0b4838cfd4f3ee1355995b226317e69221c48aee6544783790e5796d2d8129a1",
    "served": true
   },
   {
    "itemJsonSha256": "72c996d05a316ca194c0f5c02b25016a553bd204a974db09b4312c40cee3d477",
    "patch": "16.19",
-   "rowsSha256": "d7db9e3cbc0160251baeb6a6ed21c7287c9cff513a80dda37e0877b49520badf",
+   "rowsSha256": "be2b9def9d94a5f37156477acb7d384cb8ac66926366d1b57b249bd6fc7098b6",
    "served": false
   }
  ],
@@ -161,172 +163,173 @@
    "top_enemy_kills",
    "top_enemy_magic_share",
    "towers_diff"
-  ]
+  ],
+  "pathFeatures": true
  },
  "testOpened": true,
  "topFeatures": [
   [
-   "prior_log",
-   54.031
+   "path_log",
+   46.18
   ],
   [
-   "prior_rank",
-   6.017
+   "path_lift",
+   10.881
+  ],
+  [
+   "prior_log",
+   8.363
   ],
   [
    "cand_owned_component",
-   4.48
-  ],
-  [
-   "self_items_ap",
-   3.835
-  ],
-  [
-   "cand_ap",
-   2.378
-  ],
-  [
-   "m_ap_fit",
-   1.895
+   3.637
   ],
   [
    "cand_item_id",
-   1.276
+   3.177
   ],
   [
-   "self_items_lethality",
-   1.269
+   "path_support",
+   2.889
   ],
   [
    "cand_remaining_cost",
-   1.269
-  ],
-  [
-   "self_items_crit",
-   1.242
-  ],
-  [
-   "self_items_ad",
-   1.103
-  ],
-  [
-   "cand_ad",
-   0.946
-  ],
-  [
-   "self_items_hp",
-   0.854
-  ],
-  [
-   "cand_lethality",
-   0.854
-  ],
-  [
-   "self_items_ap_share",
-   0.838
-  ],
-  [
-   "m_ad_fit",
-   0.817
+   2.107
   ],
   [
    "cand_price",
-   0.781
-  ],
-  [
-   "m_mr_vs_magic",
-   0.719
-  ],
-  [
-   "cand_crit_damage",
-   0.683
-  ],
-  [
-   "cand_crit",
-   0.645
+   1.862
   ],
   [
    "cand_mr",
-   0.604
-  ],
-  [
-   "enemy_items_ap_share",
-   0.538
-  ],
-  [
-   "self_items_attack_speed",
-   0.526
-  ],
-  [
-   "m_armor_vs_physical",
-   0.525
-  ],
-  [
-   "m_armorpen_vs_armor",
-   0.463
-  ],
-  [
-   "self_magic_share",
-   0.452
-  ],
-  [
-   "cand_armor_pen",
-   0.396
-  ],
-  [
-   "cand_hp",
-   0.372
-  ],
-  [
-   "cand_attack_speed",
-   0.371
-  ],
-  [
-   "self_champion_id",
-   0.363
-  ],
-  [
-   "self_items_armor",
-   0.337
+   1.575
   ],
   [
    "cand_armor",
-   0.333
+   1.136
+  ],
+  [
+   "m_mr_vs_magic",
+   1.125
+  ],
+  [
+   "prior_rank",
+   0.984
   ],
   [
    "self_items",
-   0.317
+   0.804
+  ],
+  [
+   "cand_stasis",
+   0.593
+  ],
+  [
+   "enemy_items_ap_share",
+   0.562
+  ],
+  [
+   "cand_haste",
+   0.532
   ],
   [
    "self_role",
-   0.264
+   0.513
   ],
   [
-   "m_revive_vs_deaths",
-   0.263
+   "self_items_crit",
+   0.46
+  ],
+  [
+   "m_armor_vs_physical",
+   0.414
+  ],
+  [
+   "cand_magic_pen_pct",
+   0.388
+  ],
+  [
+   "cand_armor_pen",
+   0.342
   ],
   [
    "cand_antiheal",
-   0.256
+   0.328
   ],
   [
-   "self_primary_tag",
-   0.248
+   "enemy_items_crit",
+   0.317
   ],
   [
-   "self_gold_share",
-   0.236
+   "m_ad_fit",
+   0.307
+  ],
+  [
+   "self_items_ad",
+   0.305
+  ],
+  [
+   "m_antiheal_vs_sustain",
+   0.295
+  ],
+  [
+   "cand_crit_damage",
+   0.288
   ],
   [
    "enemy_items_hp",
-   0.212
+   0.282
   ],
   [
-   "cand_magic_pen",
-   0.202
+   "top_enemy_magic_share",
+   0.27
+  ],
+  [
+   "enemy_items_ad",
+   0.264
+  ],
+  [
+   "m_antishield_vs_shields",
+   0.26
+  ],
+  [
+   "deaths_to_magic",
+   0.256
+  ],
+  [
+   "m_armorpen_vs_armor",
+   0.254
+  ],
+  [
+   "cand_mana",
+   0.248
+  ],
+  [
+   "cand_ap",
+   0.232
+  ],
+  [
+   "enemy_items_ap",
+   0.231
+  ],
+  [
+   "minute",
+   0.227
+  ],
+  [
+   "enemy_tank",
+   0.225
+  ],
+  [
+   "cand_crit",
+   0.221
+  ],
+  [
+   "cand_slow",
+   0.216
   ]
  ],
  "topK": 30,
- "trainSeconds": 1380,
+ "trainSeconds": 1319,
  "version": "late_context_v3"
 }

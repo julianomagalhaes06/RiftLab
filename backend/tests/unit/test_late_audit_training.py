@@ -188,6 +188,7 @@ def _rows(path: Path, seed: int, splits=(("train", 160), ("validation", 48), ("t
                     "ordinal": len(owned) + 1,
                     "ownedMainItemIds": owned,
                     "targetItemId": target,
+                    "targetTimestampMs": 60_000 * (n + 1),
                     "targetLegal": True,
                     "candidates": [
                         {"itemId": i, "remainingCost": 2500, "ownedComponent": False}
@@ -252,6 +253,12 @@ def test_training_with_path_damage_and_loss_grid_then_compare_on_a_new_test(tmp_
     prereg.write_text("gate")
     (tmp_path / "05.md.sha256").write_text(hashlib.sha256(b"gate").hexdigest() + "  05.md\n")
     fresh = _rows(private / "novo.jsonl.gz", 7, splits=(("test", 40),))
+    # Mesmo item comprado duas vezes na mesma ordem: só o horário separa as duas decisões.
+    with gzip.open(fresh, "rt") as handle:
+        fresh_rows = [json.loads(line) for line in handle]
+    fresh_rows.append({**fresh_rows[0], "targetTimestampMs": 9_999_000})
+    with gzip.open(fresh, "wt") as handle:
+        handle.writelines(json.dumps(row) + "\n" for row in fresh_rows)
     decisions = private / "decisoes.jsonl.gz"
     opened = runner.invoke(
         late_app,
@@ -265,7 +272,8 @@ def test_training_with_path_damage_and_loss_grid_then_compare_on_a_new_test(tmp_
     assert opened.exit_code == 0, opened.output
     with gzip.open(decisions, "rt") as handle:
         written = [json.loads(line) for line in handle]
-    assert len(written) == 40 and {"model_ndcg3", "base_nll", "elo"} <= set(written[0])
+    assert len(written) == 41 and {"model_ndcg3", "base_nll", "elo"} <= set(written[0])
+    assert [w["targetTimestampMs"] for w in written] == [r["targetTimestampMs"] for r in fresh_rows]
     report = json.loads((artifact / "test-report.json").read_text())
     assert "delta_ndcg3" in report["all"]["ci95"]
     compared = runner.invoke(
@@ -282,7 +290,7 @@ def test_training_with_path_damage_and_loss_grid_then_compare_on_a_new_test(tmp_
     )
     assert compared.exit_code == 0, compared.output
     same = json.loads((private / "c.json").read_text())
-    assert same["decisions"] == 40 and same["slices"]["all"]["ci95"]["delta_hit3"] == [0.0, 0.0]
+    assert same["decisions"] == 41 and same["slices"]["all"]["ci95"]["delta_hit3"] == [0.0, 0.0]
 
 
 def test_promotion_needs_the_gate_and_not_falling_behind_the_published_model():

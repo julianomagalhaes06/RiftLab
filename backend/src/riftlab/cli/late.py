@@ -446,6 +446,9 @@ def _load_split_matrices(
                     "role": row.get("role"),
                     "ordinal": row["ordinal"],
                     "targetItemId": row["targetItemId"],
+                    # Chave da decisão por decisão (T6): sem ela, duas compras do mesmo item
+                    # na mesma ordem colidem na comparação pareada.
+                    "targetTimestampMs": row.get("targetTimestampMs"),
                     "targetLegal": row["targetLegal"],
                     "completion": {"kind": (row.get("completion") or {}).get("kind")},
                     "patch": row.get("patch"),

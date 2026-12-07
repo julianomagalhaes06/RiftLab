@@ -187,7 +187,9 @@ Auditoria de 01/12/2026, M3 e M4 (`confidence` e `priorOrdinals` em `late_engine
   Nessas etapas, a análise serve o padrão (motor `LATE_PRIOR`, `contextUsed: false`,
   `priorReason: ORDINAL_BELOW_PRIOR`, código `LATE_ORDINAL_PRIOR`), sem desvios nem frases de
   contexto. No `late-16.23-v3`, foi só o 6º item: 60,0% do padrão contra 56,7% do modelo, em 60
-  decisões. É cautela, não prova; um teste maior reavalia.
+  decisões. É cautela, não prova; um teste maior reavalia. O teste novo do v4 reavaliou: com
+  295 decisões no 6º item, o v4 ficou 10,5 p.p. acima do padrão, e a lista ficou vazia (seção
+  5.3).
 
 ## 5.3 Treino v4: dano observado, caminho de build e teste novo (07/12/2026)
 
@@ -222,6 +224,33 @@ continua lendo e servindo exatamente como antes.
   - `cc late compare` pareia dois modelos nas mesmas decisões, com IC por bootstrap de partida.
   - `late_gate.decide_promotion` decide se o candidato substitui o publicado: gate aprovado,
     log-perda menor e acerto@3 no máximo 0,5 p.p. abaixo.
+
+### Resultado: `late-16.23-v4` publicado (07/12/2026)
+
+O treino rodou no Colab (GPU T4). A YetiRank venceu na validação do 16.23: QuerySoftMax 1,628
+contra 1,649. Ela usou 3.998 das 4.000 árvores, então a parada não chegou a agir. O teste novo
+(2.483 partidas que nenhum treino viu) foi aberto uma vez só para os dois modelos. Das 23.840
+decisões, 23.661 têm candidatos; as 179 restantes, quase todas no 6º item com alvo fora do
+conjunto legal, não entram em nenhum dos dois.
+
+| Teste novo | Decisões | Acerto@3 padrão | Acerto@3 v3 | Acerto@3 v4 | Log-perda v3 | Log-perda v4 |
+|---|---|---|---|---|---|---|
+| Todas | 23.661 | 69,8% | 74,4% | 76,2% | 1,917 | 1,848 |
+| 3º item | 14.892 | 71,7% | 76,1% | 77,2% | 1,793 | 1,770 |
+| 4º item | 6.446 | 69,6% | 73,7% | 76,2% | 1,968 | 1,870 |
+| 5º item | 2.028 | 58,1% | 65,5% | 70,5% | 2,548 | 2,276 |
+| 6º item | 295 | 57,0% | 62,4% | 67,5% | 2,728 | 2,383 |
+
+- **v4 − v3, pareado, IC 95% por partida.** Acerto@3 +1,8 p.p. [+1,4; +2,3] e log-perda −0,069
+  [−0,079; −0,059]. No 5º item em diante, +5,0 p.p. [+3,7; +6,3].
+- **Promoção.** O gate do v4 passou (G1–G3, frase de desvio forte), e P2 e P3 também.
+- **Etapas pelo padrão (M4).** Nenhuma: o v4 supera o padrão em todas as ordens, inclusive no
+  6º item, e `priorOrdinals` ficou vazio.
+- **Desvio declarado.** O passo final do Colab (`compare`) parou porque `evaluate-test
+  --decisions-output` gravava `targetTimestampMs` vazio. Três jogadores compraram o mesmo item
+  duas vezes na mesma ordem, e as chaves colidiram. As decisões saem na ordem das linhas do
+  teste, então o horário foi recuperado alinhando as duas listas às linhas, sem reabrir o teste
+  nem recalcular nenhuma métrica. A meta passou a levar o horário, e há um teste para o caso.
 
 ## 6. Elo alto
 
