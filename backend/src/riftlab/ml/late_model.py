@@ -91,9 +91,19 @@ class LatePrior:
     champion_strength: float = 10.0
     smoothing: float = 0.5
     version: str = PRIOR_VERSION
+    # Caminho de build (auditoria de 01/12/2026, T3): alvo por (campeão, item já feito) e por
+    # (rota, item já feito), só do treino. Vazio nos artefatos sem a feature.
+    path_counts: dict[tuple[int, int], Counter[int]] = field(
+        default_factory=lambda: defaultdict(Counter)
+    )
+    path_role_counts: dict[tuple[str, int], Counter[int]] = field(
+        default_factory=lambda: defaultdict(Counter)
+    )
+    path_strength: float = 10.0
+    path_role_strength: float = 20.0
 
     @classmethod
-    def fit(cls, rows: Iterable[Mapping[str, Any]]) -> LatePrior:
+    def fit(cls, rows: Iterable[Mapping[str, Any]], *, path: bool = False) -> LatePrior:
         prior = cls()
         for row in rows:
             if row["split"] != "train":
@@ -101,10 +111,54 @@ class LatePrior:
             if not row.get("targetLegal"):
                 continue
             k, item = int(row["ordinal"]), int(row["targetItemId"])
+            role = str(row.get("role") or "NONE")
+            champion = int(row["championId"])
             prior.global_counts[k][item] += 1
-            prior.role_counts[(str(row.get("role") or "NONE"), k)][item] += 1
-            prior.champion_counts[(int(row["championId"]), k)][item] += 1
+            prior.role_counts[(role, k)][item] += 1
+            prior.champion_counts[(champion, k)][item] += 1
+            if path:
+                for owned in set(row.get("ownedMainItemIds") or ()):
+                    prior.path_counts[(champion, int(owned))][item] += 1
+                    prior.path_role_counts[(role, int(owned))][item] += 1
         return prior
+
+    @property
+    def has_path(self) -> bool:
+        return bool(self.path_counts)
+
+    def path_probabilities(
+        self,
+        champion_id: int,
+        role: str | None,
+        owned: Iterable[int],
+        item_ids: Sequence[int],
+        base: np.ndarray,
+    ) -> tuple[np.ndarray, float]:
+        """(P(item | itens já feitos), compras de referência do campeão). Cada item já feito dá
+        uma distribuição (campeão encolhido para a rota, a rota para o padrão `base` da
+        decisão); a combinação é a média geométrica, renormalizada sobre `item_ids`. Sem item
+        já feito com referência, devolve o próprio padrão."""
+        logs = np.zeros(len(item_ids), dtype=np.float64)
+        used = 0
+        support = 0.0
+        for owned_id in sorted(set(int(i) for i in owned)):
+            r = self.path_role_counts.get((role or "NONE", owned_id))
+            c = self.path_counts.get((champion_id, owned_id))
+            rn = float(sum(r.values())) if r else 0.0
+            cn = float(sum(c.values())) if c else 0.0
+            if rn == 0 and cn == 0:
+                continue
+            r_hits = np.array([r.get(i, 0) if r else 0 for i in item_ids], dtype=np.float64)
+            c_hits = np.array([c.get(i, 0) if c else 0 for i in item_ids], dtype=np.float64)
+            p_role = (r_hits + self.path_role_strength * base) / (rn + self.path_role_strength)
+            p = (c_hits + self.path_strength * p_role) / (cn + self.path_strength)
+            logs += np.log(np.clip(p / p.sum(), 1e-9, 1.0))
+            used += 1
+            support += cn
+        if not used:
+            return np.asarray(base, dtype=np.float64), 0.0
+        p = np.exp(logs / used)
+        return p / p.sum(), support
 
     def probabilities(
         self, champion_id: int, role: str | None, ordinal: int, item_ids: Sequence[int]
@@ -130,7 +184,7 @@ class LatePrior:
         def dump(table: Mapping[Any, Counter[int]]) -> list[Any]:
             return [[list(k) if isinstance(k, tuple) else k, dict(v)] for k, v in table.items()]
 
-        return {
+        document: dict[str, Any] = {
             "version": self.version,
             "roleStrength": self.role_strength,
             "championStrength": self.champion_strength,
@@ -139,6 +193,12 @@ class LatePrior:
             "role": dump(self.role_counts),
             "champion": dump(self.champion_counts),
         }
+        if self.has_path:
+            document["pathStrength"] = self.path_strength
+            document["pathRoleStrength"] = self.path_role_strength
+            document["path"] = dump(self.path_counts)
+            document["pathRole"] = dump(self.path_role_counts)
+        return document
 
     @classmethod
     def from_document(cls, document: Mapping[str, Any]) -> LatePrior:
@@ -156,6 +216,17 @@ class LatePrior:
             prior.champion_counts[(int(champion), int(k))] = Counter(
                 {int(i): n for i, n in counts.items()}
             )
+        if "path" in document:
+            prior.path_strength = float(document["pathStrength"])
+            prior.path_role_strength = float(document["pathRoleStrength"])
+            for (champion, owned), counts in document["path"]:
+                prior.path_counts[(int(champion), int(owned))] = Counter(
+                    {int(i): n for i, n in counts.items()}
+                )
+            for (role, owned), counts in document["pathRole"]:
+                prior.path_role_counts[(role, int(owned))] = Counter(
+                    {int(i): n for i, n in counts.items()}
+                )
         return prior
 
 
@@ -189,6 +260,9 @@ MATCHUP = (
     "m_hp_vs_burst",
 )
 CANDIDATE_CATEGORICAL = ("cand_item_id",)
+# T3: P(item | itens já feitos) do caminho de build, a diferença dela para o padrão e quantas
+# compras do campeão sustentam a estimativa. Só nos artefatos treinados com `pathFeatures`.
+PATH_NUMERIC = ("path_log", "path_lift", "path_support")
 
 
 def context_columns(example_context: Mapping[str, Any]) -> tuple[str, ...]:
@@ -203,10 +277,12 @@ class FeatureSpace:
     item_matrix: np.ndarray  # itens × (atributos + mecânicas + preço)
     # Artefatos antigos não guardavam a lista: valem as categóricas da situação.
     categorical_context: tuple[str, ...] = CATEGORICAL_CONTEXT
+    path_features: bool = False
 
     @property
     def numeric_names(self) -> tuple[str, ...]:
-        return (*self.context_numeric, *CANDIDATE_NUMERIC, *MATCHUP)
+        path = PATH_NUMERIC if self.path_features else ()
+        return (*self.context_numeric, *CANDIDATE_NUMERIC, *MATCHUP, *path)
 
     @property
     def categorical_names(self) -> tuple[str, ...]:
@@ -219,6 +295,8 @@ class FeatureSpace:
         profiles: Mapping[int, ItemProfile],
         prices: Mapping[int, int],
         categorical_context: Sequence[str] = CATEGORICAL_CONTEXT,
+        *,
+        path_features: bool = False,
     ) -> FeatureSpace:
         ids = sorted(set(profiles) | set(prices))
         width = len(ITEM_STATS) + len(ITEM_MECHANIC_FEATURES) + 1
@@ -237,13 +315,17 @@ class FeatureSpace:
             {item: i for i, item in enumerate(ids)},
             matrix,
             tuple(categorical_context),
+            path_features,
         )
 
     def to_document(self) -> dict[str, Any]:
-        return {
+        document: dict[str, Any] = {
             "contextNumeric": list(self.context_numeric),
             "categoricalContext": list(self.categorical_context),
         }
+        if self.path_features:
+            document["pathFeatures"] = True
+        return document
 
 
 def _ctx(context: Mapping[str, Any], name: str) -> float:
@@ -258,6 +340,7 @@ def decision_block(
     candidate_ids: Sequence[int],
     prior_p: np.ndarray,
     space: FeatureSpace,
+    prior: LatePrior | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
     """(numéricas float32 candidatos × N, categóricas object candidatos × C) de uma decisão."""
     context = row["context"]
@@ -308,17 +391,33 @@ def decision_block(
         ],
         axis=1,
     ).astype(np.float32)
-    numeric = np.hstack(
-        [
-            np.broadcast_to(ctx, (k, len(ctx))),
-            items,
-            remaining[:, None],
-            owned[:, None],
-            prior_log[:, None],
-            prior_rank[:, None],
-            matchup,
-        ]
-    ).astype(np.float32)
+    blocks = [
+        np.broadcast_to(ctx, (k, len(ctx))),
+        items,
+        remaining[:, None],
+        owned[:, None],
+        prior_log[:, None],
+        prior_rank[:, None],
+        matchup,
+    ]
+    if space.path_features:
+        if prior is None:
+            raise ValueError("feature do caminho de build exige o padrão")
+        path_p, support = prior.path_probabilities(
+            int(row["championId"]),
+            row.get("role"),
+            row.get("ownedMainItemIds") or (),
+            candidate_ids,
+            np.asarray(prior_p, dtype=np.float64),
+        )
+        path_log = np.log(np.clip(path_p, 1e-9, 1.0)).astype(np.float32)
+        blocks.append(
+            np.stack(
+                [path_log, path_log - prior_log, np.full(k, math.log1p(support), np.float32)],
+                axis=1,
+            )
+        )
+    numeric = np.hstack(blocks).astype(np.float32)
     categorical = np.empty((k, len(space.categorical_context) + 1), dtype=object)
     for j, name in enumerate(space.categorical_context):
         value = row.get(name) if name in ROW_CATEGORICAL else context.get(name)
@@ -370,7 +469,7 @@ def build_matrix(
         target = int(row["targetItemId"])
         if require_target and target not in ids:
             continue
-        numeric, categorical = decision_block(row, ids, q, space)
+        numeric, categorical = decision_block(row, ids, q, space, prior)
         numeric_blocks.append(numeric)
         categorical_blocks.append(categorical)
         labels.append(np.array([float(i == target) for i in ids], dtype=np.float32))
@@ -440,7 +539,7 @@ class LateArtifact:
         ids, q = plausible(row, self.prior, self.top_k)
         if self.model is None or not ids:
             return ids, q, q
-        numeric, categorical = decision_block(row, ids, q, self.space)
+        numeric, categorical = decision_block(row, ids, q, self.space, self.prior)
         matrix = Matrix(
             numeric,
             categorical,
@@ -465,7 +564,7 @@ class LateArtifact:
         uma feature pode ser positivo mesmo com valor 0, por interação com as demais."""
         row = self._with_defaults(row)
         ids, q = plausible(row, self.prior, self.top_k)
-        numeric, categorical = decision_block(row, ids, q, self.space)
+        numeric, categorical = decision_block(row, ids, q, self.space, self.prior)
         matrix = Matrix(
             numeric,
             categorical,
@@ -507,6 +606,7 @@ class LateArtifact:
             profiles,
             prices,
             metadata["space"].get("categoricalContext", CATEGORICAL_CONTEXT),
+            path_features=bool(metadata["space"].get("pathFeatures", False)),
         )
         model = None
         if (directory / "model.cbm").exists():

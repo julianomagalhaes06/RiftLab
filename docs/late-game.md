@@ -160,6 +160,69 @@ em 90,7% (sem item forte em 5,3%); com "sobrevivência", 9,0% / 57,9% / 33,2%; c
 16,9% / 52,6% / 30,5%. Nenhuma sugestão de dano contrariou o tipo do campeão. Medição em
 `.private/scripts/medir-objetivo-late.py`.
 
+## 5.2 Confiança honesta e etapas servidas pelo padrão (07/12/2026)
+
+Auditoria de 01/12/2026, M3 e M4 (`confidence` e `priorOrdinals` em `late_engine`):
+
+- **Confiança.** A probabilidade do 1º item é calibrada no teste (P 0,2–0,3 acertou 24,6%; 0,5–0,6,
+  52,4%), então ela mesma diz quando o modelo está em dúvida. O bloco `late.confidence` traz o nível
+  pela ordem do próprio modelo, antes do reordenamento pelo objetivo:
+  - `SPLIT`: dois ou três itens a menos de 5 p.p. do 1º, todos em `itemIds`;
+  - `LOW`: sem empate, mas o 1º tem menos de 30%;
+  - `CLEAR`: os demais casos.
+
+  A comparação mostra uma linha antes dos cartões: "O modelo está dividido entre X e Y" ou
+  "Nenhuma opção se destaca". Na validação do 16.23 (4.903 decisões, sem tocar no teste):
+
+  | Nível | Decisões | Acerto do 1º | Alvo entre os itens marcados |
+  | --- | ---: | ---: | ---: |
+  | `CLEAR` | 74,8% | 52,0% | 52,0% |
+  | `SPLIT` | 17,0% | 26,6% | 54,6% |
+  | `LOW` | 8,2% | 22,4% | 22,4% |
+
+  No `SPLIT`, o 1º sozinho acerta só 1 em 4, mas os empatados juntos acertam mais da metade.
+
+- **Etapas pelo padrão.** Na publicação (`cc late publish`), as ordens de item em que o acerto@3 do
+  modelo ficou mais de 1 p.p. abaixo do padrão no teste único vão para `priorOrdinals` no metadado.
+  Nessas etapas, a análise serve o padrão (motor `LATE_PRIOR`, `contextUsed: false`,
+  `priorReason: ORDINAL_BELOW_PRIOR`, código `LATE_ORDINAL_PRIOR`), sem desvios nem frases de
+  contexto. No `late-16.23-v3`, foi só o 6º item: 60,0% do padrão contra 56,7% do modelo, em 60
+  decisões. É cautela, não prova; um teste maior reavalia.
+
+## 5.3 Treino v4: dano observado, caminho de build e teste novo (07/12/2026)
+
+Itens T1, T3, T4 e T6 da auditoria de 01/12. Cada um é opcional no artefato: o v3 publicado
+continua lendo e servindo exatamente como antes.
+
+- **Dano observado por campeão (T1).** As notas editoriais do Data Dragon erram feio em alguns
+  campeões. Qiyana tem nota 1,00 de dano mágico e compra 0,2% de atributos mágicos; Locke tem
+  0,25 e compra 99%. `cc late champion-damage` calcula a fração mágica de cada campeão pelo que
+  ele compra:
+  - só as divisões pedidas (padrão: treino);
+  - cada build conta uma vez;
+  - campeão com menos de 20 compras de dano fica com a nota editorial.
+
+  A tabela (`champion-damage.json`) vai com o artefato e entra na fração de dano do time
+  inimigo, no modelo e nas frases, só quando o `metadata.json` declara `championDamage`. A
+  montagem das linhas usa a mesma tabela (`build-rows --champion-damage`).
+- **Caminho de build (T3).** Com `train --path-features`, o padrão também conta o alvo por
+  (campeão, item já feito) e por (rota, item já feito), só do treino. Isso vira três features por
+  candidato:
+  - `path_log`: a probabilidade pelo caminho;
+  - `path_lift`: a diferença dela para o padrão;
+  - `path_support`: quantas compras do campeão sustentam a estimativa.
+
+  A análise manda os itens principais já feitos (`ownedMainItemIds`), contados como no treino.
+- **Perda (T4).** `train --loss QuerySoftMax,YetiRank` treina as duas e escolhe pela QuerySoftMax
+  da validação, que é a probabilidade mostrada na tela. `--od-wait` controla a parada. Os
+  relatórios ganham o NDCG@3.
+- **Teste novo (T6).**
+  - `build-rows --test-as-train` passa a treino o teste já aberto.
+  - `evaluate-test --decisions-output` grava o resultado de cada decisão.
+  - `cc late compare` pareia dois modelos nas mesmas decisões, com IC por bootstrap de partida.
+  - `late_gate.decide_promotion` decide se o candidato substitui o publicado: gate aprovado,
+    log-perda menor e acerto@3 no máximo 0,5 p.p. abaixo.
+
 ## 6. Elo alto
 
 `cc collect apex` coleta partidas Solo/Duo do patch vigente a partir da escada pública de
@@ -204,6 +267,14 @@ cc late knowledge --patch 16.19 --data-dragon-version 16.19.1 --rows <linhas>
 cc late train --rows <linhas-16.23> --item-json <item-16.23.json> --patch 16.23 \
   --output-dir <artefato> --extra-patch 16.19 --extra-rows <linhas-16.19> \
   --extra-item-json <item-16.19.json>
+
+# v4 (seção 5.3): tabela de dano, linhas com ela, treino com caminho de build e grade de perda
+cc late champion-damage --rows <linhas-16.23> --rows <linhas-16.19> --patch 16.23 \
+  --splits train,test --output .private/dataset/champion-damage-v1.json
+cc late build-rows ... --champion-damage <tabela> --test-as-train
+cc late train ... --champion-damage <tabela> --path-features --loss QuerySoftMax,YetiRank
+cc late evaluate-test ... --decisions-output <decisões.jsonl.gz>
+cc late compare --a <decisões-candidato> --b <decisões-publicado> --output <relatório>
 ```
 
 O modelo (`model.cbm`) fica em `artifacts/late/<patch>/`, fora do Git, montado na API; o padrão e

@@ -18,7 +18,7 @@ import { GameIcon } from "../../shared/ui/GameIcon";
 import { CommitmentNote, LateChance, LateExplanation } from "./LateInsight";
 import { PracticeHints } from "./PracticeHints";
 import { LearnDialog } from "./LearnHub";
-import { lateRole, lateSummaryText } from "./lateText";
+import { confidenceText, lateRole, lateSummaryText } from "./lateText";
 
 /**
  * Desafio de uma decisão (CC-304/305, docs/learning-design.md; desafio em etapas 06/12/2026):
@@ -66,6 +66,7 @@ const REASON_TEXT: Readonly<Record<string, string>> = {
   POPULARITY_SOURCE_PATCH_NOT_PREVIOUS: "A referência não pertence a um patch numérico anterior; foi usado o critério de regras explícitas.",
   NO_INHERITED_POPULARITY_FOR_CELL: "Após o filtro do catálogo não restaram decisões de referência para esta célula; foi usado o critério de regras explícitas.",
   LATE_MODEL_GATE_FAILED: "O modelo contextual de late game não passou no teste pré-registrado (ou não está instalado); a ordem é só o padrão do campeão.",
+  LATE_ORDINAL_PRIOR: "Nesta etapa da build a ordem é o padrão do campeão: no teste pré-registrado, o padrão acertou mais que o modelo contextual.",
   LATE_MODEL_INHERITED: "A referência de late game vem do último patch medido, não do patch desta partida.",
   INVENTORY_TOLERATED_NON_MAIN: "Botas, sentinelas ou consumíveis sem registro completo foram retirados do inventário; eles não mudam os itens principais possíveis.",
   ANCHOR_STATE_MISSING: "O momento em que esta escolha começou não pôde ser lido.",
@@ -195,6 +196,18 @@ export function Comparison({ comparison, selectedItemId, historicalItemId, headi
               momento.
             </p>
           ) : null}
+          {(() => {
+            const doubt = confidenceText(comparison.late, (itemId) => {
+              const found = candidates.find((candidate) => candidate.itemId === itemId);
+              return found ? name(found) : `item ${itemId}`;
+            });
+            return doubt ? (
+              <p className="notice notice--info comparison__doubt" role="note" data-testid="late-confidence">
+                <GameIcon name="info" size={16} />
+                <span>{doubt}</span>
+              </p>
+            ) : null;
+          })()}
           <ol className="comparison-list">
             {candidates.map((candidate) => (
               <ComparisonCard

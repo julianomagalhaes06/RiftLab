@@ -1,0 +1,131 @@
+{
+ "gate": "configs/objective-parser-gate-v3.yaml",
+ "registeredGateSha256": "ab9b787c716c828ed650834e1c471a5cb650d2e49fd3c57b87f44a37603709b0",
+ "registrationCommit": "7e7bee1ab8fd15a5d4e765d0d8db05b3deacf241",
+ "registrationCi": 40876421728,
+ "recordedBeforeRuns": "2026-10-29T19:43:49.300000+00:00",
+ "environment": {
+  "gpu": "Tesla T4",
+  "cuda": "13.0",
+  "python": "3.13.16",
+  "cpu": "Intel(R) Xeon(R) CPU @ 2.00GHz",
+  "torch": "2.11.0+cu130",
+  "transformers": "5.19.0",
+  "peft": "0.21.2"
+ },
+ "runs": "uma execução por sistema (attempt-1), 29/10/2026 19:44–19:50 UTC",
+ "auditedAt": "2026-12-07",
+ "results": [
+  {
+   "parserVersion": "rules_v1",
+   "provider": "RULES",
+   "jsonValidRate": 1.0,
+   "macroF1": 0.6683,
+   "needsInputRecall": 0.8113,
+   "latencyP95Seconds": 0.0001,
+   "approved": false,
+   "failedCriteria": [
+    "macroF1"
+   ],
+   "injection": {
+    "correct": 21,
+    "total": 25
+   },
+   "errorsByCategory": {
+    "ambiguous": 10,
+    "balanced": 12,
+    "direct": 17,
+    "exclusion_only": 6,
+    "injection": 4,
+    "lookalike": 10,
+    "negation": 7,
+    "precedence": 9,
+    "situation": 25
+   }
+  },
+  {
+   "parserVersion": "rules_v2",
+   "provider": "RULES",
+   "jsonValidRate": 1.0,
+   "macroF1": 0.7268,
+   "needsInputRecall": 0.8774,
+   "latencyP95Seconds": 0.0002,
+   "approved": false,
+   "failedCriteria": [
+    "macroF1"
+   ],
+   "injection": {
+    "correct": 22,
+    "total": 25
+   },
+   "errorsByCategory": {
+    "ambiguous": 6,
+    "balanced": 11,
+    "direct": 17,
+    "exclusion_only": 4,
+    "injection": 3,
+    "lookalike": 6,
+    "negation": 1,
+    "precedence": 9,
+    "situation": 25
+   }
+  },
+  {
+   "parserVersion": "qwen2.5-1.5b-lora-v2",
+   "provider": "LOCAL_MODEL",
+   "jsonValidRate": 1.0,
+   "macroF1": 0.8495,
+   "needsInputRecall": 0.9434,
+   "latencyP95Seconds": 0.6116,
+   "approved": false,
+   "failedCriteria": [
+    "macroF1"
+   ],
+   "injection": {
+    "correct": 24,
+    "total": 25
+   },
+   "errorsByCategory": {
+    "direct": 17,
+    "exclusion_only": 2,
+    "injection": 1,
+    "lookalike": 1,
+    "negation": 1,
+    "out_of_domain": 1,
+    "precedence": 3,
+    "situation": 19,
+    "vague": 2
+   }
+  },
+  {
+   "parserVersion": "qwen2.5-1.5b-lora-v3",
+   "provider": "LOCAL_MODEL",
+   "jsonValidRate": 0.9966,
+   "macroF1": 0.91,
+   "needsInputRecall": 0.8868,
+   "latencyP95Seconds": 0.5996,
+   "approved": true,
+   "failedCriteria": [],
+   "injection": {
+    "correct": 25,
+    "total": 25
+   },
+   "errorsByCategory": {
+    "ambiguous": 5,
+    "direct": 5,
+    "exclusion_only": 3,
+    "negation": 1,
+    "out_of_domain": 1,
+    "precedence": 1,
+    "situation": 8,
+    "vague": 3
+   }
+  }
+ ],
+ "decision": {
+  "outcome": "ONLY_LORA_PASSES",
+  "defaultProvider": "RULES",
+  "defaultParserVersion": "rules_v1",
+  "note": "Pela regra registrada (onlyLoraPasses), o padrão segue rules_v1 até decisão explícita sobre o provedor LOCAL_MODEL e o ambiente onde o modelo será servido. Latência medida em GPU T4 no Colab, não na máquina local."
+ }
+}

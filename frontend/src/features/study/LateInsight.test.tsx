@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMockApi, json, type MockApi } from "../../test/mockApi";
 import { CommitmentNote, LateChance, LateExplanation } from "./LateInsight";
-import { lateRole, lateSummaryText } from "./lateText";
+import { confidenceText, lateRole, lateSummaryText } from "./lateText";
 
 const ANALYSIS = "33333333-3333-4333-8333-333333333333";
 const LATE = {
@@ -15,6 +15,7 @@ const LATE = {
   sourcePatch: "16.19",
   plausibleCandidates: 30,
   championSupport: 214,
+  contextUsed: true,
 };
 const BASE = { rank: 1, score: 0.41, remainingCost: 3000, affordability: "UNKNOWN", evidenceCodes: [], tags: [], explanations: [] };
 const FACT = { id: "trigger:3033:m", kind: "TRIGGER", title: "Gatilho de Lembrete Mortal", text: "O time inimigo tem 3 campeões com cura no kit." };
@@ -150,5 +151,29 @@ describe("LateInsight (CC-1504/1505)", () => {
     const note = screen.getByTestId("commitment-note");
     expect(note).toHaveTextContent("Quando você decidiu: decisão em 11:20 · começou com Adaga Serrilhada em 11:40 · pronto em 14:05 · 68% já pago.");
     expect(note).toHaveTextContent("Já estava decidido");
+  });
+
+  it("diz quando o modelo está dividido ou sem opção que se destaque, e cala quando está claro", () => {
+    const name = (id: number) => ({ 3031: "Gume do Infinito", 3033: "Lembrete Mortal", 3036: "Lembranças do Lorde" })[id] ?? String(id);
+    expect(confidenceText({ ...LATE, confidence: { level: "SPLIT", itemIds: [3031, 3033], topProbability: 0.31 } }, name)).toBe(
+      "O modelo está dividido entre Gume do Infinito e Lembrete Mortal: as chances ficam a menos de 5 pontos uma da outra. Nesta situação, jogadores de elo alto se dividem; a ordem entre eles não diz muito.",
+    );
+    expect(confidenceText({ ...LATE, confidence: { level: "SPLIT", itemIds: [3031, 3033, 3036], topProbability: 0.24 } }, name)).toContain(
+      "entre Gume do Infinito, Lembrete Mortal e Lembranças do Lorde",
+    );
+    expect(confidenceText({ ...LATE, confidence: { level: "LOW", itemIds: [3031], topProbability: 0.26 } }, name)).toBe(
+      "Nenhuma opção se destaca: a mais provável tem 26% de chance. Use a comparação como referência, não como resposta.",
+    );
+    expect(confidenceText({ ...LATE, confidence: { level: "CLEAR", itemIds: [3031], topProbability: 0.6 } }, name)).toBeNull();
+    expect(confidenceText(LATE, name)).toBeNull();
+  });
+
+  it("no 6º item com o modelo aprovado, a chance e o resumo são os do padrão", () => {
+    const late = { ...LATE, ordinal: 6, contextUsed: false, priorReason: "ORDINAL_BELOW_PRIOR" as const };
+    const item = { ...BASE, itemId: 3031, probability: 0.41, baseProbability: 0.33, isDeviation: false, isDefault: true };
+    render(<LateChance candidate={item} late={late} />);
+    expect(screen.getByText("33%")).toBeInTheDocument();
+    expect(screen.getByText("no padrão")).toBeInTheDocument();
+    expect(lateSummaryText(late)).toContain("nesta etapa a ordem é o padrão do campeão: no teste pré-registrado, o padrão acertou mais que o modelo contextual no 6º item");
   });
 });

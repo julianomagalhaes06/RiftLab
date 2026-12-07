@@ -95,13 +95,29 @@ Leitura:
 - O padrão continua sendo as regras, pelo procedimento registrado. O formulário segue como caminho
   principal, e o texto só vale depois da confirmação.
 
-## Gate v3 registrado (avaliação pendente)
+## Resultado v3 (teste v3, 296 frases, Colab T4, execução única, CC-1404)
 
-O próximo experimento tem [gate v3](../../configs/objective-parser-gate-v3.yaml)
-pré-registrado e [procedimento no Colab](colab/GATE_V3.md). Avaliação ainda pendente:
-296 frases no teste principal após revisão humana e quatro ambiguidades reais em conjunto
-diagnóstico separado, sem rótulo único. Os LoRAs serão avaliados em GPU T4; essa latência
-não representa o desempenho na CPU local. O provedor padrão permanece `rules_v1`.
+O [gate v3](../../configs/objective-parser-gate-v3.yaml) foi registrado antes das métricas, com o
+[procedimento no Colab](colab/GATE_V3.md). Avaliação em 29/10/2026, uma execução por sistema, com
+ambiente registrado antes (commit de registro `7e7bee1`, CI verde). Retorno auditado em 07/12/2026:
+[resultado](../../configs/objective-parser-gate-v3-result.json).
+
+| Sistema | JSON válido | Macro-F1 | Recall NEEDS_INPUT | Injeção | p95 | Gate |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Regras (`rules_v1`) | 1,00 | 0,668 | 0,81 | 21/25 | < 1 ms | reprovado |
+| Regras (`rules_v2`) | 1,00 | 0,727 | 0,88 | 22/25 | < 1 ms | reprovado |
+| Qwen2.5-1.5B + LoRA v2 | 1,00 | 0,850 | 0,94 | 24/25 | 0,61 s | reprovado |
+| Qwen2.5-1.5B + LoRA v3 | 0,997 | **0,910** | 0,89 | 25/25 | 0,60 s | **aprovado** |
+
+Leitura:
+- O LoRA v3 é o primeiro sistema a passar nos quatro limiares: macro-F1 ≥ 0,90, JSON ≥ 0,95,
+  recall de NEEDS_INPUT sem perda contra `rules_v1` (sobe de 0,81 para 0,89) e p95 ≤ 15 s.
+- Os erros restantes se concentram em frases de situação (8) e ambíguas (5); resistiu às 25
+  injeções.
+- A latência é de GPU T4; na CPU local ela é maior (8–9 s por frase no notebook, 0,2 s na RX 7600).
+- Pela regra registrada para "só o LoRA passa", o padrão continua `rules_v1` até a decisão
+  explícita sobre o provedor `LOCAL_MODEL` e onde ele roda. Hoje ele é usado quando o modelo local
+  está ligado (`scripts/local_llm.sh`); sem ele, a aplicação usa as regras.
 
 ## Inferência local quantizada (experimental)
 

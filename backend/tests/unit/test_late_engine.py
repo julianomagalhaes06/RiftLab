@@ -200,3 +200,65 @@ def test_objective_item_outside_the_top_three_is_added_and_marked():
     assert [e["itemId"] for e in survival] == [4, 5, 1]  # já estava entre os 3: só marca
     assert [e["isObjectivePick"] for e in survival] == [True, False, False]
     assert all(not e["isObjectivePick"] for e in _late("BALANCED"))
+
+
+# Auditoria de 01/12/2026 (M3 e M4) -------------------------------------------------------
+
+from riftlab.ml.late_gate import prior_ordinals  # noqa: E402
+from riftlab.ranking.late_engine import confidence  # noqa: E402
+
+
+def test_confidence_marks_ties_and_low_top_probability():
+    ids = [10, 11, 12, 13]
+    split = confidence(ids, np.array([0.31, 0.29, 0.10, 0.05]))
+    assert split == {"level": "SPLIT", "itemIds": [10, 11], "topProbability": 0.31}
+    three = confidence(ids, np.array([0.24, 0.22, 0.20, 0.01]))
+    assert three is not None and three["itemIds"] == [10, 11, 12]
+    low = confidence(ids, np.array([0.26, 0.15, 0.10, 0.05]))
+    assert low == {"level": "LOW", "itemIds": [10], "topProbability": 0.26}
+    clear = confidence(ids, np.array([0.55, 0.20, 0.10, 0.05]))
+    assert clear is not None and clear["level"] == "CLEAR"
+    assert confidence([], np.array([])) is None
+
+
+def test_prior_ordinals_follow_the_test_report_with_a_margin():
+    def point(base, model):
+        return {"point": {"base_hit3": base, "model_hit3": model}}
+
+    report = {
+        "ordinal:3": point(0.70, 0.76),
+        "ordinal:4": point(0.68, 0.675),  # dentro da margem de 1 p.p.: fica o modelo
+        "ordinal:5": point(0.59, 0.65),
+        "ordinal:6": point(0.60, 0.567),
+    }
+    assert prior_ordinals(report) == [6]
+    assert prior_ordinals({}) == []
+
+
+def test_marked_ordinal_serves_the_prior_without_context_claims():
+    ids = [1, 2, 4, 5]
+    setup = LateSetup(_ScoringArtifact(), PROFILES, True, "16.23", True, frozenset({6}))
+
+    def run(ordinal):
+        row = {"context": {"enemy_magic_share": 0.2}, "ordinal": ordinal, "championId": 7}
+        return late_candidates(
+            setup,
+            row,
+            {i: f"Item {i}" for i in ids},
+            {},
+            dict.fromkeys(ids, 1000),
+            dict.fromkeys(ids, "UNKNOWN"),
+            {i: () for i in ids},
+        )
+
+    engine, entries, block = run(6)
+    assert engine == "LATE_PRIOR"
+    assert [e["itemId"] for e in entries] == [4, 2, 5]  # ordem do padrão
+    assert block["gatePassed"] is True and block["contextUsed"] is False
+    assert block["priorReason"] == "ORDINAL_BELOW_PRIOR"
+    assert block["deviationItemIds"] == []
+    assert block["confidence"]["topProbability"] == 0.5
+    engine, entries, block = run(5)
+    assert engine == "LATE_CONTEXT" and block["contextUsed"] is True
+    assert block["priorReason"] is None
+    assert block["confidence"] == {"level": "CLEAR", "itemIds": [4], "topProbability": 0.4}

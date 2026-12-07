@@ -215,7 +215,10 @@ def _item_hint(option: dict[str, Any], stats: list[dict[str, Any]]) -> dict[str,
 
 @lru_cache(maxsize=4)
 def _profiles(configs: Path, patch: str) -> Profiles | None:
-    return load_profiles(configs, patch)
+    # Os mesmos perfis do late game (com a fração de dano observada, se o modelo usa).
+    from riftlab.ranking.late_engine import late_profiles
+
+    return late_profiles(configs, patch) or load_profiles(configs, patch)
 
 
 def _count(value: float) -> int | None:

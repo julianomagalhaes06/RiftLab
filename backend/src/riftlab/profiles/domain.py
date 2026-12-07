@@ -15,7 +15,7 @@ import hashlib
 import json
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -124,6 +124,10 @@ class ChampionProfile:
     traits: frozenset[str] = field(default_factory=frozenset)
     hard_cc_spells: int = 0
     evidence: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    # Fração de dano mágico observada nas compras do próprio campeão (auditoria de 01/12/2026,
+    # T1). As notas editoriais do Data Dragon erram campeões muito jogados (Qiyana 1,00 com 0%
+    # de itens AP; Locke 0,25 com 100%). Só existe quando um modelo foi treinado com ela.
+    observed_magic_share: float | None = None
 
     @property
     def melee(self) -> bool:
@@ -131,6 +135,8 @@ class ChampionProfile:
 
     @property
     def magic_share(self) -> float:
+        if self.observed_magic_share is not None:
+            return self.observed_magic_share
         total = self.attack + self.magic
         return self.magic / total if total else 0.5
 
@@ -240,6 +246,14 @@ class Profiles:
     champions: Mapping[int, ChampionProfile]
     source_sha256: Mapping[str, str] = field(default_factory=dict)
     version: str = PROFILE_VERSION
+
+    def with_observed_damage(self, shares: Mapping[int, float]) -> Profiles:
+        """Os mesmos perfis com a fração de dano mágico observada nas compras (T1)."""
+        champions = {
+            k: replace(v, observed_magic_share=float(shares[k])) if k in shares else v
+            for k, v in self.champions.items()
+        }
+        return replace(self, champions=champions)
 
     def to_document(self) -> dict[str, Any]:
         return {

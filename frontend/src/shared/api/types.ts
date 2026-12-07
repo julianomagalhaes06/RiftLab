@@ -1207,6 +1207,12 @@ export interface components {
              * @default false
              */
             claimStrong: boolean;
+            confidence?: components["schemas"]["LateConfidence"] | null;
+            /**
+             * Contextused
+             * @default true
+             */
+            contextUsed: boolean;
             /** Defaultitemid */
             defaultItemId: number;
             /** Deviationitemids */
@@ -1217,6 +1223,8 @@ export interface components {
             ordinal: number;
             /** Plausiblecandidates */
             plausibleCandidates: number;
+            /** Priorreason */
+            priorReason?: "ORDINAL_BELOW_PRIOR" | null;
             /** Sourcepatch */
             sourcePatch: string;
             /** Version */
@@ -2461,6 +2469,23 @@ export interface components {
             rateLimited: number;
             /** Succeeded */
             succeeded: number;
+        };
+        /**
+         * LateConfidence
+         * @description Auditoria de 01/12/2026 (M3): SPLIT quando itens ficam a menos de 5 p.p. do 1º (todos
+         *     em `itemIds`); LOW quando o 1º tem menos de 30% sem empate; CLEAR nos demais casos. A
+         *     probabilidade é calibrada no teste, então ela mesma é a medida de dúvida.
+         */
+        LateConfidence: {
+            /** Itemids */
+            itemIds: number[];
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "CLEAR" | "SPLIT" | "LOW";
+            /** Topprobability */
+            topProbability: number;
         };
         /**
          * LearningAttemptAnswerRequest

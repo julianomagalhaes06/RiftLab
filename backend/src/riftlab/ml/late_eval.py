@@ -55,6 +55,8 @@ def per_decision(scored: Scored) -> dict[str, float]:
         out[f"{name}_hit3"] = float(rank <= 3)
         out[f"{name}_rr"] = 0.0 if math.isinf(rank) else 1.0 / rank
         out[f"{name}_nll"] = -math.log(max(prob, EPS))
+        # Um único item certo: NDCG@3 = 1/log2(posição + 1) nos 3 primeiros (T4, relatório).
+        out[f"{name}_ndcg3"] = 1.0 / math.log2(rank + 1) if rank <= 3 else 0.0
     return out
 
 
@@ -149,12 +151,72 @@ def evaluate(scored: Sequence[Scored], *, resamples: bool = True) -> dict[str, A
         if resamples and len(entries) >= 30:
             deltas = {
                 f"delta_{metric}": [m[f"model_{metric}"] - m[f"base_{metric}"] for _, m in entries]
-                for metric in ("hit1", "hit3", "rr", "nll")
+                for metric in ("hit1", "hit3", "rr", "nll", "ndcg3")
             }
             result["ci95"] = _bootstrap(deltas, [m for m, _ in entries], rng)
         report[name] = result
     report["deviationClaims"] = deviation_claims(scored)
     return report
+
+
+PAIRED_METRICS = ("hit1", "hit3", "rr", "nll", "ndcg3")
+
+
+def decision_key(row: Mapping[str, Any]) -> tuple[str, int, int, int, int | None]:
+    timestamp = row.get("targetTimestampMs")
+    return (
+        str(row["matchId"]),
+        int(row["participantId"]),
+        int(row["ordinal"]),
+        int(row["targetItemId"]),
+        None if timestamp is None else int(timestamp),
+    )
+
+
+def paired(a: Sequence[Mapping[str, Any]], b: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """Dois modelos nas mesmas decisões (T6: candidato × publicado no teste novo): média de
+    cada um e diferença a − b com IC por bootstrap de partidas. Só entram decisões presentes
+    nos dois lados; as que faltam em um deles são contadas."""
+    index_b = {decision_key(d): d for d in b}
+    if len(index_b) != len(b) or len({decision_key(d) for d in a}) != len(a):
+        raise ValueError("decisão repetida: a comparação pareada exige chaves únicas")
+    pairs = [(d, index_b[decision_key(d)]) for d in a if decision_key(d) in index_b]
+    out: dict[str, Any] = {
+        "decisions": len(pairs),
+        "onlyA": len(a) - len(pairs),
+        "onlyB": len(b) - len(pairs),
+    }
+    if not pairs:
+        return out
+    by_slice: dict[str, list[tuple[Mapping[str, Any], Mapping[str, Any]]]] = defaultdict(list)
+    for x, y in pairs:
+        by_slice["all"].append((x, y))
+        by_slice[f"ordinal:{x['ordinal']}"].append((x, y))
+        if int(x["ordinal"]) >= 5:
+            by_slice["ordinal:5+"].append((x, y))
+    rng = np.random.default_rng(SEED)
+    slices_out: dict[str, Any] = {}
+    for name in sorted(by_slice):
+        entries = by_slice[name]
+        point = {
+            f"{side}_{metric}": float(np.mean([e[i][f"model_{metric}"] for e in entries]))
+            for i, side in ((0, "a"), (1, "b"))
+            for metric in PAIRED_METRICS
+        }
+        result: dict[str, Any] = {
+            "decisions": len(entries),
+            "matches": len({str(x["matchId"]) for x, _ in entries}),
+            "point": point,
+        }
+        if len(entries) >= 30:
+            deltas = {
+                f"delta_{metric}": [x[f"model_{metric}"] - y[f"model_{metric}"] for x, y in entries]
+                for metric in PAIRED_METRICS
+            }
+            result["ci95"] = _bootstrap(deltas, [str(x["matchId"]) for x, _ in entries], rng)
+        slices_out[name] = result
+    out["slices"] = slices_out
+    return out
 
 
 def deviation_claims(scored: Sequence[Scored]) -> dict[str, Any]:
@@ -206,7 +268,9 @@ __all__ = [
     "Scored",
     "deviation_claims",
     "deviation_item",
+    "decision_key",
     "evaluate",
+    "paired",
     "per_decision",
     "score_rows",
 ]

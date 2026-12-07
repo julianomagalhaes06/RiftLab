@@ -24,6 +24,7 @@ from typing import Any
 
 import numpy as np
 
+from riftlab.ml.champion_damage import AD_SCALE, AP_SCALE
 from riftlab.ml.late_eval import LIFT_THRESHOLD, MIN_DEVIATION_P
 from riftlab.profiles.domain import ItemProfile, Profiles, load_profiles
 
@@ -230,6 +231,8 @@ class LateSetup:
     gate_passed: bool
     source_patch: str
     claim_strong: bool
+    # M4 (auditoria de 01/12/2026): etapas em que o padrão acertou mais que o modelo no teste.
+    prior_ordinals: frozenset[int] = frozenset()
 
 
 def late_dir(configs: Path, patch: str) -> Path:
@@ -261,6 +264,26 @@ def _latest_dir(configs: Path, patch: str) -> tuple[str, Path] | None:
     return (candidates[0][1], candidates[0][2]) if candidates else None
 
 
+def _observed(profiles: Profiles, directory: Path, metadata: Mapping[str, Any]) -> Profiles:
+    """T1: um artefato treinado com a fração de dano observada serve com a mesma tabela."""
+    if not metadata.get("championDamage"):
+        return profiles
+    from riftlab.ml.champion_damage import CHAMPION_DAMAGE_FILE, load_shares
+
+    return profiles.with_observed_damage(load_shares(directory / CHAMPION_DAMAGE_FILE))
+
+
+def late_profiles(configs: Path, patch: str) -> Profiles | None:
+    """Os perfis com que o late game deste patch monta o contexto (com a tabela de dano do
+    artefato publicado, quando ele foi treinado com ela). Explicação e estudo usam os mesmos."""
+    found = _latest_dir(configs, patch)
+    profiles = load_profiles(configs, found[0] if found else patch)
+    if profiles is None or found is None:
+        return profiles
+    metadata = json.loads((found[1] / "metadata.json").read_text())
+    return _observed(profiles, found[1], metadata)
+
+
 @lru_cache(maxsize=8)
 def _load(
     configs: str, artifacts: str, patch: str, prices_key: tuple[tuple[int, int], ...]
@@ -275,6 +298,7 @@ def _load(
     if profiles is None:
         return None
     metadata = json.loads((directory / "metadata.json").read_text())
+    profiles = _observed(profiles, directory, metadata)
     model_dir = Path(artifacts) / source_patch
     gate = metadata.get("gate") or {}
     gate_passed = bool(gate.get("passed"))
@@ -294,6 +318,7 @@ def _load(
         gate_passed and artifact.model is not None,
         source_patch,
         bool(gate.get("claimStrong")),
+        frozenset(int(o) for o in metadata.get("priorOrdinals") or ()),
     )
 
 
@@ -401,8 +426,8 @@ _STAT_PT = {
     "move_speed_pct": "% de Velocidade de Movimento",
     "heal_shield_power": "% de Poder de Cura e Escudo",
 }
-_AP_SCALE = {"ap": 90.0, "magic_pen": 15.0, "magic_pen_pct": 30.0}
-_AD_SCALE = {"ad": 55.0, "crit": 25.0, "attack_speed": 35.0, "lethality": 15.0, "armor_pen": 30.0}
+_AP_SCALE = AP_SCALE
+_AD_SCALE = AD_SCALE
 _UTILITY_SCALE = {
     "haste": 20.0,
     "mana": 500.0,
@@ -560,6 +585,33 @@ def _mark_practice(
         entry["objectiveWhy"] = why if serves else None
 
 
+# Confiança honesta (auditoria de 01/12/2026, M3). A probabilidade do 1º item é calibrada no
+# teste (P 0,2–0,3 acertou 24,6%; 0,5–0,6, 52,4%), então ela mesma diz quando o modelo está em
+# dúvida: itens a menos de 5 p.p. do 1º estão empatados; sem empate, 1º abaixo de 30% é dúvida.
+CONFIDENCE_SPLIT_GAP = 0.05
+CONFIDENCE_LOW_P = 0.30
+
+
+def confidence(ids: Sequence[int], probs: Sequence[float]) -> dict[str, Any] | None:
+    """{level: CLEAR | SPLIT | LOW, itemIds, topProbability} pela ordem do próprio modelo."""
+    if not ids:
+        return None
+    order = sorted(range(len(ids)), key=lambda i: (-probs[i], ids[i]))[:3]
+    top = float(probs[order[0]])
+    tied = [ids[i] for i in order if top - float(probs[i]) < CONFIDENCE_SPLIT_GAP]
+    if len(tied) >= 2:
+        level = "SPLIT"
+    elif top < CONFIDENCE_LOW_P:
+        level = "LOW"
+    else:
+        level = "CLEAR"
+    return {
+        "level": level,
+        "itemIds": tied if level == "SPLIT" else [ids[order[0]]],
+        "topProbability": round(top, 4),
+    }
+
+
 def late_candidates(
     setup: LateSetup,
     row: Mapping[str, Any],
@@ -576,8 +628,10 @@ def late_candidates(
     `pool`: mais até `pool` plausíveis abaixo dos escolhidos, no fim e com `pool: True`
     (distratores do desafio de prática; a análise não os mostra)."""
     ids, base, ctx = setup.artifact.score(row)
-    engine = LATE_CONTEXT if setup.gate_passed else LATE_PRIOR
-    probs = ctx if setup.gate_passed else base
+    prior_ordinal = setup.gate_passed and int(row["ordinal"]) in setup.prior_ordinals
+    use_context = setup.gate_passed and not prior_ordinal
+    engine = LATE_CONTEXT if use_context else LATE_PRIOR
+    probs = ctx if use_context else base
     if not ids:
         return engine, [], {}
     default = ids[int(np.argmax(base))]
@@ -598,7 +652,7 @@ def late_candidates(
             and probs[i] >= MIN_DEVIATION_P
             and math.log(probs[i] / max(base[i], 1e-12)) >= LIFT_THRESHOLD
         ][:2]
-        if setup.gate_passed
+        if use_context
         else []
     )
     out: list[dict[str, Any]] = []
@@ -618,7 +672,7 @@ def late_candidates(
                     "source": f"{setup.artifact.prior.version}",
                 }
             )
-        else:
+        elif use_context:
             explanations.extend(_explain(setup, row, ids, item_id, default, names))
         is_pick = pick is not None and item_id == pick[0]
         if is_pick and pick is not None and priority is not None:
@@ -658,6 +712,9 @@ def late_candidates(
         "defaultItemId": default,
         "deviationItemIds": deviations,
         "gatePassed": setup.gate_passed,
+        "contextUsed": use_context,
+        "priorReason": "ORDINAL_BELOW_PRIOR" if prior_ordinal else None,
+        "confidence": confidence(ids, probs),
         "claimStrong": setup.claim_strong and setup.gate_passed,
         "sourcePatch": setup.source_patch,
         "plausibleCandidates": len(ids),
@@ -672,6 +729,7 @@ __all__ = [
     "LATE_ANALYSIS_VERSION",
     "OBJECTIVE_LABEL",
     "champion_lean",
+    "confidence",
     "champion_purchases",
     "item_stats",
     "objective_fit",
@@ -682,5 +740,6 @@ __all__ = [
     "LateSetup",
     "late_candidates",
     "late_dir",
+    "late_profiles",
     "load_setup",
 ]

@@ -121,6 +121,16 @@ class AnalysisCandidate(CamelModel):
     is_objective_pick: bool | None = None
 
 
+class LateConfidence(CamelModel):
+    """Auditoria de 01/12/2026 (M3): SPLIT quando itens ficam a menos de 5 p.p. do 1º (todos
+    em `itemIds`); LOW quando o 1º tem menos de 30% sem empate; CLEAR nos demais casos. A
+    probabilidade é calibrada no teste, então ela mesma é a medida de dúvida."""
+
+    level: Literal["CLEAR", "SPLIT", "LOW"]
+    item_ids: list[int] = Field(min_length=1, max_length=3)
+    top_probability: float = Field(ge=0, le=1)
+
+
 class AnalysisLate(CamelModel):
     """CC-1504: resumo do late game. `defaultItemId` é o item mais comum para o campeão nesta
     etapa; `deviationItemIds`, os que esta partida pede bem mais que o normal (lift ≥ log 1,5 e
@@ -135,6 +145,11 @@ class AnalysisLate(CamelModel):
     source_patch: str = Field(min_length=1, max_length=20)
     plausible_candidates: int = Field(ge=0)
     champion_support: int = Field(ge=0)
+    # M4: o modelo é aprovado, mas nesta etapa a ordem é o padrão (ORDINAL_BELOW_PRIOR: no
+    # teste único, o padrão acertou mais que o modelo nesta ordem de item).
+    context_used: bool = True
+    prior_reason: Literal["ORDINAL_BELOW_PRIOR"] | None = None
+    confidence: LateConfidence | None = None
 
 
 class AnalysisResult(CamelModel):

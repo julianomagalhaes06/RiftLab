@@ -40,4 +40,51 @@ def decide_gate(
     }
 
 
-__all__ = ["decide_gate"]
+# Auditoria de 01/12/2026 (M4): numa etapa em que o modelo acertou menos que o padrão no teste
+# único, a análise serve o padrão. Margem de 1 p.p. (a mesma do G3) para não reagir a empate.
+PRIOR_MARGIN = 0.01
+
+
+def prior_ordinals(report: Mapping[str, Any]) -> list[int]:
+    """Ordens de item (3–6) em que o acerto@3 do modelo ficou abaixo do padrão no teste."""
+    out = []
+    for ordinal in (3, 4, 5, 6):
+        point = (report.get(f"ordinal:{ordinal}") or {}).get("point")
+        if point and point["model_hit3"] < point["base_hit3"] - PRIOR_MARGIN:
+            out.append(ordinal)
+    return out
+
+
+# Treino de 07/12/2026 (pré-registro 05): o candidato só substitui o modelo publicado se, no
+# mesmo teste novo, passar no gate e não ficar atrás dele. Margem de 0,5 p.p. no acerto@3.
+PROMOTION_HIT3_MARGIN = 0.005
+
+
+def decide_promotion(
+    gate: Mapping[str, Any], compared: Mapping[str, Any], published_gate: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Candidato (A) × publicado (B) no teste novo (`late_eval.paired`): P1 gate do candidato,
+    P2 log-perda pontual de A abaixo da de B, P3 acerto@3 pontual de A ≥ o de B − 0,5 p.p."""
+    point = compared["slices"]["all"]["point"]
+    p1 = bool(gate["passed"])
+    p2 = point["a_nll"] < point["b_nll"]
+    p3 = point["a_hit3"] >= point["b_hit3"] - PROMOTION_HIT3_MARGIN
+    return {
+        "P1": p1,
+        "P2": p2,
+        "P3": p3,
+        "promote": bool(p1 and p2 and p3),
+        "candidateGate": dict(gate),
+        "publishedGateOnNewTest": dict(published_gate),
+        "deltaNll": point["a_nll"] - point["b_nll"],
+        "deltaHit3": point["a_hit3"] - point["b_hit3"],
+    }
+
+
+__all__ = [
+    "PRIOR_MARGIN",
+    "PROMOTION_HIT3_MARGIN",
+    "decide_gate",
+    "decide_promotion",
+    "prior_ordinals",
+]

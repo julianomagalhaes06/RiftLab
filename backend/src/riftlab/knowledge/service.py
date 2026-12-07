@@ -76,7 +76,7 @@ async def explain_analysis(
     from riftlab.analyses.application import get_analysis, late_context
     from riftlab.analyses.models import AnalysisModel
     from riftlab.decisions.models import DecisionPointModel
-    from riftlab.profiles.domain import load_profiles
+    from riftlab.ranking.late_engine import late_profiles
 
     if question is not None and (not question.strip() or len(question) > MAX_QUESTION_CHARS):
         raise ConflictError("QUESTION_INVALID")
@@ -91,7 +91,7 @@ async def explain_analysis(
             raise NotFoundError("decisão da análise não encontrada")
         patch = str(analysis["versions"]["catalog"]).split("/")[0]
         kb = _knowledge(configs, patch)
-        profiles = load_profiles(configs, patch)
+        profiles = late_profiles(configs, patch)
         if kb is None or profiles is None:
             raise ConflictError("KNOWLEDGE_UNAVAILABLE")
         built = await late_context(session, session_factory, point, profiles)

@@ -24,14 +24,16 @@ export function LateChance({ candidate, late }: { candidate: AnalysisCandidate; 
   const now = percent(candidate.probability);
   const usual = percent(candidate.baseProbability);
   if (!now && !usual) return null;
-  const shown = late.gatePassed ? now : usual;
+  // M4: com o modelo aprovado, algumas etapas servem o padrão (contextUsed false).
+  const contextual = late.gatePassed && late.contextUsed !== false;
+  const shown = contextual ? now : usual;
   return (
     <span
       className="comparison-card__chance"
       title="Chance estimada de jogadores de elo alto comprarem este item nesta situação, entre os itens plausíveis."
     >
       <strong>{shown}</strong>
-      <small>{late.gatePassed ? (usual ? `nesta partida · ${usual} no padrão` : "nesta partida") : "no padrão"}</small>
+      <small>{contextual ? (usual ? `nesta partida · ${usual} no padrão` : "nesta partida") : "no padrão"}</small>
     </span>
   );
 }

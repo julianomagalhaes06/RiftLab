@@ -204,6 +204,21 @@
             "title": "Claimstrong",
             "type": "boolean"
           },
+          "confidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LateConfidence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contextUsed": {
+            "default": true,
+            "title": "Contextused",
+            "type": "boolean"
+          },
           "defaultItemId": {
             "minimum": 1.0,
             "title": "Defaultitemid",
@@ -230,6 +245,18 @@
             "minimum": 0.0,
             "title": "Plausiblecandidates",
             "type": "integer"
+          },
+          "priorReason": {
+            "anyOf": [
+              {
+                "const": "ORDINAL_BELOW_PRIOR",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priorreason"
           },
           "sourcePatch": {
             "maxLength": 20,
@@ -3617,6 +3644,43 @@
           "byKind"
         ],
         "title": "LastHour",
+        "type": "object"
+      },
+      "LateConfidence": {
+        "additionalProperties": false,
+        "description": "Auditoria de 01/12/2026 (M3): SPLIT quando itens ficam a menos de 5 p.p. do 1º (todos\nem `itemIds`); LOW quando o 1º tem menos de 30% sem empate; CLEAR nos demais casos. A\nprobabilidade é calibrada no teste, então ela mesma é a medida de dúvida.",
+        "properties": {
+          "itemIds": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Itemids",
+            "type": "array"
+          },
+          "level": {
+            "enum": [
+              "CLEAR",
+              "SPLIT",
+              "LOW"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "topProbability": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Topprobability",
+            "type": "number"
+          }
+        },
+        "required": [
+          "level",
+          "itemIds",
+          "topProbability"
+        ],
+        "title": "LateConfidence",
         "type": "object"
       },
       "LearningAttemptAnswerRequest": {

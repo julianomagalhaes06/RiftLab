@@ -558,6 +558,13 @@ async def _late_result(
     row = {
         "championId": me.champion_id,
         "role": me.role,
+        # T3: os itens principais já feitos, como no treino (`late_v2._main_units`).
+        "ownedMainItemIds": sorted(
+            item_id
+            for item_id, count in view.inventory_items
+            if bundle.classification.classify(item_id).item_class.value == "MAIN"
+            for _ in range(count)
+        ),
         "ordinal": point.main_item_ordinal,
         "candidates": [
             {
@@ -606,6 +613,8 @@ async def _late_result(
         for rank, entry in enumerate(ranked, start=1):
             entry["rank"] = rank
     reason_codes = ["LATE_MODEL_GATE_FAILED"] if not block.get("gatePassed") else []
+    if block.get("priorReason"):
+        reason_codes.append("LATE_ORDINAL_PRIOR")
     if block.get("sourcePatch") != bundle.catalog.game_patch:
         reason_codes.append("LATE_MODEL_INHERITED")
     if tolerated_inventory:

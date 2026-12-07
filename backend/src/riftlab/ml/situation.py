@@ -119,7 +119,12 @@ def _side_champions(
     out[f"{prefix}_magic"] = magic
     out[f"{prefix}_attack"] = attack
     out[f"{prefix}_defense"] = float(sum(c.defense for c in known))
-    out[f"{prefix}_magic_share"] = magic / (magic + attack) if magic + attack else NAN
+    # Média da fração mágica de cada campeão, pesada pelo total editorial de dano dele: sem
+    # fração observada (T1) é exatamente magic / (magic + attack), como antes.
+    weight = magic + attack
+    out[f"{prefix}_magic_share"] = (
+        sum(c.magic_share * (c.magic + c.attack) for c in known) / weight if weight else NAN
+    )
     out[f"{prefix}_healers"] = float(sum("HEALING" in c.traits for c in known))
     out[f"{prefix}_shielders"] = float(sum("SHIELDING" in c.traits for c in known))
     out[f"{prefix}_hard_cc"] = float(sum(c.hard_cc_spells for c in known))

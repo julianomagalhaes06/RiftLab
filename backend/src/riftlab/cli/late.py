@@ -127,7 +127,6 @@ def _init_worker(config: dict[str, Any]) -> None:
     import asyncio
 
     from riftlab.dataset.late_corpus import RawIndex, catalog_from_data_dragon, ephemeral_secret
-    from riftlab.profiles.domain import Profiles
     from riftlab.timeline.application import RECONSTRUCTION_ALGORITHM_VERSION
     from riftlab.timeline.empirical_rules import load_empirical_rules
 
@@ -143,11 +142,21 @@ def _init_worker(config: dict[str, Any]) -> None:
             Path(config["empiricalRules"]), reconstruction_version=RECONSTRUCTION_ALGORITHM_VERSION
         ),
         item_rules=_resolve_rules(config, item_bytes),
-        profiles=Profiles.from_document(json.loads(Path(config["profiles"]).read_text())),
+        profiles=_worker_profiles(config),
         index=RawIndex([Path(p) for p in config["rawRoots"]]),
         secret=ephemeral_secret(),
         runner=asyncio.Runner(),
     )
+
+
+def _worker_profiles(config: dict[str, Any]) -> Any:
+    from riftlab.ml.champion_damage import load_shares
+    from riftlab.profiles.domain import Profiles
+
+    profiles = Profiles.from_document(json.loads(Path(config["profiles"]).read_text()))
+    if config.get("championDamage"):
+        profiles = profiles.with_observed_damage(load_shares(Path(config["championDamage"])))
+    return profiles
 
 
 def _resolve_rules(config: dict[str, Any], item_bytes: bytes) -> Any:
@@ -214,6 +223,62 @@ def _extract(pair: tuple[str, str]) -> tuple[list[dict[str, Any]], Counter[str]]
         return [], Counter({f"MATCH_ERROR_{type(exc).__name__}": 1})
 
 
+@late_app.command("champion-damage")
+def late_champion_damage(
+    rows_paths: list[Path] = typer.Option(..., "--rows", help="Linhas privadas (repetível)."),
+    patch: str = typer.Option(..., help="Patch dos perfis de item e de campeão."),
+    output: Path = typer.Option(..., help="Arquivo privado novo (.json)."),
+    splits: str = typer.Option("train", help="Divisões que entram, separadas por vírgula."),
+) -> None:
+    """T1 (auditoria de 01/12/2026): fração de dano mágico de cada campeão pelas compras do
+    treino, no lugar das notas editoriais do Data Dragon. Entra no build-rows e no artefato."""
+    from riftlab.ml.champion_damage import observed_shares
+    from riftlab.profiles.domain import load_profiles
+
+    _require_new_private(output)
+    profiles = load_profiles(_CONFIGS, patch)
+    if profiles is None:
+        typer.echo(f"BLOCKED: perfis do patch {patch} ausentes", err=True)
+        raise typer.Exit(code=1)
+
+    def rows() -> Iterator[dict[str, Any]]:
+        for path in rows_paths:
+            yield from read_jsonl_gz(path)
+
+    document = observed_shares(rows(), profiles.items, splits=tuple(splits.split(",")))
+    document["rowsSha256"] = {
+        path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in rows_paths
+    }
+    output.write_text(json.dumps(document, indent=1, sort_keys=True) + "\n")
+    shares = {int(k): v for k, v in document["shares"].items()}
+    changed = sorted(
+        (
+            (
+                abs(v - profiles.champions[c].magic_share),
+                profiles.champions[c].text_id,
+                profiles.champions[c].magic_share,
+                v,
+            )
+            for c, v in shares.items()
+            if c in profiles.champions
+        ),
+        reverse=True,
+    )[:10]
+    typer.echo(
+        json.dumps(
+            {
+                "champions": len(shares),
+                "builds": document["builds"],
+                "largestChanges": [
+                    {"champion": name, "editorial": round(e, 2), "observed": v}
+                    for _, name, e, v in changed
+                ],
+            },
+            ensure_ascii=False,
+        )
+    )
+
+
 @late_app.command("build-rows")
 def late_build_rows(
     manifest: Path = typer.Option(..., help="Manifesto congelado do corpus (divisão por partida)."),
@@ -230,6 +295,14 @@ def late_build_rows(
     ),
     workers: int = typer.Option(4, min=1, max=12),
     limit: int = typer.Option(0, min=0, help="Só as N primeiras partidas (teste rápido)."),
+    champion_damage: Path = typer.Option(
+        None, help="Tabela de dano observado (cc late champion-damage) no lugar das notas (T1)."
+    ),
+    test_as_train: bool = typer.Option(
+        False,
+        "--test-as-train",
+        help="Partidas de teste do manifesto entram como treino (teste já aberto e substituído).",
+    ),
 ) -> None:
     """Linhas de late game (3º–6º, qualquer campeão) do corpus bruto, sem banco nem rede."""
     from concurrent.futures import ProcessPoolExecutor
@@ -252,7 +325,7 @@ def late_build_rows(
         typer.echo("BLOCKED: patch sem regras próprias exige --source-item-json", err=True)
         raise typer.Exit(code=1)
     pairs = [
-        (split, match_id)
+        ("train" if test_as_train and split == "test" else split, match_id)
         for split in ("train", "validation", "test")
         for match_id in corpus["split"].get(f"{split}MatchIds", [])
     ]
@@ -266,6 +339,7 @@ def late_build_rows(
         "itemRules": str(rules_path),
         "sourceItemJson": str(source_item_json) if source_item_json else "",
         "profiles": str(profile_path),
+        "championDamage": str(champion_damage) if champion_damage else "",
         "rawRoots": [str(p) for p in raw_root],
     }
     counts: Counter[str] = Counter()
@@ -308,13 +382,21 @@ def late_build_rows(
     digest = write_jsonl_gz(output, rows())
     inputs = {
         str(p): hashlib.sha256(Path(p).read_bytes()).hexdigest()
-        for p in (manifest, item_json, profile_path, _CONFIGS / "empirical-rules.yaml")
+        for p in (
+            manifest,
+            item_json,
+            profile_path,
+            _CONFIGS / "empirical-rules.yaml",
+            *([champion_damage] if champion_damage else []),
+        )
     }
     report = {
         "schemaVersion": "late_rows_v2",  # + patch e elo por linha
         "patch": patch,
         "processed": len(pairs),
         "partial": bool(limit),
+        "testAsTrain": test_as_train,
+        "championDamage": champion_damage.name if champion_damage else None,
         "seconds": round(time.monotonic() - started, 1),
         "rowsSha256": digest,
         "inputs": inputs,
@@ -464,7 +546,9 @@ _EXTRA_HELP = (
 )
 
 
-def _patch_space(patch: str, item_json: Path, columns: Any, categorical: Any) -> Any:
+def _patch_space(
+    patch: str, item_json: Path, columns: Any, categorical: Any, *, path_features: bool = False
+) -> Any:
     from riftlab.ml.late_model import FeatureSpace
     from riftlab.profiles.domain import load_profiles
 
@@ -472,7 +556,13 @@ def _patch_space(patch: str, item_json: Path, columns: Any, categorical: Any) ->
     if profiles is None:
         typer.echo(f"BLOCKED: perfis do patch {patch} ausentes", err=True)
         raise typer.Exit(code=1)
-    return FeatureSpace.build(columns, profiles.items, _catalog_prices(item_json), categorical)
+    return FeatureSpace.build(
+        columns,
+        profiles.items,
+        _catalog_prices(item_json),
+        categorical,
+        path_features=path_features,
+    )
 
 
 @late_app.command("train")
@@ -496,6 +586,18 @@ def late_train(
         "CPU",
         help="CPU ou GPU (Colab). Árvores de GPU não são idênticas às de CPU: desvio declarado.",
     ),
+    loss: str = typer.Option(
+        "QuerySoftMax",
+        help="Funções de perda da grade (QuerySoftMax, YetiRank), separadas por vírgula. Todas "
+        "são comparadas pela QuerySoftMax da validação (a probabilidade que a tela mostra).",
+    ),
+    od_wait: int = typer.Option(60, min=10, help="Árvores sem melhora antes de parar."),
+    path_features: bool = typer.Option(
+        False, "--path-features", help="T3: caminho de build (itens já feitos) como feature."
+    ),
+    champion_damage: Path = typer.Option(
+        None, help="T1: tabela de dano observado com que as linhas foram montadas."
+    ),
 ) -> None:
     """Padrão hierárquico + CatBoost (softmax por decisão) escolhido na validação. O teste não
     é lido aqui.
@@ -506,6 +608,9 @@ def late_train(
     servido; o artefato serve o padrão desse patch."""
     if task_type not in ("CPU", "GPU"):
         raise typer.BadParameter("task_type deve ser CPU ou GPU")
+    losses = [name.strip() for name in loss.split(",") if name.strip()]
+    if not losses or set(losses) - {"QuerySoftMax", "YetiRank"}:
+        raise typer.BadParameter("loss: QuerySoftMax e/ou YetiRank")
     from catboost import CatBoost
 
     from riftlab.ml.late_eval import evaluate
@@ -538,9 +643,12 @@ def late_train(
             typer.echo(f"BLOCKED: contexto do {source_patch} com outras colunas", err=True)
             raise typer.Exit(code=1)
         priors[source_patch] = LatePrior.fit(
-            r for r in _source_rows(source_rows, source_patch) if r["split"] == "train"
+            (r for r in _source_rows(source_rows, source_patch) if r["split"] == "train"),
+            path=path_features,
         )
-        spaces[source_patch] = _patch_space(source_patch, source_items, columns, categorical)
+        spaces[source_patch] = _patch_space(
+            source_patch, source_items, columns, categorical, path_features=path_features
+        )
         data = _load_split_matrices(
             _source_rows(source_rows, source_patch),
             priors[source_patch],
@@ -572,15 +680,17 @@ def late_train(
     del train_matrix
     grid = []
     best: tuple[float, Any, dict[str, Any]] | None = None
-    for d in (int(x) for x in depth.split(",")):
+    for loss_name, d in ((name, int(x)) for name in losses for x in depth.split(",")):
         params = {
-            "loss_function": "QuerySoftMax",
+            "loss_function": loss_name,
+            # A parada e a escolha usam a mesma medida para as duas perdas: a log-perda do
+            # softmax por decisão, que é a probabilidade mostrada e o G1 do gate.
             "eval_metric": "QuerySoftMax",
             "iterations": iterations,
             "learning_rate": learning_rate,
             "depth": d,
             "od_type": "Iter",
-            "od_wait": 60,
+            "od_wait": od_wait,
             "random_seed": 1503,
             "thread_count": threads,
             "verbose": 50,
@@ -600,6 +710,7 @@ def late_train(
         score = float(model.get_best_score()["validation"]["QuerySoftMax"])
         grid.append(
             {
+                "loss": loss_name,
                 "depth": d,
                 "learningRate": learning_rate,
                 "trees": model.tree_count_,
@@ -643,12 +754,28 @@ def late_train(
             for p, r, i in sources
         ],
         "rowDefaults": {"patch": patch, "elo": serving_elo},
+        **(
+            {
+                "championDamage": {
+                    "file": "champion-damage.json",
+                    "sha256": hashlib.sha256(champion_damage.read_bytes()).hexdigest(),
+                }
+            }
+            if champion_damage
+            else {}
+        ),
         "params": {k: v for k, v in best[2].items() if k != "verbose"},
         "trainSeconds": round(time.monotonic() - started),
         "testOpened": False,
         "topFeatures": [[n, round(float(v), 3)] for n, v in importance],
     }
     LateArtifact(model, priors[patch], space, top_k, metadata).save(output_dir)
+    if champion_damage:
+        import shutil
+
+        from riftlab.ml.champion_damage import CHAMPION_DAMAGE_FILE
+
+        shutil.copyfile(champion_damage, output_dir / CHAMPION_DAMAGE_FILE)
     for p, prior in priors.items():
         if p != patch:  # padrão de cada patch extra, para avaliar o teste dele
             (output_dir / f"prior-{p}.json").write_text(json.dumps(prior.to_document()))
@@ -678,6 +805,9 @@ def late_evaluate_test(
     extra_patch: list[str] = typer.Option(None, help="Patch extra (teste secundário, repetível)."),
     extra_rows: list[Path] = typer.Option(None, help="Linhas do patch extra."),
     extra_item_json: list[Path] = typer.Option(None, help="item.json do patch extra."),
+    decisions_output: Path = typer.Option(
+        None, help="T6: resultado de cada decisão do teste (.jsonl.gz) para `cc late compare`."
+    ),
 ) -> None:
     """Teste único: exige o pré-registro selado e grava a marca de teste aberto. O relatório
     do gate é o do patch servido (`test-report.json`); cada patch extra tem o seu
@@ -724,6 +854,7 @@ def late_evaluate_test(
             source_items,
             loaded.space.context_numeric,
             loaded.space.categorical_context,
+            path_features=loaded.space.path_features,
         )
         matrix, meta = _load_split_matrices(
             _source_rows(source_rows, source_patch), prior, space, loaded.top_k, ("test",)
@@ -731,7 +862,26 @@ def late_evaluate_test(
         tests[source_patch] = (matrix, meta, space)
     marker.write_text(json.dumps({"preregistrationSha256": sealed, "openedAt": time.time()}))
     for test_patch, (matrix, meta, space) in tests.items():
-        report = evaluate(_scored(loaded.model, matrix, meta, space))
+        scored = _scored(loaded.model, matrix, meta, space)
+        report = evaluate(scored)
+        if decisions_output is not None and test_patch == patch:
+            from riftlab.ml.late_eval import per_decision
+
+            write_jsonl_gz(
+                decisions_output,
+                [
+                    {
+                        **{
+                            k: item.row[k]
+                            for k in ("matchId", "participantId", "ordinal", "targetItemId")
+                        },
+                        "targetTimestampMs": item.row.get("targetTimestampMs"),
+                        "elo": item.row.get("elo"),
+                        **per_decision(item),
+                    }
+                    for item in scored
+                ],
+            )
         name = "test-report.json" if test_patch == patch else f"test-report-{test_patch}.json"
         (artifact / name).write_text(json.dumps(report, indent=1, sort_keys=True))
         typer.echo(
@@ -743,6 +893,26 @@ def late_evaluate_test(
                 indent=1,
             )
         )
+
+
+@late_app.command("compare")
+def late_compare(
+    a: Path = typer.Option(..., help="Decisões do teste do modelo A (evaluate-test)."),
+    b: Path = typer.Option(..., help="Decisões do teste do modelo B, nas mesmas partidas."),
+    output: Path = typer.Option(..., help="Relatório privado novo (.json)."),
+) -> None:
+    """T6: candidato (A) contra o publicado (B) no mesmo teste, decisão a decisão, com IC por
+    partida. Não abre teste nenhum: lê só o que o evaluate-test de cada um gravou."""
+    from riftlab.ml.late_eval import paired
+
+    _require_new_private(output)
+    report = paired(list(read_jsonl_gz(a)), list(read_jsonl_gz(b)))
+    report["a"] = {"file": a.name, "sha256": hashlib.sha256(a.read_bytes()).hexdigest()}
+    report["b"] = {"file": b.name, "sha256": hashlib.sha256(b.read_bytes()).hexdigest()}
+    output.write_text(json.dumps(report, indent=1, sort_keys=True) + "\n")
+    typer.echo(json.dumps({k: report[k] for k in ("decisions", "onlyA", "onlyB")}))
+    if "slices" in report:
+        typer.echo(json.dumps(report["slices"]["all"], indent=1))
 
 
 @late_app.command("knowledge")
@@ -796,21 +966,29 @@ def late_publish(
     pasta local montada na API. O gate vem do relatório do teste único (test-report.json)."""
     import shutil
 
-    from riftlab.ml.late_gate import decide_gate
+    from riftlab.ml.late_gate import decide_gate, prior_ordinals
 
     metadata = json.loads((artifact / "metadata.json").read_text())
     report_path = artifact / "test-report.json"
     if not report_path.exists():
         typer.echo("BLOCKED: o teste único ainda não foi rodado", err=True)
         raise typer.Exit(code=1)
-    gate = decide_gate(json.loads(report_path.read_text()), preregistration)
+    report = json.loads(report_path.read_text())
+    gate = decide_gate(report, preregistration)
     metadata["gate"] = gate
+    # M4: etapas em que o padrão acertou mais que o modelo no teste servem o padrão.
+    metadata["priorOrdinals"] = prior_ordinals(report)
     # O treino grava False; a marca do teste único (evaluate-test) é a fonte da verdade.
     metadata["testOpened"] = (artifact / "TEST_OPENED").exists()
     target = _CONFIGS / "late" / patch
     target.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(artifact / "prior.json", target / "prior.json")
     (target / "metadata.json").write_text(json.dumps(metadata, indent=1, sort_keys=True) + "\n")
+    damage = target / "champion-damage.json"
+    if metadata.get("championDamage"):
+        shutil.copyfile(artifact / "champion-damage.json", damage)
+    elif damage.exists():
+        damage.unlink()  # artefato novo sem a tabela: a análise volta às notas editoriais
     local = artifacts_root / patch
     local.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(artifact / "model.cbm", local / "model.cbm")
