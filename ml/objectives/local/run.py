@@ -175,7 +175,7 @@ def main() -> None:
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument(
-        "--duration", type=int, default=1800, choices=range(1, 3601), metavar="SECONDS"
+        "--duration", type=int, default=1800, choices=range(1, 7201), metavar="SECONDS"
     )
     parser.add_argument("--model-port", type=int, default=18765)
     parser.add_argument("--port", type=int, default=8765)

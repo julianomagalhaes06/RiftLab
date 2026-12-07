@@ -135,7 +135,7 @@ python3 ml/objectives/local/run.py \
 
 O launcher confere os hashes, gera um token privado, carrega o modelo na GPU e
 inicia o sidecar em `http://127.0.0.1:8765/interpret`. O diretório de saída deve ser
-novo. Encerrar com Ctrl+C ou aguardar a duração configurada, até uma hora. O
+novo. Encerrar com Ctrl+C ou aguardar a duração configurada, até duas horas. O
 monitor verifica RSS do modelo até 2 GiB e pelo menos 2 GiB livres no Windows,
 encerrando o processo ao detectar violação. São limites monitorados, não uma
 reserva garantida pelo sistema operacional. O monitor inclui o período ocioso.

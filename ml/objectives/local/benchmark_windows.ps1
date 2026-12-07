@@ -77,7 +77,7 @@ function Finish-Completion($pending, $phase) {
     } finally { $response.Dispose(); $pending.content.Dispose() }
 }
 try {
-    if ($ServeSeconds -lt 0 -or $ServeSeconds -gt 3600) { throw 'ServeSeconds must be between 0 and 3600' }
+    if ($ServeSeconds -lt 0 -or $ServeSeconds -gt 7200) { throw 'ServeSeconds must be between 0 and 7200' }
     if (!$ServeSeconds) {
         $rows = Get-Content -Raw -Encoding UTF8 $Requests | ConvertFrom-Json
         if ($rows.Count -lt 2) { throw 'At least two development requests are required' }

@@ -73,8 +73,12 @@ não representam a apresentação completa de uma partida real.
 
 ## Memória e encerramento
 
-A sessão do modelo dura uma hora por padrão. É possível reduzir a duração com
-`RIFTLAB_LOCAL_MODEL_DURATION`, em segundos, até 3600. O monitor mantém os limites
+A sessão do modelo dura duas horas por padrão e, quando termina, `scripts/local_llm.sh model`
+abre outra sozinho (5 s depois; 30 s depois de uma falha, como falta de memória). Ctrl+C encerra
+de vez. É possível mudar a duração com `RIFTLAB_LOCAL_MODEL_DURATION`, em segundos, até 7200, e
+voltar a uma sessão só com `RIFTLAB_LOCAL_MODEL_RESTART=0`. Antes de cada sessão, o script apaga
+um socket que tenha sobrado de uma sessão cortada; se outro modelo ainda estiver atendendo nele,
+o script para. O monitor mantém os limites
 de pelo menos 2 GiB livres no Windows e no máximo 2 GiB de RSS do modelo. Se ele
 encerrar a inferência, a aplicação continua com a seleção manual do objetivo.
 Não reduzir esses limites para forçar execução. Restaurações e builds podem
