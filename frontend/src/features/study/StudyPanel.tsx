@@ -12,6 +12,7 @@ import { AssistantDock } from "../assistant/AssistantDock";
 import { OBJECTIVES, objectiveLabel, objectiveOrigin } from "../objectives/objectiveText";
 import { GlossaryDisclosure, GlossaryTerms } from "../review/components/GlossaryDisclosure";
 import { useItemName } from "../../shared/hooks/useItemName";
+import { useSlowWait } from "../../shared/hooks/useSlowWait";
 import { ItemIcon } from "../../shared/ui/ItemIcon";
 import "../review/review.css";
 import { GameIcon } from "../../shared/ui/GameIcon";
@@ -305,9 +306,11 @@ function PracticeSteps({ current }: { current: number }) {
 
 /** Mini abas do objetivo: escolher uma já monta o desafio daquele objetivo. Depois do veredito,
  * outra aba começa um desafio novo (a tentativa anterior fica salva). */
-function ObjectiveTabs({ value, disabled, onPick }: {
+function ObjectiveTabs({ value, disabled, pending, onPick }: {
   value: ObjectivePriority | null;
   disabled: boolean;
+  /** Objetivo cujo desafio está sendo montado agora (indicador girando na aba). */
+  pending: ObjectivePriority | null;
   onPick: (priority: ObjectivePriority) => void;
 }) {
   const current = OBJECTIVES.find((option) => option.value === value);
@@ -321,9 +324,11 @@ function ObjectiveTabs({ value, disabled, onPick }: {
             type="button"
             className="practice-tabs__tab"
             aria-pressed={value === option.value}
+            aria-busy={pending === option.value || undefined}
             disabled={disabled}
             onClick={() => onPick(option.value)}
           >
+            {pending === option.value ? <span className="practice-spinner" aria-hidden="true" /> : null}
             {option.label}
           </button>
         ))}
@@ -331,6 +336,31 @@ function ObjectiveTabs({ value, disabled, onPick }: {
       <p className="practice-objective__hint">
         {current ? `${current.label}: ${current.hint}.` : "Escolha um objetivo para montar o desafio."}
       </p>
+    </div>
+  );
+}
+
+/** Enquanto o desafio do objetivo é montado: o que está acontecendo, em texto, e cartões-esqueleto
+ * no lugar das opções (a tela não pula quando elas chegam). Numa espera longa, uma linha a mais. */
+function PracticeLoading({ label, slow }: { label: string; slow: boolean }) {
+  return (
+    <div className="practice-loading" role="status" aria-live="polite">
+      <p className="practice-loading__text">
+        <span className="practice-spinner" aria-hidden="true" />
+        Montando o desafio de {label.toLowerCase()}…
+      </p>
+      {slow ? (
+        <p className="practice-loading__slow">O modelo está comparando as alternativas desta compra. Leva alguns segundos.</p>
+      ) : null}
+      <div className="practice-choices" aria-hidden="true">
+        {[0, 1, 2, 3].map((card) => (
+          <span key={card} className="practice-choice practice-choice--skeleton">
+            <span className="skeleton-bone practice-choice__bone-icon" />
+            <span className="skeleton-bone skeleton-bone--label" />
+            <span className="skeleton-bone" />
+          </span>
+        ))}
+      </div>
     </div>
   );
 }
@@ -455,7 +485,10 @@ export function StudyPanel({ decisionId, onOpenAnalysis }: { decisionId: string;
   const [attempt, setAttempt] = useState<LearningAttempt | null>(null);
   const [choice, setChoice] = useState<number | "skip" | null>(null);
   const [rationale, setRationale] = useState("");
-  const [busy, setBusy] = useState(false);
+  // Qual ação espera resposta agora: cada uma mostra o próprio retorno visual.
+  const [pending, setPending] = useState<null | "start" | "answer" | "hint" | "reveal">(null);
+  const busy = pending !== null;
+  const slowStart = useSlowWait(pending === "start", `start:${priority ?? ""}`, 3000);
   const [error, setError] = useState<unknown>(null);
   // O botão clicado some quando a tentativa avança; o foco vai para o próximo passo em vez
   // de cair no topo da página (teclado e leitor de tela).
@@ -481,15 +514,15 @@ export function StudyPanel({ decisionId, onOpenAnalysis }: { decisionId: string;
     }
   }, [attempt]);
 
-  async function run(action: () => Promise<LearningAttempt>) {
-    setBusy(true);
+  async function run(kind: "start" | "answer" | "hint", action: () => Promise<LearningAttempt>) {
+    setPending(kind);
     setError(null);
     try {
       setAttempt(await action());
     } catch (caught) {
       setError(caught);
     } finally {
-      setBusy(false);
+      setPending(null);
     }
   }
 
@@ -497,7 +530,7 @@ export function StudyPanel({ decisionId, onOpenAnalysis }: { decisionId: string;
   async function openLearn() {
     if (attempt === null) return;
     if (attempt.status !== "REVEALED") {
-      setBusy(true);
+      setPending("reveal");
       setError(null);
       try {
         setAttempt(await api.revealAttempt(attempt.attemptId));
@@ -505,7 +538,7 @@ export function StudyPanel({ decisionId, onOpenAnalysis }: { decisionId: string;
         setError(caught);
         return;
       } finally {
-        setBusy(false);
+        setPending(null);
       }
     }
     setLearnOpen(true);
@@ -516,7 +549,7 @@ export function StudyPanel({ decisionId, onOpenAnalysis }: { decisionId: string;
     setPriority(next);
     setChoice(null);
     setRationale("");
-    void run(() => api.createAttempt(decisionId, { priority: next }, crypto.randomUUID(), undefined, transfer ? "TRANSFER" : "STUDY"));
+    void run("start", () => api.createAttempt(decisionId, { priority: next }, crypto.randomUUID(), undefined, transfer ? "TRANSFER" : "STUDY"));
   }
 
   const revealed = attempt?.status === "REVEALED";
@@ -536,17 +569,18 @@ export function StudyPanel({ decisionId, onOpenAnalysis }: { decisionId: string;
         <h3 id="study-heading">Desafio desta decisão</h3>
         <PracticeSteps current={step} />
       </div>
-      <ObjectiveTabs value={priority} disabled={tabsLocked} onPick={start} />
+      <ObjectiveTabs value={priority} disabled={tabsLocked} pending={pending === "start" ? priority : null} onPick={start} />
+      {pending === "start" && priority ? <PracticeLoading label={objectiveLabel(priority)} slow={slowStart} /> : null}
       {attempt === null ? (
         <label className="practice-transfer">
-          <input type="checkbox" checked={transfer} onChange={(event) => setTransfer(event.target.checked)} />
+          <input type="checkbox" checked={transfer} disabled={busy} onChange={(event) => setTransfer(event.target.checked)} />
           Sem pistas: para uma decisão que você ainda não estudou
         </label>
       ) : null}
       {/* Glossário curto até revelar (depois, os termos ficam no "Como ler" da comparação);
           o modo sem pistas não tem glossário. */}
       {(attempt === null ? !transfer : attempt.mode !== "TRANSFER" && !revealed) ? <GlossaryDisclosure /> : null}
-      {attempt !== null && attempt.options.length === 0 ? (
+      {pending !== "start" && attempt !== null && attempt.options.length === 0 ? (
         <div className="notice notice--info" role="note">
           <p>Não há alternativas para estudar nesta decisão.</p>
           <ul>
@@ -556,7 +590,7 @@ export function StudyPanel({ decisionId, onOpenAnalysis }: { decisionId: string;
           </ul>
         </div>
       ) : null}
-      {attempt !== null && attempt.options.length > 0 ? (
+      {pending !== "start" && attempt !== null && attempt.options.length > 0 ? (
         <fieldset className="practice-challenge" disabled={answered || busy} key={attempt.attemptId}>
           <legend ref={choiceLegend} tabIndex={-1} className="practice-challenge__question">{question}</legend>
           <p className="practice-challenge__sub">
@@ -579,20 +613,22 @@ export function StudyPanel({ decisionId, onOpenAnalysis }: { decisionId: string;
           </div>
           {!answered && attempt.mode !== "TRANSFER" && attempt.hintLevel < 2 ? (
             <div className="practice-help">
-              <p className="practice-help__label">Em dúvida? Abra uma pista:</p>
+              <p className="practice-help__label" aria-live="polite">
+                {pending === "hint" ? <><span className="practice-spinner" aria-hidden="true" />Abrindo a pista…</> : "Em dúvida? Abra uma pista:"}
+              </p>
               {attempt.hintLevel < 1 ? (
-                <button type="button" className="practice-help__button" onClick={() => run(() => api.hintAttempt(attempt.attemptId, 1))}>
+                <button type="button" className="practice-help__button" onClick={() => run("hint", () => api.hintAttempt(attempt.attemptId, 1))}>
                   <GameIcon name="users" size={16} /> Pista: observar ameaças
                 </button>
               ) : null}
-              <button type="button" className="practice-help__button" onClick={() => run(() => api.hintAttempt(attempt.attemptId, 2))}>
+              <button type="button" className="practice-help__button" onClick={() => run("hint", () => api.hintAttempt(attempt.attemptId, 2))}>
                 <GameIcon name="coin" size={16} /> Pista: custo e atributos
               </button>
             </div>
           ) : null}
         </fieldset>
       ) : null}
-      {(attempt?.hints ?? []).length > 0 ? (
+      {pending !== "start" && (attempt?.hints ?? []).length > 0 ? (
         <PracticeHints hints={attempt?.hints ?? []} options={attempt?.options ?? []} name={name} listRef={hintList} />
       ) : null}
       {attempt !== null && !answered && selected ? (
@@ -616,8 +652,8 @@ export function StudyPanel({ decisionId, onOpenAnalysis }: { decisionId: string;
           />
         </div>
       ) : null}
-      {attempt !== null && answered ? <Verdict attempt={attempt} name={name} headingRef={verdictHeading} /> : null}
-      {attempt !== null && attempt.options.length > 0 ? (
+      {pending !== "start" && attempt !== null && answered ? <Verdict attempt={attempt} name={name} headingRef={verdictHeading} /> : null}
+      {pending !== "start" && attempt !== null && attempt.options.length > 0 ? (
         <div className="actions practice-actions">
           {!answered ? (
             <button
@@ -625,7 +661,7 @@ export function StudyPanel({ decisionId, onOpenAnalysis }: { decisionId: string;
               className="button"
               disabled={choice === null || busy}
               onClick={() =>
-                run(() =>
+                run("answer", () =>
                   api.answerAttempt(attempt.attemptId, {
                     itemId: choice === "skip" ? null : choice,
                     skipped: choice === "skip",
@@ -634,12 +670,12 @@ export function StudyPanel({ decisionId, onOpenAnalysis }: { decisionId: string;
                 )
               }
             >
-              Confirmar escolha
+              {pending === "answer" ? <><span className="practice-spinner" aria-hidden="true" />Conferindo sua escolha…</> : "Confirmar escolha"}
             </button>
           ) : (
             <>
               <button ref={learnButton} type="button" className="button" disabled={busy} onClick={() => void openLearn()}>
-                <GameIcon name="book" size={16} /> Continuar aprendendo
+                {pending === "reveal" ? <><span className="practice-spinner" aria-hidden="true" />Abrindo…</> : <><GameIcon name="book" size={16} /> Continuar aprendendo</>}
               </button>
               {onOpenAnalysis ? (
                 <button type="button" className="practice-actions__link" onClick={onOpenAnalysis}>

@@ -1591,3 +1591,61 @@ textarea.learn-input { resize: vertical; }
   flex: none;
   margin-top: 2px;
 }
+
+/* Retorno visual do desafio (10/12/2026): indicador girando na ação em espera e esqueletos no
+   lugar das opções enquanto o desafio é montado. */
+.practice-spinner {
+  display: inline-block;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-right: var(--space-1);
+  border: 2px solid var(--nline-strong);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  vertical-align: -2px;
+  animation: practice-spin .8s linear infinite;
+}
+
+.practice-tabs__tab[aria-busy="true"] { display: inline-flex; align-items: center; }
+
+.practice-loading { margin-top: var(--space-3); }
+
+.practice-loading__text {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  color: var(--ntext);
+  font-weight: 600;
+}
+
+.practice-loading__slow {
+  margin: var(--space-1) 0 0;
+  color: var(--ntext-subtle);
+  font-size: .875rem;
+}
+
+.practice-loading .practice-choices { margin-top: var(--space-3); }
+
+.practice-choice--skeleton {
+  min-height: 9.5rem;
+  padding: var(--space-3);
+  border: 1px solid var(--nline);
+  border-radius: var(--radius-sm);
+  background: var(--n2);
+  justify-items: stretch;
+}
+
+.practice-choice--skeleton .skeleton-bone.practice-choice__bone-icon {
+  width: 48px;
+  height: 48px;
+  margin: 0 auto var(--space-2);
+}
+
+@keyframes practice-spin {
+  to { rotate: 360deg; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .practice-spinner { animation: none; border-top-color: var(--accent); opacity: .8; }
+}

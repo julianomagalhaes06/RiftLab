@@ -212,6 +212,32 @@ describe("StudyPanel: continue aprendendo em modal", () => {
 });
 
 describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
+  it("enquanto o desafio é montado e a escolha é conferida, a tela mostra que o modelo está trabalhando", async () => {
+    let releaseCreate: () => void = () => undefined;
+    let releaseAnswer: () => void = () => undefined;
+    mock.on("POST", /^\/api\/v1\/learning-attempts$/, () =>
+      new Promise((resolve) => { releaseCreate = () => resolve(json(201, attempt())); }),
+    );
+    mock.on("POST", /\/answer$/, () =>
+      new Promise((resolve) => { releaseAnswer = () => resolve(json(200, attempt({ status: "ANSWERED", selectedItemId: 3075 }))); }),
+    );
+    render(<StudyPanel decisionId={DECISION} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Dano" }));
+    expect(await screen.findByText("Montando o desafio de dano…")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Dano" })).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("button", { name: "Sobrevivência" })).toBeDisabled();
+    releaseCreate();
+    await screen.findByText("Thornmail");
+    expect(screen.queryByText("Montando o desafio de dano…")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText("Thornmail"));
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar escolha" }));
+    expect(await screen.findByRole("button", { name: "Conferindo sua escolha…" })).toBeDisabled();
+    releaseAnswer();
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Conferindo sua escolha…" })).not.toBeInTheDocument());
+  });
+
   it("objetivo confirmado antes; nada de custo, posição ou histórico antes de revelar", async () => {
     mock.on("POST", /^\/api\/v1\/learning-attempts$/, () => json(201, attempt()));
     mock.on("POST", /\/hint$/, () =>
