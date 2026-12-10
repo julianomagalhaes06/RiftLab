@@ -563,6 +563,23 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
       expect(screen.queryByText("Melhor")).toBeNull();
     });
 
+    it("refazer uma decisão já respondida não promete XP: o veredito diz que é treino", async () => {
+      mock.on("POST", /^\/api\/v1\/learning-attempts$/, () => json(201, attempt()));
+      mock.on("POST", /\/answer$/, () => {
+        const repeated = graded(3075, "BEST");
+        return json(200, { ...repeated, verdict: { ...repeated.verdict, repeat: true } });
+      });
+      render(<StudyPanel decisionId={DECISION} />);
+      fireEvent.click(screen.getByRole("button", { name: "Sobrevivência" }));
+      fireEvent.click(await screen.findByLabelText("Thornmail"));
+      fireEvent.click(screen.getByRole("button", { name: "Confirmar escolha" }));
+      await screen.findByRole("heading", { name: "Melhor escolha!" });
+      expect(screen.getByText("Sem XP novo")).toBeInTheDocument();
+      expect(screen.getByText(/Você já tinha respondido esta decisão/)).toBeInTheDocument();
+      expect(screen.queryByText("+20 XP por estudar")).not.toBeInTheDocument();
+      expect(screen.queryByText("+15 XP pela melhor escolha")).not.toBeInTheDocument();
+    });
+
     it("veredito da melhor escolha: selo, porquê em atributos reais, XP e foco no veredito", async () => {
       mock.on("POST", /^\/api\/v1\/learning-attempts$/, () => json(201, attempt()));
       mock.on("POST", /\/answer$/, () => json(200, graded(3075, "BEST")));

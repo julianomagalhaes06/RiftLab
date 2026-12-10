@@ -2722,6 +2722,11 @@ export interface components {
              * @enum {string}
              */
             grade: "BEST" | "GOOD" | "WEAK" | "SKIPPED";
+            /**
+             * Repeat
+             * @default false
+             */
+            repeat: boolean;
         };
         /**
          * LearningGamification

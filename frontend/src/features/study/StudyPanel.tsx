@@ -467,11 +467,19 @@ function Verdict({ attempt, name, headingRef }: {
           </figure>
         ) : null}
         {verdict.grade !== "SKIPPED" ? (
-          <p className="practice-verdict__xp">
-            <span className="practice-xp">+20 XP por estudar</span>
-            {verdict.grade === "BEST" ? <span className="practice-xp practice-xp--gold">+15 XP pela melhor escolha</span> : null}
-            <span className="practice-verdict__note">uma vez por decisão</span>
-          </p>
+          verdict.repeat ? (
+            // Repetição: a resposta já era conhecida, então o desafio vale como treino, sem XP.
+            <p className="practice-verdict__xp">
+              <span className="practice-xp practice-xp--muted">Sem XP novo</span>
+              <span className="practice-verdict__note">Você já tinha respondido esta decisão; refazer serve para treinar.</span>
+            </p>
+          ) : (
+            <p className="practice-verdict__xp">
+              <span className="practice-xp">+20 XP por estudar</span>
+              {verdict.grade === "BEST" ? <span className="practice-xp practice-xp--gold">+15 XP pela melhor escolha</span> : null}
+              <span className="practice-verdict__note">uma vez por decisão</span>
+            </p>
+          )
         ) : null}
       </div>
     </section>

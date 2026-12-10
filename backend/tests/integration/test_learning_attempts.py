@@ -64,7 +64,7 @@ async def test_choice_before_reveal_then_comparison(
     )
     assert first.status_code == 200 and first.json()["status"] == "ANSWERED"
     # Desafio (study_v2): ao responder vêm a nota de cada opção e qual era a melhor.
-    assert first.json()["verdict"] == {"grade": "BEST", "bestItemId": 100010}
+    assert first.json()["verdict"] == {"grade": "BEST", "bestItemId": 100010, "repeat": False}
     assert first.json()["options"][0]["grade"] == "BEST"
     assert repeat.status_code == 200
     assert change.status_code == 409 and change.json()["code"] == "ATTEMPT_LOCKED"
@@ -83,6 +83,31 @@ async def test_choice_before_reveal_then_comparison(
     assert body["status"] == "REVEALED" and body["analysisId"] == twice.json()["analysisId"]
     assert body["comparison"]["candidates"][0]["itemId"] == 100010
     assert body["historicalItemId"] == 100010 and body["selectedItemId"] == 100010
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("_demo_match", ["DEMO-0008"], indirect=True)
+async def test_repeating_an_answered_decision_is_marked_and_earns_no_new_xp(
+    app_client, session_factory, tmp_path, _demo_match
+) -> None:
+    """Refazer o desafio de uma decisão já respondida: o veredito avisa que é repetição e a
+    melhor escolha, já conhecida, não soma bônus (10/12/2026)."""
+    decision = (await _decisions(app_client, session_factory, tmp_path, _demo_match))[-1]
+    answer = {"itemId": 100010, "skipped": False}
+    first = (await _attempt(app_client, decision["decisionId"])).json()["attemptId"]
+    before = (await app_client.get("/api/v1/learning-attempts/gamification")).json()["xp"]
+    one = await app_client.post(f"/api/v1/learning-attempts/{first}/answer", json=answer)
+    after_one = (await app_client.get("/api/v1/learning-attempts/gamification")).json()["xp"]
+    second = (await _attempt(app_client, decision["decisionId"])).json()["attemptId"]
+    two = await app_client.post(f"/api/v1/learning-attempts/{second}/answer", json=answer)
+    after_two = (await app_client.get("/api/v1/learning-attempts/gamification")).json()["xp"]
+    assert one.json()["verdict"]["repeat"] is False and one.json()["verdict"]["grade"] == "BEST"
+    assert two.json()["verdict"]["repeat"] is True and two.json()["verdict"]["grade"] == "BEST"
+    assert after_one - before == 35  # estudar 20 + melhor escolha 15
+    assert after_two == after_one  # a repetição não soma nada
+    # Ler a primeira de novo não a transforma em repetição.
+    reread = await app_client.get(f"/api/v1/learning-attempts/{first}")
+    assert reread.json()["verdict"]["repeat"] is False
 
 
 @pytest.mark.asyncio

@@ -39,6 +39,8 @@ class LearningAttemptModel(UuidPkMixin, CreatedAtMixin, Base):
     hint_level: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     analysis_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("analyses.id"), nullable=True)
     revealed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Quando foi respondida (ou revelada sem resposta): ordena as tentativas da mesma decisão.
+    answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     exercise_version: Mapped[str] = mapped_column(String, nullable=False)
     # CC-505: reflexão depois da revelação (uma vez) e modo de transferência sem pistas.
     reflection: Mapped[str | None] = mapped_column(String(1000), nullable=True)

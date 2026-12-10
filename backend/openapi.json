@@ -4265,6 +4265,11 @@
             ],
             "title": "Grade",
             "type": "string"
+          },
+          "repeat": {
+            "default": false,
+            "title": "Repeat",
+            "type": "boolean"
           }
         },
         "required": [

@@ -1139,6 +1139,8 @@ fieldset legend {
 }
 
 .practice-xp--gold { border-color: var(--gold); color: var(--gold-text); }
+
+.practice-xp--muted { border-color: var(--nline-strong); color: var(--ntext-muted); }
 .practice-verdict__note { color: var(--ntext-subtle); font-size: .75rem; }
 
 .practice-actions { align-items: center; }

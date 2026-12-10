@@ -25,7 +25,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import DateTime, Uuid, literal, select, tuple_
+from sqlalchemy import DateTime, Uuid, func, literal, select, tuple_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -101,8 +101,9 @@ def practice_options(analysis: dict[str, Any], priority: str) -> list[dict[str, 
     return [_option(best, "BEST"), *distractors]
 
 
-def _verdict(row: LearningAttemptModel) -> dict[str, Any] | None:
-    """Depois de responder: a nota da escolha e qual era a melhor (só tentativas study_v2)."""
+def _verdict(row: LearningAttemptModel, repeat: bool = False) -> dict[str, Any] | None:
+    """Depois de responder: a nota da escolha, qual era a melhor (só tentativas study_v2) e se a
+    tentativa repete uma decisão já respondida antes (sem XP novo)."""
     if row.status == "OPEN" or not any("grade" in o for o in row.options):
         return None
     best = next((o for o in row.options if o.get("grade") == "BEST"), None)
@@ -110,7 +111,28 @@ def _verdict(row: LearningAttemptModel) -> dict[str, Any] | None:
     return {
         "grade": "SKIPPED" if row.skipped or chosen is None else chosen.get("grade"),
         "bestItemId": best["itemId"] if best else None,
+        "repeat": repeat,
     }
+
+
+async def _is_repeat(session: AsyncSession, row: LearningAttemptModel) -> bool:
+    """Outra tentativa da mesma pessoa e decisão já tinha sido respondida antes desta."""
+    if row.status == "OPEN":
+        return False
+    moment = row.answered_at or row.created_at
+    earlier = await session.scalar(
+        select(LearningAttemptModel.id)
+        .where(
+            LearningAttemptModel.decision_id == row.decision_id,
+            LearningAttemptModel.user_id.is_not_distinct_from(row.user_id),
+            LearningAttemptModel.id != row.id,
+            LearningAttemptModel.status != "OPEN",
+            func.coalesce(LearningAttemptModel.answered_at, LearningAttemptModel.created_at)
+            < moment,
+        )
+        .limit(1)
+    )
+    return earlier is not None
 
 
 def _public(row: LearningAttemptModel, extra: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -141,7 +163,7 @@ def _public(row: LearningAttemptModel, extra: dict[str, Any] | None = None) -> d
             }
             for o in row.options
         ],
-        "verdict": _verdict(row),
+        "verdict": _verdict(row, bool((extra or {}).get("repeat"))),
         "hintLevel": row.hint_level,
         "hints": hints,
         "reasonCodes": row.reason_codes,
@@ -424,6 +446,7 @@ async def get_attempt(
     async with session_factory() as session:
         row = await _load(session, attempt_id, owner)
         extra = await _extra(session, row, configs)
+        extra["repeat"] = await _is_repeat(session, row)
         if row.status == "REVEALED" and row.analysis_id is not None:
             from riftlab.analyses.application import get_analysis
 
@@ -458,6 +481,7 @@ async def answer_attempt(
                 rationale,
             )
             row.status = "ANSWERED"
+            row.answered_at = datetime.now(UTC)
     return await get_attempt(session_factory, attempt_id, configs, owner=owner)
 
 
@@ -497,6 +521,7 @@ async def reveal_attempt(
             row.status = "REVEALED"
             row.analysis_id = uuid.UUID(analysis["analysisId"])
             row.revealed_at = datetime.now(UTC)
+            row.answered_at = row.answered_at or row.revealed_at
     return await get_attempt(session_factory, attempt_id, configs, owner=owner)
 
 

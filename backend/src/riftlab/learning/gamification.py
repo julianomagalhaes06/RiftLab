@@ -8,17 +8,21 @@ Regras:
   estudar 20, escolher o melhor item do desafio +15 (06/12/2026, só tentativas com nota),
   revelar a comparação +10, revelar sem usar dica +10, escrever a reflexão +15, e cada
   revisita do diário +5 (até 3 por reflexão, 06/12/2026). Apagar o texto no diário mantém o XP.
+- Bônus de melhor escolha e de revelar sem dica só na PRIMEIRA tentativa respondida de cada
+  decisão (10/12/2026): depois do veredito a resposta já é conhecida, e refazer o desafio serve
+  para treinar, não para ganhar o bônus.
 - Nível: do nível L para L+1 são 100 + 50 × (L − 1) de XP (100, 150, 200, ...).
-- Sequência: dias seguidos (horário de Brasília) com ao menos uma decisão estudada; vale até o
-  fim do dia seguinte ao último estudo.
-- Missões: 3 por semana (segunda a domingo), escolhidas de forma fixa pelo número da semana.
+- Sequência: dias seguidos (horário de Brasília) com ao menos uma decisão estudada (qualquer
+  tentativa, inclusive refeita); vale até o fim do dia seguinte ao último estudo.
+- Missões: 3 por semana (segunda a domingo), escolhidas de forma fixa pelo número da semana;
+  contam só as decisões estudadas pela primeira vez na semana.
 """
 
 from __future__ import annotations
 
 import uuid
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -55,6 +59,8 @@ class AttemptFact:
     lost: bool  # a decisão é de uma partida que o participante perdeu
     best: bool = False  # escolheu o melhor item do desafio (study_v2)
     revisits: int = 0  # revisitas respondidas no diário
+    answered_at: datetime | None = None  # ordena as tentativas da mesma decisão
+    bonus: bool = True  # primeira tentativa respondida da decisão (bônus valem só nela)
 
     @property
     def studied(self) -> bool:
@@ -69,11 +75,11 @@ class AttemptFact:
         if not self.studied:
             return 0
         points = XP_STUDY
-        if self.best:
+        if self.best and self.bonus:
             points += XP_BEST
         if self.revealed:
             points += XP_REVEAL
-            if self.hint_level == 0:
+            if self.hint_level == 0 and self.bonus:
                 points += XP_NO_HINT
         if self.reflected:
             points += XP_REFLECTION
@@ -113,6 +119,24 @@ def _streaks(days: set[date], today: date) -> tuple[int, int, bool]:
         streak += 1
         anchor -= timedelta(days=1)
     return streak, best, studied_today
+
+
+def _with_bonus_rule(facts: Iterable[AttemptFact]) -> list[AttemptFact]:
+    """Só a primeira tentativa respondida de cada decisão (pela hora da resposta) mantém os
+    bônus; as seguintes já conheciam o veredito."""
+
+    def moment(fact: AttemptFact) -> datetime:
+        value = fact.answered_at or fact.created_at
+        return value if value.tzinfo else value.replace(tzinfo=UTC)
+
+    seen: set[uuid.UUID] = set()
+    ordered: list[AttemptFact] = []
+    for fact in sorted(facts, key=moment):
+        answered = fact.status != "OPEN"
+        ordered.append(replace(fact, bonus=answered and fact.decision_id not in seen))
+        if answered:
+            seen.add(fact.decision_id)
+    return ordered
 
 
 def _best_per_decision(facts: Iterable[AttemptFact]) -> dict[uuid.UUID, AttemptFact]:
@@ -186,11 +210,13 @@ def summarize(
     eligible_by_match: dict[tuple[str, int], set[uuid.UUID]],
     match_id: str | None = None,
 ) -> dict[str, Any]:
+    facts = _with_bonus_rule(facts)
     best = _best_per_decision(facts)
     xp = sum(f.xp for f in best.values())
     level, into_level, level_need = level_for(xp)
     today = now.astimezone(TIMEZONE).date()
-    current, best_streak, studied_today = _streaks({f.day for f in best.values()}, today)
+    # Todo dia com alguma decisão estudada conta, mesmo refazendo uma decisão antiga.
+    current, best_streak, studied_today = _streaks({f.day for f in facts if f.studied}, today)
 
     studied_by_match: dict[tuple[str, int], set[uuid.UUID]] = {}
     for decision, fact in best.items():
@@ -225,7 +251,16 @@ def summarize(
     ]
 
     week_start = today - timedelta(days=today.weekday())
-    week_facts = [f for f in facts if f.day >= week_start]
+    # Missões da semana: só decisões estudadas pela primeira vez nesta semana.
+    first_day: dict[uuid.UUID, date] = {}
+    for fact in facts:
+        if fact.studied:
+            first_day[fact.decision_id] = min(first_day.get(fact.decision_id, fact.day), fact.day)
+    week_facts = [
+        f
+        for f in facts
+        if f.day >= week_start and first_day.get(f.decision_id, f.day) >= week_start
+    ]
     missions = [
         {
             "key": goal.key,
@@ -280,6 +315,7 @@ async def gamification(
                 select(
                     LearningAttemptModel.decision_id,
                     LearningAttemptModel.created_at,
+                    LearningAttemptModel.answered_at,
                     LearningAttemptModel.status,
                     LearningAttemptModel.skipped,
                     LearningAttemptModel.hint_level,
@@ -307,6 +343,7 @@ async def gamification(
                 match_id=row.match_id,
                 participant_id=row.participant_id,
                 created_at=row.created_at,
+                answered_at=row.answered_at,
                 status=row.status,
                 skipped=row.skipped,
                 hint_level=row.hint_level,

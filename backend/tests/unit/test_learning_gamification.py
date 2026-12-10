@@ -23,12 +23,17 @@ def fact(
     match: str = "BR1_1",
     participant: int = 1,
     best: bool = False,
+    minutes: int = 0,
+    answered_minutes: int | None = None,
 ) -> AttemptFact:
     return AttemptFact(
         decision_id=decision,
         match_id=match,
         participant_id=participant,
-        created_at=NOW - timedelta(days=days_ago),
+        created_at=NOW - timedelta(days=days_ago) + timedelta(minutes=minutes),
+        answered_at=None
+        if answered_minutes is None
+        else NOW - timedelta(days=days_ago) + timedelta(minutes=answered_minutes),
         status=status,
         skipped=skipped,
         hint_level=hint,
@@ -49,13 +54,15 @@ def test_xp_counts_the_best_attempt_per_decision_and_ignores_open_or_skipped() -
     a, b, c = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
     facts = [
         fact(a, status="ANSWERED"),  # 20
-        fact(a, status="REVEALED", reflected=True),  # 55 (vence a de 20)
+        # 45 (vence a de 20): revelou e refletiu, mas o bônus "sem dica" já não vale, porque a
+        # decisão tinha sido respondida antes (10/12/2026)
+        fact(a, status="REVEALED", reflected=True),
         fact(b, status="REVEALED", hint=1),  # 30 (revelou com dica)
         fact(c, status="OPEN"),  # 0
         fact(c, status="ANSWERED", skipped=True),  # 0
     ]
     game = summarize(facts, now=NOW, eligible_by_match={})
-    assert game["xp"] == 85 and game["studiedDecisions"] == 2
+    assert game["xp"] == 75 and game["studiedDecisions"] == 2
     unlocked = {a["key"] for a in game["achievements"] if a["unlocked"]}
     assert {"first_study", "first_reflection"} <= unlocked and "no_hint_5" not in unlocked
 
@@ -101,3 +108,50 @@ def test_full_match_loss_missions_and_match_progress() -> None:
         assert progress["matches_2"] == 1
     assert game["match"]["studiedDecisionIds"] == sorted([str(a), str(b)])
     assert game["match"]["xp"] == 40 + 55
+
+
+def test_bonuses_only_count_on_the_first_answered_attempt_of_a_decision() -> None:
+    """Depois do veredito a resposta já é conhecida: refazer o desafio não dá o bônus de melhor
+    escolha nem o de revelar sem dica (10/12/2026)."""
+    a, b = uuid.uuid4(), uuid.uuid4()
+    facts = [
+        fact(a, status="ANSWERED", minutes=0),  # 20: errou na primeira
+        fact(a, status="REVEALED", best=True, minutes=5),  # 30: acertou já sabendo (sem bônus)
+        fact(b, status="REVEALED", best=True, minutes=10),  # 20 + 15 + 10 + 10 = 55
+    ]
+    assert summarize(facts, now=NOW, eligible_by_match={})["xp"] == 30 + 55
+
+
+def test_the_answer_time_orders_attempts_not_the_creation_time() -> None:
+    """Uma tentativa criada antes, mas respondida depois do veredito de outra, não ganha bônus."""
+    a = uuid.uuid4()
+    facts = [
+        fact(a, status="ANSWERED", best=True, minutes=0, answered_minutes=20),  # criada antes
+        fact(a, status="ANSWERED", minutes=5, answered_minutes=6),  # respondida antes
+    ]
+    assert summarize(facts, now=NOW, eligible_by_match={})["xp"] == 20
+
+
+def test_streak_counts_every_day_with_study_even_a_repeated_decision() -> None:
+    a = uuid.uuid4()
+    facts = [
+        fact(a, status="ANSWERED", days_ago=2),
+        fact(a, status="ANSWERED", days_ago=1),
+        fact(a, status="REVEALED", reflected=True, days_ago=0),  # vira a melhor tentativa
+    ]
+    streak = summarize(facts, now=NOW, eligible_by_match={})["streak"]
+    assert (streak["current"], streak["best"], streak["studiedToday"]) == (3, 3, True)
+
+
+def test_weekly_missions_only_count_decisions_first_studied_this_week() -> None:
+    old, new = uuid.uuid4(), uuid.uuid4()
+    facts = [
+        fact(old, status="ANSWERED", days_ago=9),  # semana passada
+        fact(old, status="REVEALED", days_ago=0),  # refeita nesta semana: não conta
+        fact(new, status="REVEALED", days_ago=0),
+    ]
+    missions = {m["key"]: m for m in summarize(facts, now=NOW, eligible_by_match={})["missions"]}
+    checked = [key for key in ("study_3", "reveal_3", "matches_2") if key in missions]
+    assert checked  # a semana de NOW tem pelo menos uma destas missões
+    for key in checked:
+        assert missions[key]["progress"] == 1

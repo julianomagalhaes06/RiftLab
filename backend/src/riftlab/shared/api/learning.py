@@ -50,6 +50,8 @@ class LearningAttemptVerdict(CamelModel):
 
     grade: Literal["BEST", "GOOD", "WEAK", "SKIPPED"]
     best_item_id: int | None = None
+    # A pessoa já tinha respondido esta decisão antes: a tentativa não dá XP novo.
+    repeat: bool = False
 
 
 class LearningHintChampion(CamelModel):

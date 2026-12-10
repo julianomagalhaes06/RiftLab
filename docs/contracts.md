@@ -414,9 +414,9 @@ A sincronização da conta vinculada leva o Riot ID dela na execução só enqua
 ## Gamificação do estudo (11/11/2026)
 
 - `GET /api/v1/learning-attempts/gamification[?matchId=]` (`LearningGamification`), das tentativas do usuário da sessão (sem sessão, 401 como as demais rotas de conta). Calculado na hora de `learning_attempts` + `decision_points` + `participants`, sem tabela nova (`learning/gamification.py`). Não é nota nem estimativa de habilidade.
-- XP por decisão estudada, contando a melhor tentativa de cada decisão (repetir a mesma não soma): estudar (respondida sem pular, ou revelada) 20, revelar +10, revelar sem dica +10, refletir +15. Nível: do L para L+1 são 100 + 50 × (L − 1) de XP; a resposta traz `level`, `levelXp` e `levelTarget`.
-- Sequência (`streak`): dias seguidos, no horário de Brasília, com ao menos uma decisão estudada; vale até o fim do dia seguinte ao último estudo (`current`, `best`, `studiedToday`).
-- Conquistas (10, `achievements`) e missões da semana (3 de 6, escolhidas de forma fixa pela semana ISO; semana de segunda a domingo, `missions`, `weekStart`), cada uma com `progress` e `target`.
+- XP por decisão estudada, contando a melhor tentativa de cada decisão (repetir a mesma não soma): estudar (respondida sem pular, ou revelada) 20, melhor escolha +15, revelar +10, revelar sem dica +10, refletir +15. Os bônus de melhor escolha e de revelar sem dica só valem na primeira tentativa respondida de cada decisão, pela hora da resposta (`learning_attempts.answered_at`, 10/12/2026); o veredito traz `repeat: true` quando a tentativa repete uma decisão já respondida (sem XP novo). Nível: do L para L+1 são 100 + 50 × (L − 1) de XP; a resposta traz `level`, `levelXp` e `levelTarget`.
+- Sequência (`streak`): dias seguidos, no horário de Brasília, com ao menos uma decisão estudada (qualquer tentativa, inclusive refeita); vale até o fim do dia seguinte ao último estudo (`current`, `best`, `studiedToday`).
+- Conquistas (10, `achievements`) e missões da semana (3 de 6, escolhidas de forma fixa pela semana ISO; semana de segunda a domingo, `missions`, `weekStart`; contam só decisões estudadas pela primeira vez na semana), cada uma com `progress` e `target`.
 - Com `matchId`, `match.studiedDecisionIds` e `match.xp`: a interface cruza com as decisões analisáveis já carregadas na aba Compras para a barra "Partida estudada".
 
 ## Bastidores e administrador (15/11/2026)
