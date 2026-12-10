@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from "react";
 import { api, type JournalEntry, type ObjectivePriority } from "../../shared/api/client";
-import { useItemName } from "../../shared/hooks/useItemName";
+import { ItemVersionContext, useItemName } from "../../shared/hooks/useItemName";
 import { Link } from "../../shared/router/Link";
 import { ErrorNotice } from "../../shared/ui/ErrorNotice";
 import { GameIcon } from "../../shared/ui/GameIcon";
@@ -48,11 +48,16 @@ export function EntrySnapshot({ entry, headingId, as: Heading = "h3" }: { entry:
   );
 }
 
-/** A escolha, a nota do veredito e, quando outra, a melhor opção. */
+/** A escolha, a nota do veredito e, quando outra, a melhor opção. Os ícones dos itens usam a
+ * versão do catálogo que a entrada já traz nos retratos (sem ela, o quadro ficava vazio). */
 export function EntryChoice({ entry }: { entry: JournalEntry }) {
   const name = useItemName();
   const grade = entry.grade ?? null;
+  const version = entry.champion?.dataDragonVersion
+    ?? entry.enemies?.find((enemy) => enemy.dataDragonVersion)?.dataDragonVersion
+    ?? null;
   return (
+    <ItemVersionContext value={version}>
     <div className="journal-choice">
       <p className="journal-choice__row">
         {entry.skipped || entry.selectedItemId == null ? (
@@ -74,6 +79,7 @@ export function EntryChoice({ entry }: { entry: JournalEntry }) {
         </p>
       ) : null}
     </div>
+    </ItemVersionContext>
   );
 }
 

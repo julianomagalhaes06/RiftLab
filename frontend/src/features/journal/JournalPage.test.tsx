@@ -108,6 +108,20 @@ describe("Diário: entradas", () => {
     expect(await screen.findByRole("article", { name: "Mordekaiser aos 14:12" })).toBeInTheDocument();
   });
 
+  it("os ícones da escolha e da melhor opção usam a versão do catálogo da entrada", async () => {
+    const api = at("/diario");
+    api.on("GET", /^\/api\/v1\/journal$/, () =>
+      json(200, page([entry({ champion: { championId: 82, name: "Mordekaiser", dataDragonVersion: "16.23.1", imageFile: "Mordekaiser.png" } })])),
+    );
+    render(<App />);
+    const card = await screen.findByRole("article", { name: "Mordekaiser aos 14:12" });
+    const sources = [...card.querySelectorAll(".journal-choice img")].map((img) => img.getAttribute("src"));
+    expect(sources).toEqual([
+      "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/item/3075.png",
+      "https://ddragon.leagueoflegends.com/cdn/16.23.1/img/item/3065.png",
+    ]);
+  });
+
   it("apagar pede confirmação, foca o cancelar e diz que o XP fica", async () => {
     const api = at("/diario");
     let erased = false;
