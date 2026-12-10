@@ -411,20 +411,64 @@ async def process_next_preparation(
     return True
 
 
-async def enqueue_idle_preparation(session_factory: SessionFactory) -> bool:
+# Quantas partidas preparadas da janela o ocioso confere por vez atrás de decisões antigas.
+STALE_SCAN_LIMIT = 50
+
+
+async def enqueue_idle_preparation(
+    session_factory: SessionFactory, scope_path: Path | None = None
+) -> bool:
     """Revisão no ocioso: com nenhuma importação nem preparação na fila ou rodando, agenda a
     preparação de UMA partida importada sem revisão (a mais recente). Assim a importação nunca
     disputa o worker com a revisão automática, e um pedido de revisão feito na tela espera no
-    máximo a preparação que já está rodando. True se agendou."""
+    máximo a preparação que já está rodando. Sem partida nova e com `scope_path`, reprepara UMA
+    partida da janela de patches atual cujas decisões são de versões antigas (a janela avançou
+    ou o recorte mudou), para ela continuar analisável. True se agendou."""
     async with unit_of_work(session_factory) as session:
         repo = SqlAlchemyIngestionRepository(session)
         if await repo.has_pending_jobs((JobKind.IMPORT, JobKind.PREPARE)):
             return False
         candidate = await repo.next_unprepared_match()
+        force = False
+        if candidate is None and scope_path is not None:
+            candidate = await _next_stale_prepared_match(session, repo, scope_path)
+            force = True
         if candidate is None:
             return False
-        await repo.enqueue_preparation(*candidate)
+        await repo.enqueue_preparation(*candidate, force=force)
     return True
+
+
+async def _next_stale_prepared_match(
+    session: AsyncSession, repo: SqlAlchemyIngestionRepository, scope_path: Path
+) -> tuple[str, ImportMode] | None:
+    from riftlab.catalog.patches import current_patch_window
+
+    window = await current_patch_window(session)
+    for match_id, mode in await repo.prepared_matches_in_patches(
+        window or (), limit=STALE_SCAN_LIMIT
+    ):
+        if await _decisions_are_stale(session, match_id, scope_path):
+            return match_id, mode
+    return None
+
+
+async def _decisions_are_stale(session: AsyncSession, match_id: str, scope_path: Path) -> bool:
+    """Decisões guardadas de versões que não são mais as correntes. Só conta quando as versões
+    correntes resolvem com catálogo (ou demo): uma partida sem catálogo nunca é repreparada em
+    laço pelo ocioso."""
+    from riftlab.decisions.repository import SqlAlchemyDecisionRepository
+
+    try:
+        current = await resolve_current_versions(session, match_id, scope_path)
+    except DomainError:
+        return False
+    if current.origin is not SourceOrigin.CURATED_DEMO and current.catalog is None:
+        return False
+    extraction = await SqlAlchemyDecisionRepository(session).get_extraction(
+        match_id, current.versions
+    )
+    return extraction is None
 
 
 async def request_preparation(

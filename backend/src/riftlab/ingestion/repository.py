@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 from datetime import datetime, timedelta
 
 from sqlalchemy import DateTime, String, Update, exists, literal, or_, select, tuple_, update
@@ -307,6 +308,33 @@ class SqlAlchemyIngestionRepository:
         )
         row = (await self._session.execute(stmt)).first()
         return (row.match_id, ImportMode(row.mode)) if row is not None else None
+
+    async def prepared_matches_in_patches(
+        self, patches: Sequence[str], *, limit: int
+    ) -> list[tuple[str, ImportMode]]:
+        """Partidas dos patches dados cuja preparação mais recente terminou (SUCCEEDED), das
+        mais recentes (início do jogo) para as mais antigas, com o modo da importação."""
+        if not patches:
+            return []
+        newer = aliased(ImportJobModel)
+        stmt = (
+            select(ImportJobModel.requested_match_id, ImportJobModel.mode)
+            .join(MatchModel, MatchModel.match_id == ImportJobModel.requested_match_id)
+            .where(
+                ImportJobModel.kind == JobKind.PREPARE.value,
+                ImportJobModel.state == ImportJobState.SUCCEEDED.value,
+                MatchModel.patch.in_(list(patches)),
+                ~exists().where(
+                    newer.requested_match_id == ImportJobModel.requested_match_id,
+                    newer.kind == JobKind.PREPARE.value,
+                    newer.created_at > ImportJobModel.created_at,
+                ),
+            )
+            .order_by(MatchModel.start_at.desc(), MatchModel.match_id.desc())
+            .limit(limit)
+        )
+        rows = (await self._session.execute(stmt)).all()
+        return [(row.requested_match_id, ImportMode(row.mode)) for row in rows]
 
     async def enqueue_preparation(
         self,

@@ -118,7 +118,11 @@ async def run(settings: Settings | None = None, stop_event: asyncio.Event | None
     preparing = (
         ("preparacao", lambda: process_next_preparation(session_factory, raw_store, settings)),
         # Sem fila: revisa uma partida importada sem revisão (Campeões usa as decisões).
-        ("preparacao ociosa", lambda: enqueue_idle_preparation(session_factory)),
+        # Sem partida nova, reprepara uma da janela de patches com decisões de versões antigas.
+        (
+            "preparacao ociosa",
+            lambda: enqueue_idle_preparation(session_factory, Path(settings.scope_path)),
+        ),
     )
     maintenance = (
         ("expurgo", lambda: process_next_purge(session_factory, raw_store, settings)),

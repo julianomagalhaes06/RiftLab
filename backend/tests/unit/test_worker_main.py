@@ -25,7 +25,7 @@ async def _no_sync(session_factory, settings) -> bool:
     return False
 
 
-async def _no_idle(session_factory) -> bool:
+async def _no_idle(session_factory, scope_path=None) -> bool:
     """Revisão no ocioso: sem banco neste teste, nada a agendar."""
     return False
 

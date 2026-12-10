@@ -33,6 +33,7 @@ from riftlab.catalog.application import resolve_catalog_for_match, sync_catalog
 from riftlab.catalog.infrastructure.catalog_mapping import load_catalog_mapping
 from riftlab.catalog.infrastructure.curation import CURATION_RULES_VERSION
 from riftlab.catalog.models import CatalogVersionModel
+from riftlab.catalog.patches import CurrentPatchModel
 from riftlab.config import Settings
 from riftlab.decisions.models import DecisionExtractionModel, DecisionPointModel
 from riftlab.ingestion.domain import (
@@ -654,6 +655,82 @@ async def _hold_import_queue_empty(session_factory) -> None:
                 ImportJobModel.kind == "IMPORT", ImportJobModel.state.in_(["QUEUED", "RUNNING"])
             )
         )
+
+
+async def test_idle_preparation_reprepares_a_window_match_with_stale_decisions(
+    session_factory, tmp_path, real_match, monkeypatch
+) -> None:
+    """Sem partida nova, o ocioso reprepara (nova preparação forçada) a partida da janela de
+    patches cuja última preparação terminou com decisões de versões antigas. Fora da janela, ou
+    com decisões em dia, nada é agendado."""
+    raw_store = DurableRawMatchStore(tmp_path / "raw")
+    patch = unique_patch()
+    await import_real_match(session_factory, raw_store, real_match, patch, prepare_after=False)
+    done = uuid.uuid4()
+    async with unit_of_work(session_factory) as session:
+        await SqlAlchemyIngestionRepository(session).create_import_job(
+            ImportJob(
+                id=done,
+                requested_match_id=real_match,
+                match_id=real_match,
+                mode=ImportMode.RIOT,
+                state=ImportJobState.SUCCEEDED,
+                kind=JobKind.PREPARE,
+            )
+        )
+        current = await session.get(CurrentPatchModel, "current")
+        previous = None if current is None else list(current.adjacent_patches)
+        if current is None:
+            session.add(
+                CurrentPatchModel(
+                    singleton="current",
+                    game_patch=patch,
+                    detected_at=datetime.now(UTC),
+                    versions_sha256="0" * 64,
+                    adjacent_patches=["99.0"],
+                )
+            )
+        else:
+            current.adjacent_patches = ["99.0"]
+    await _hold_import_queue_empty(session_factory)
+
+    async def no_new_match(self):  # partidas sem revisão de outros testes não entram aqui
+        return None
+
+    stale = {real_match}
+
+    async def fake_stale(session, match_id, scope_path):
+        return match_id in stale
+
+    monkeypatch.setattr(SqlAlchemyIngestionRepository, "next_unprepared_match", no_new_match)
+    monkeypatch.setattr(preparation, "_decisions_are_stale", fake_stale)
+    scope = tmp_path / "scope.yaml"
+    try:
+        # Partida fora da janela: não é repreparada.
+        assert await enqueue_idle_preparation(session_factory, scope) is False
+        async with unit_of_work(session_factory) as session:
+            current = await session.get(CurrentPatchModel, "current")
+            assert current is not None
+            current.adjacent_patches = [patch]
+        # Decisões em dia: nada a fazer; sem o recorte, o ocioso nem procura.
+        stale.clear()
+        assert await enqueue_idle_preparation(session_factory, scope) is False
+        stale.add(real_match)
+        assert await enqueue_idle_preparation(session_factory) is False
+        # Na janela e com decisões antigas: uma nova preparação forçada.
+        assert await enqueue_idle_preparation(session_factory, scope) is True
+        jobs = await _jobs(session_factory, real_match)
+        assert [job.state for job in jobs if job.id != done] == ["QUEUED"]
+        # Com essa preparação na fila, não agenda outra.
+        assert await enqueue_idle_preparation(session_factory, scope) is False
+    finally:
+        async with unit_of_work(session_factory) as session:
+            current = await session.get(CurrentPatchModel, "current")
+            if current is not None:
+                if previous is None:
+                    await session.delete(current)
+                else:
+                    current.adjacent_patches = previous
 
 
 async def test_lazy_import_stays_unprepared_until_the_review_is_requested(
