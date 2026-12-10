@@ -52,7 +52,8 @@ export function PreparationPanel({ preparation, busy, onPrepare, requestError }:
     <section className="surface match-panel" aria-labelledby="preparation-heading">
       <h3 id="preparation-heading">{preparation.status === "NOT_REQUESTED" ? "Revisão da partida" : "Preparação"}</h3>
       <div className="progress" role="status" aria-live="polite">
-        <p className={`progress__state progress__state--${preparation.status.toLowerCase()}`}>
+        {/* FAILED: o cartão de erro abaixo já mostra o título; aqui fica só o anúncio. */}
+        <p className={preparation.status === "FAILED" ? "sr-only" : `progress__state progress__state--${preparation.status.toLowerCase()}`}>
           {status}
         </p>
         {preparation.status === "PENDING" && preparation.errorCode ? (
@@ -63,16 +64,18 @@ export function PreparationPanel({ preparation, busy, onPrepare, requestError }:
         ) : null}
       </div>
       {preparation.status === "FAILED" ? (
-        <ErrorNotice code={preparation.errorCode} title="Não foi possível preparar a partida" />
+        <ErrorNotice
+          code={preparation.errorCode}
+          title="A preparação da partida falhou"
+          onRetry={onPrepare}
+          retryLabel={busy ? "Enviando…" : "Tentar preparar novamente"}
+          retryDisabled={busy}
+        />
       ) : null}
       {requestError ? <ErrorNotice error={requestError} /> : null}
-      {preparation.status === "FAILED" || preparation.status === "NOT_REQUESTED" ? (
+      {preparation.status === "NOT_REQUESTED" ? (
         <button type="button" className="button" onClick={onPrepare} disabled={busy}>
-          {busy
-            ? "Enviando…"
-            : preparation.status === "FAILED"
-              ? "Tentar preparar novamente"
-              : "Revisar partida"}
+          {busy ? "Enviando…" : "Revisar partida"}
         </button>
       ) : null}
     </section>

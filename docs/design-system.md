@@ -204,6 +204,13 @@ sempre com contorno `accent` de 3 px.
   caixa "Pergunte sobre esta decisão". Os botões "Baixar HTML/JSON" e o bloco "Detalhes técnicos"
   saíram da decisão; o relatório segue em "Ver relatório" (Minhas decisões) e na API, e os
   sub-motivos de inelegibilidade aparecem em linguagem humana ao lado do motivo.
+- **Erros e avisos** (`shared/ui/ErrorNotice.tsx`, `.notice` em `app/App.css`, 10/12/2026): um
+  cartão só para erro, aviso e informação. Fundo neutro (`--n2`), borda fina, barra de 3 px à
+  esquerda e ícone na cor do tom (`--color-unavailable`, `--color-warning`, `--color-loading`),
+  título em `--ntext` e explicação em `--ntext-muted`. A ação de recuperação ("Tentar novamente",
+  "Tentar preparar novamente") fica dentro do cartão, como botão secundário. Nada de caixa toda
+  colorida, texto colorido nem título repetido acima do cartão. `QualityNotice` usa o mesmo
+  cartão; erro de campo continua junto do campo.
 - **Assistente de objetivo** (`features/objectives/ObjectivePicker.tsx`): conversa no lugar do
   formulário, antes de começar a praticar. A pessoa escreve ou clica numa sugestão; o interpretador (regras ou o modelo local)
   propõe UMA das quatro prioridades e ela confirma; sem entender, pede para escolher uma opção.
