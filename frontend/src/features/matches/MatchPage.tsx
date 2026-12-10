@@ -22,7 +22,7 @@ import { PurgePanel } from "./PurgePanel";
 import { Scoreboard } from "./Scoreboard";
 import { MatchStudyBar } from "../study/Gamification";
 import "./match.css";
-import { count } from "../../shared/text/count";
+import { GameIcon } from "../../shared/ui/GameIcon";
 import { useDemoNotice } from "../../app/demoNotice";
 import { isDemoMatchId } from "../../shared/router/routes";
 
@@ -49,34 +49,46 @@ function useMatchTimeline(matchId: string, readyKey: string) {
   return state?.key === key ? state : null;
 }
 
+/** Quantas compras o modelo analisa nesta partida e, quando não analisa, por quê, em linguagem
+ * simples. Mesmo cartão dos avisos (`.notice`): não é erro, é o limite atual do modelo. */
 function DecisionsSummary({ decisions }: { decisions: DecisionSummary[] }) {
   const summary = summarizeDecisions(decisions);
   if (!summary.total) return null;
   const blocked = summary.total - summary.eligible;
+  const title = summary.eligible === 0
+    ? summary.total === 1
+      ? "Esta compra ainda não pode ser analisada pelo modelo"
+      : `Nenhuma das ${summary.total} compras pode ser analisada pelo modelo`
+    : blocked === 0
+      ? summary.total === 1
+        ? "A compra desta partida pode ser analisada"
+        : `As ${summary.total} compras desta partida podem ser analisadas`
+      : `${summary.eligible} de ${summary.total} compras podem ser analisadas`;
   return (
-    <div className={`decisions-summary${summary.eligible ? "" : " decisions-summary--blocked"}`} role="note">
-      <p className="decisions-summary__headline">
-        {summary.eligible === 0
-          ? summary.total === 1
-            ? "A decisão de compra desta partida não pode ser analisada."
-            : `Nenhuma das ${summary.total} decisões de compra desta partida pode ser analisada.`
-          : `${summary.eligible} de ${count(summary.total, "decisão de compra", "decisões de compra")} ${summary.eligible === 1 ? "pode ser analisada" : "podem ser analisadas"}.`}
-      </p>
-      {summary.eligible === 0 ? (
-        // CC-904: sem beco sem saída; o que a partida ainda oferece.
-        <p className="decisions-summary__next">
-          O trajeto de compras e a ordem de habilidades continuam aqui; o gráfico de ouro fica na aba Ouro.
-        </p>
-      ) : null}
-      {blocked > 0 && summary.reasons.length ? (
-        <ul className="decisions-summary__reasons">
-          {summary.reasons.map(([code, count]) => (
-            <li key={code}>
-              {reasonText(code)} <span className="muted">({count === blocked ? "todas as bloqueadas" : `${count} de ${blocked}`})</span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+    <div
+      className={`notice decisions-summary${blocked === 0 ? " decisions-summary--ok" : summary.eligible ? " notice--info" : ""}`}
+      role="note"
+    >
+      <span className="notice__icon"><GameIcon name="info" size={18} /></span>
+      <div className="notice__body">
+        <p className="notice__title">{title}</p>
+        {blocked > 0 && summary.reasons.length ? (
+          <ul className="decisions-summary__reasons">
+            {summary.reasons.map(([code, n]) => (
+              <li key={code}>
+                {reasonText(code)}
+                {n < blocked ? <span className="decisions-summary__count"> ({n} de {blocked})</span> : null}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {summary.eligible === 0 ? (
+          // CC-904: sem beco sem saída; o que a partida ainda oferece.
+          <p className="decisions-summary__next">
+            Ainda dá para ver o trajeto de compras e a ordem de habilidades aqui embaixo, e o ouro na aba Ouro.
+          </p>
+        ) : null}
+      </div>
     </div>
   );
 }

@@ -204,6 +204,16 @@ sempre com contorno `accent` de 3 px.
   caixa "Pergunte sobre esta decisão". Os botões "Baixar HTML/JSON" e o bloco "Detalhes técnicos"
   saíram da decisão; o relatório segue em "Ver relatório" (Minhas decisões) e na API, e os
   sub-motivos de inelegibilidade aparecem em linguagem humana ao lado do motivo.
+- **Revisão da partida** (`features/matches/MatchReviewPanel.tsx`, 10/12/2026): uma linha de
+  abertura e quatro cartões de resumo (compras comuns, ouro na rota contra o oponente, habilidades
+  e maior virada da chance de vitória), com borda de cima verde ou vermelha quando há lado bom ou
+  ruim; duas colunas no celular. Compras em linhas curtas (ícone, nome, etapa e minuto, chip
+  Comum/Alternativa/Incomum, "60% de 309 jogadores" e as alternativas como ícones pequenos). Fase de
+  rotas com a diferença em destaque e o valor bruto pequeno. Os momentos da chance de vitória e a
+  metodologia ("Como ler esta revisão") ficam recolhidos.
+- **Quantas compras o modelo analisa** (aba Compras): cartão `.notice` (cinza quando nenhuma, azul
+  quando parte, verde quando todas), título humano ("Nenhuma das 2 compras pode ser analisada pelo
+  modelo"), motivos em linguagem simples com contagem só quando parcial e o que ainda dá para ver.
 - **Erros e avisos** (`shared/ui/ErrorNotice.tsx`, `.notice` em `app/App.css`, 10/12/2026): um
   cartão só para erro, aviso e informação. Fundo neutro (`--n2`), borda fina, barra de 3 px à
   esquerda e ícone na cor do tom (`--color-unavailable`, `--color-warning`, `--color-loading`),

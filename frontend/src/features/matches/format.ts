@@ -112,13 +112,13 @@ export function describeBudgetShort(
 }
 
 const REASON_TEXT: Readonly<Record<string, string>> = {
-  MISSING_CATALOG: "Catálogo de itens indisponível para o patch desta partida.",
+  MISSING_CATALOG: "Ainda não há catálogo de itens do patch desta partida.",
   OUT_OF_SCOPE:
-    "Fora do recorte suportado pelo RiftLab (fila, mapa, patch, função, campeão ou posição do item).",
+    "Fora do que o modelo cobre hoje: o 1º e o 2º item só de alguns atiradores, e só os dois patches mais recentes.",
   INVENTORY_UNCERTAIN:
-    "O inventário anterior à decisão é incerto: não dá para reconstruí-lo com segurança.",
+    "Não deu para reconstruir com segurança o que você tinha antes da compra.",
   INHERITED_RULES_SUSPENDED:
-    "Herança suspensa após divergências entre inventário reconstruído e oficial neste patch.",
+    "Neste patch, o inventário reconstruído ainda não bate com os itens oficiais, então a análise fica pausada.",
   // Neutro de propósito: não diz o motivo específico do alvo (modo Estudo).
   TARGET_NOT_ELIGIBLE: "Esta decisão não é elegível para análise.",
 };

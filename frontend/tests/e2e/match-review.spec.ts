@@ -41,14 +41,22 @@ for (const width of [360, 1280]) {
       });
       await page.goto("/matches/DEMO-0008?participant=1");
       const section = page.getByRole("region", { name: "Revisão da partida" });
-      await expect(section.getByText("1 compra analisada de 1: 1 comum, 0 alternativas, 0 incomuns.")).toBeVisible();
+      // Resumo em cartões à vista; momentos e metodologia recolhidos (10/12/2026).
+      const kpis = section.getByRole("list", { name: "Resumo da partida" });
+      await expect(kpis).toContainText("1 de 1");
+      await expect(kpis).toContainText("1 compra analisada de 1");
+      await expect(kpis).toContainText("pouco comum (5%)");
+      await expect(section).toContainText("Habilidades: a ordem mais comum é Q › E › W (80%).");
+      await expect(section.getByRole("table")).toContainText("+300 (3.500)");
+      await expect(section.getByText("3 min: −25 pontos percentuais (você morreu, Barão do adversário).")).toBeHidden();
+      await section.getByText(/O que mudou a chance/).click();
+      await expect(section.getByText("3 min: −25 pontos percentuais (você morreu, Barão do adversário).")).toBeVisible();
+      await section.getByText("Como ler esta revisão").click();
       await expect(section).toContainText("Comum não quer dizer certo");
-      await expect(section).toContainText("pouco comum (5% dos jogadores). A mais comum é Q › E › W (80%)");
-      await expect(section.getByRole("table")).toContainText("+300 vs");
-      await expect(section).toContainText("3 min: −25 pontos percentuais (você morreu, Barão do adversário).");
       await expect(section.getByRole("img", { name: /Chance estimada de vitória/ })).toBeVisible();
       expect(participant).toBe("1");
       await noHorizontalScroll(page);
+      await section.screenshot({ path: `../.private/validation/revisao/revisao-${width}.png` });
     });
 
     test("o Histórico mostra o selo com as compras analisadas", async ({ page }) => {

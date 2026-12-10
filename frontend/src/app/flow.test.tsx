@@ -151,7 +151,7 @@ describe("fluxo principal: demonstração → importação → partida → decis
     expect(await screen.findByRole("link", { name: "Decisão em 7:52" })).toBeInTheDocument();
     expect(screen.getByText("Analisar")).toBeInTheDocument();
     expect(screen.getAllByText("Bloqueada").length).toBeGreaterThan(0);
-    expect(screen.getByText(/O inventário anterior à decisão é incerto/)).toBeInTheDocument();
+    expect(screen.getByText(/Não deu para reconstruir com segurança o que você tinha antes da compra/)).toBeInTheDocument();
     expect(screen.getByText("2º item principal")).toBeInTheDocument();
 
     // "Carregar mais" usa o cursor devolvido pela API.

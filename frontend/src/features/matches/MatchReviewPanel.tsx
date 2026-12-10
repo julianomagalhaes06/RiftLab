@@ -59,33 +59,35 @@ function PurchaseRow({ purchase }: { purchase: ReviewPurchase }) {
   const name = itemName({ itemId: purchase.itemId });
   const ready = purchase.status === "READY";
   const tone = ready ? (purchase.label ?? "NO_REFERENCE").toLowerCase() : "not-ready";
-  const top = (purchase.referenceTop ?? []).filter((item) => item.itemId !== purchase.itemId);
+  const top = (purchase.referenceTop ?? []).filter((item) => item.itemId !== purchase.itemId).slice(0, 3);
+  const support = ready && purchase.label !== "NO_REFERENCE" && purchase.label != null
+    ? `${percent(purchase.share)} de ${count(purchase.support ?? 0, "jogador", "jogadores")}${purchase.rank ? ` · ${purchase.rank}ª mais comum` : ""}`
+    : !ready
+      ? "Inventário antes da compra não confirmado"
+      : "Poucos jogadores deste campeão e rota nesta etapa";
   return (
     <li className={`review-purchase review-purchase--${tone}`}>
-      <span className="review-purchase__order">{purchase.ordinal}º item</span>
-      <span className="review-purchase__item">
-        <ItemIcon itemId={purchase.itemId} />
-        <span>
-          <strong>{name}</strong>
-          <small> aos {formatGameTime(purchase.timestampMs)}</small>
-        </span>
+      <span className="review-purchase__icon"><ItemIcon itemId={purchase.itemId} /></span>
+      <span className="review-purchase__main">
+        <strong>{name}</strong>
+        <small>{purchase.ordinal}º item · {formatGameTime(purchase.timestampMs)}</small>
       </span>
-      <span className="review-purchase__label">
+      <span className={`review-chip review-chip--${tone}`}>
         {ready ? LABEL_TEXT[purchase.label ?? "NO_REFERENCE"] : "Fora da análise"}
       </span>
-      <span className="review-purchase__detail">
-        {!ready
-          ? "O inventário antes desta compra não pôde ser confirmado."
-          : purchase.label === "NO_REFERENCE" || purchase.label == null
-            ? "Poucos jogadores deste campeão e rota chegaram a esta etapa na referência."
-            : `Escolhida por ${percent(purchase.share)} de ${count(purchase.support ?? 0, "jogador", "jogadores")} nesta etapa${purchase.rank ? ` (${purchase.rank}ª mais comum)` : ""}.`}
-        {ready && top.length ? (
-          <span className="review-purchase__top">
-            {" "}Mais comuns: {top.map((item) => `${itemName({ itemId: item.itemId })} ${percent(item.share)}`).join(", ")}.
-          </span>
-        ) : null}
-      </span>
-      <Link to={{ name: "decision", decisionId: purchase.decisionId }} className="review-purchase__open">
+      <span className="review-purchase__support">{support}</span>
+      {ready && top.length ? (
+        <span className="review-purchase__top" aria-label={`Mais comuns: ${top.map((item) => `${itemName({ itemId: item.itemId })} ${percent(item.share)}`).join(", ")}`}>
+          <span aria-hidden="true" className="review-purchase__top-label">Mais comuns</span>
+          {top.map((item) => (
+            <span key={item.itemId} className="review-purchase__alt" title={itemName({ itemId: item.itemId })} aria-hidden="true">
+              <ItemIcon itemId={item.itemId} />
+              <small>{percent(item.share)}</small>
+            </span>
+          ))}
+        </span>
+      ) : <span className="review-purchase__top" />}
+      <Link to={{ name: "decision", decisionId: purchase.decisionId }} className="review-purchase__open" aria-label={`Ver a decisão do ${purchase.ordinal}º item (${name})`}>
         Ver decisão
       </Link>
     </li>
@@ -127,10 +129,6 @@ function WinChart({ review }: { review: MatchReview }) {
           />
         ))}
       </svg>
-      <figcaption className="muted">
-        Estimativa a partir do ouro, XP, abates e objetivos de partidas parecidas do 16.19. Mostra quando a
-        chance mudou, não o porquê.
-      </figcaption>
     </figure>
   );
 }
@@ -183,57 +181,74 @@ export function MatchReviewPanel({
   const review = state.review;
   const opponent = review.lane ? participants.find((p) => p.participantId === review.lane?.opponentId) : null;
   const { counts } = review;
+  const lastLane = review.lane?.minutes.at(-1);
+  const goldDiff = lastLane ? lastLane.own.gold - lastLane.opponent.gold : null;
+  const moments = review.winProbability?.keyMoments ?? [];
+  const swing = moments.reduce<(typeof moments)[number] | null>(
+    (best, moment) => (best === null || Math.abs(moment.delta) > Math.abs(best.delta) ? moment : best),
+    null,
+  );
+  const signed = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(value).toLocaleString("pt-BR")}`;
   return (
     <section className="surface match-panel review" aria-labelledby="review-heading">
       <h3 id="review-heading">Revisão da partida</h3>
       <p className="review__lead">
-        {championName(participant)} ({roleLabel(review.role)}) comparado com jogadores do mesmo campeão e rota.
-        {review.referenceVersion
-          ? review.referenceInherited
-            ? ` Referência do 16.19 Solo/Duo; esta partida é do ${review.patch} (${queueLabel(review.queue)}).`
-            : " Referência do 16.19 Solo/Duo."
-          : " A referência ainda não está disponível neste ambiente."}{" "}
-        Comum não quer dizer certo: mostra o que jogadores parecidos costumam fazer.
+        {championName(participant)} · {roleLabel(review.role)}, comparado com jogadores do mesmo campeão e rota.
       </p>
+
+      <ul className="review-kpis" aria-label="Resumo da partida">
+        <li className="review-kpi">
+          <span className="review-kpi__label">Compras comuns</span>
+          <strong className="review-kpi__value">{counts.ready ? `${counts.common} de ${counts.ready}` : "–"}</strong>
+          <span className="review-kpi__hint">
+            {counts.ready
+              ? `${count(counts.ready, "compra analisada", "compras analisadas")} de ${counts.purchases}`
+              : "nenhuma compra analisada"}
+          </span>
+        </li>
+        <li className={`review-kpi${goldDiff == null ? "" : goldDiff >= 0 ? " review-kpi--ahead" : " review-kpi--behind"}`}>
+          <span className="review-kpi__label">Rota{lastLane ? ` aos ${lastLane.minute} min` : ""}</span>
+          <strong className="review-kpi__value">{goldDiff == null ? "–" : signed(goldDiff)}</strong>
+          <span className="review-kpi__hint">{goldDiff == null || !opponent ? "sem oponente direto" : `de ouro vs ${championName(opponent)}`}</span>
+        </li>
+        <li className="review-kpi">
+          <span className="review-kpi__label">Habilidades</span>
+          <strong className="review-kpi__value">{review.skills?.priority ? review.skills.priority.replaceAll(">", " › ") : "–"}</strong>
+          <span className="review-kpi__hint">
+            {review.skills?.priority
+              ? `${SKILL_TEXT[review.skills.label]}${review.skills.share != null ? ` (${percent(review.skills.share)})` : ""}`
+              : "nenhuma no nível máximo"}
+          </span>
+        </li>
+        <li className={`review-kpi${swing == null ? "" : swing.delta >= 0 ? " review-kpi--ahead" : " review-kpi--behind"}`}>
+          <span className="review-kpi__label">Maior virada</span>
+          <strong className="review-kpi__value">{swing ? `${swing.minute} min` : "–"}</strong>
+          <span className="review-kpi__hint">
+            {swing ? `${swing.delta > 0 ? "+" : "−"}${Math.abs(Math.round(swing.delta * 100))} pontos na chance de vitória` : "sem virada grande"}
+          </span>
+        </li>
+      </ul>
 
       <h4>Compras</h4>
       {review.purchases.length ? (
-        <>
-          <p className="review__summary">
-            {count(counts.ready, "compra analisada", "compras analisadas")} de {counts.purchases}:{" "}
-            {count(counts.common, "comum", "comuns")}, {count(counts.alternative, "alternativa", "alternativas")},{" "}
-            {count(counts.uncommon, "incomum", "incomuns")}
-            {counts.noReference ? `, ${counts.noReference} sem referência` : ""}.
-          </p>
-          <ul className="review-purchases">
-            {review.purchases.map((purchase) => (
-              <PurchaseRow key={purchase.decisionId} purchase={purchase} />
-            ))}
-          </ul>
-        </>
+        <ul className="review-purchases">
+          {review.purchases.map((purchase) => (
+            <PurchaseRow key={purchase.decisionId} purchase={purchase} />
+          ))}
+        </ul>
       ) : (
         <p className="muted">Nenhuma compra de item principal até o 5º item nesta partida.</p>
       )}
-
-      <h4>Habilidades</h4>
-      {review.skills?.priority ? (
-        <p>
-          Prioridade de nível máximo: <strong>{review.skills.priority.replaceAll(">", " › ")}</strong>,{" "}
-          {SKILL_TEXT[review.skills.label]}
-          {review.skills.share != null ? ` (${percent(review.skills.share)} dos jogadores)` : ""}
-          {review.skills.label !== "MOST_COMMON" && review.skills.mostCommon?.[0]
-            ? `. A mais comum é ${review.skills.mostCommon[0].priority.replaceAll(">", " › ")} (${percent(review.skills.mostCommon[0].share)})`
-            : ""}
-          .
+      {review.skills?.priority && review.skills.label !== "MOST_COMMON" && review.skills.mostCommon?.[0] ? (
+        <p className="review__note">
+          Habilidades: a ordem mais comum é {review.skills.mostCommon[0].priority.replaceAll(">", " › ")} ({percent(review.skills.mostCommon[0].share)}).
         </p>
-      ) : (
-        <p className="muted">A partida acabou antes de uma habilidade chegar ao nível máximo.</p>
-      )}
+      ) : null}
 
-      <h4>Fase de rotas</h4>
+      <h4>Fase de rotas{opponent ? ` contra ${championName(opponent)}` : ""}</h4>
       {review.lane && review.lane.minutes.length && opponent ? (
         <table className="review-lane">
-          <caption className="sr-only">Você contra {championName(opponent)} aos 10 e 15 minutos</caption>
+          <caption className="sr-only">Diferença para {championName(opponent)} aos 10 e 15 minutos (seu valor entre parênteses)</caption>
           <thead>
             <tr>
               <th scope="col"><abbr title="Minuto">Min.</abbr></th>
@@ -250,11 +265,7 @@ export function MatchReviewPanel({
                   const diff = minute.own[field] - minute.opponent[field];
                   return (
                     <td key={field} className={diff > 0 ? "review-lane--ahead" : diff < 0 ? "review-lane--behind" : undefined}>
-                      {minute.own[field].toLocaleString("pt-BR")}{" "}
-                      <small>
-                        ({diff > 0 ? "+" : ""}
-                        {diff.toLocaleString("pt-BR")} vs {championName(opponent)})
-                      </small>
+                      <strong>{signed(diff)}</strong> <small>({minute.own[field].toLocaleString("pt-BR")})</small>
                     </td>
                   );
                 })}
@@ -274,15 +285,18 @@ export function MatchReviewPanel({
       {review.winProbability ? (
         <>
           <WinChart review={review} />
-          {review.winProbability.keyMoments.length ? (
-            <ol className="review-moments">
-              {review.winProbability.keyMoments.map((moment) => (
-                <li key={moment.minute}>
-                  <strong>{moment.minute} min</strong>: {moment.delta > 0 ? "+" : "−"}
-                  {Math.abs(Math.round(moment.delta * 100))} pontos percentuais ({momentText(review, moment)}).
-                </li>
-              ))}
-            </ol>
+          {moments.length ? (
+            <details className="review-details">
+              <summary>O que mudou a chance ({count(moments.length, "momento", "momentos")})</summary>
+              <ol className="review-moments">
+                {moments.map((moment) => (
+                  <li key={moment.minute}>
+                    <strong>{moment.minute} min</strong>: {moment.delta > 0 ? "+" : "−"}
+                    {Math.abs(Math.round(moment.delta * 100))} pontos percentuais ({momentText(review, moment)}).
+                  </li>
+                ))}
+              </ol>
+            </details>
           ) : (
             <p className="muted">Nenhuma virada grande de um minuto para o outro.</p>
           )}
@@ -294,6 +308,24 @@ export function MatchReviewPanel({
             : "O gráfico de chance de vitória não está disponível neste ambiente."}
         </p>
       )}
+
+      <details className="how-to-read review-how">
+        <summary>Como ler esta revisão</summary>
+        <p>
+          {review.referenceVersion
+            ? review.referenceInherited
+              ? `Referência do 16.19 Solo/Duo; esta partida é do ${review.patch} (${queueLabel(review.queue)}).`
+              : "Referência do 16.19 Solo/Duo."
+            : "A referência ainda não está disponível neste ambiente."}{" "}
+          Comum não quer dizer certo: mostra o que jogadores parecidos costumam fazer.
+        </p>
+        {review.winProbability ? (
+          <p>
+            A chance de vitória é estimada a partir do ouro, XP, abates e objetivos de partidas parecidas do 16.19. Mostra
+            quando a chance mudou, não o porquê.
+          </p>
+        ) : null}
+      </details>
     </section>
   );
 }

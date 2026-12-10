@@ -64,17 +64,24 @@ describe("revisão da partida", () => {
 
     await screen.findByText(/compras analisadas/);
     const section = screen.getByRole("region", { name: "Revisão da partida" });
+    // Resumo em cartões (10/12/2026): o essencial à vista, o resto recolhido.
+    const kpis = within(within(section).getByRole("list", { name: "Resumo da partida" })).getAllByRole("listitem");
+    expect(kpis[0]).toHaveTextContent("Compras comuns1 de 22 compras analisadas de 3");
+    expect(kpis[1]).toHaveTextContent("Rota aos 10 min+300de ouro vs Darius");
+    expect(kpis[2]).toHaveTextContent("HabilidadesE › Q › Wuma alternativa frequente (22%)");
+    expect(kpis[3]).toHaveTextContent("Maior virada2 min−19 pontos na chance de vitória");
+    expect(section).toHaveTextContent("Habilidades: a ordem mais comum é Q › E › W (70%).");
+    const purchases = section.querySelectorAll(".review-purchase");
+    expect(purchases[0]).toHaveTextContent("Comum");
+    expect(purchases[0]).toHaveTextContent("52% de 310 jogadores · 1ª mais comum");
+    expect(purchases[1]).toHaveTextContent("Incomum");
+    expect(purchases[2]).toHaveTextContent("Fora da análise");
+    expect(within(section).getByRole("table")).toHaveTextContent("+300 (3.500)");
+    // Momentos e metodologia ficam recolhidos, mas presentes.
+    expect(section).toHaveTextContent("O que mudou a chance (1 momento)");
+    expect(section).toHaveTextContent("2 min: −19 pontos percentuais (você morreu, 2 abates do adversário, dragão do adversário).");
     expect(section).toHaveTextContent("Referência do 16.19 Solo/Duo; esta partida é do 16.20");
     expect(section).toHaveTextContent("Comum não quer dizer certo");
-    expect(section).toHaveTextContent("2 compras analisadas de 3: 1 comum, 0 alternativas, 1 incomum.");
-    const rows = within(section).getAllByRole("listitem").slice(0, 3);
-    expect(rows[0]).toHaveTextContent("Comum");
-    expect(rows[0]).toHaveTextContent("Escolhida por 52% de 310 jogadores nesta etapa (1ª mais comum).");
-    expect(rows[1]).toHaveTextContent("Incomum");
-    expect(rows[2]).toHaveTextContent("Fora da análise");
-    expect(section).toHaveTextContent("E › Q › W, uma alternativa frequente (22% dos jogadores). A mais comum é Q › E › W (70%)");
-    expect(within(section).getByRole("table")).toHaveTextContent("+300 vs Darius");
-    expect(section).toHaveTextContent("2 min: −19 pontos percentuais (você morreu, 2 abates do adversário, dragão do adversário).");
     expect(screen.getByRole("img", { name: /no fim, 45%/ })).toBeInTheDocument();
   });
 

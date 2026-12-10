@@ -107,9 +107,11 @@ describe("describeBudgetShort (lista)", () => {
 
 describe("motivos em português", () => {
   it("traduz os motivos de contexto do contrato", () => {
-    expect(reasonText("MISSING_CATALOG")).toMatch(/Catálogo/);
-    expect(reasonText("OUT_OF_SCOPE")).toMatch(/recorte/);
-    expect(reasonText("INVENTORY_UNCERTAIN")).toMatch(/incerto/);
+    // Linguagem simples (10/12/2026): o que falta, sem jargão de "recorte".
+    expect(reasonText("MISSING_CATALOG")).toMatch(/catálogo de itens/);
+    expect(reasonText("OUT_OF_SCOPE")).toMatch(/o modelo cobre hoje/);
+    expect(reasonText("INVENTORY_UNCERTAIN")).toMatch(/reconstruir com segurança/);
+    expect(reasonText("INHERITED_RULES_SUSPENDED")).toMatch(/análise fica pausada/);
   });
 
   it("TARGET_NOT_ELIGIBLE é neutro: não revela nada sobre o item nem sobre a compra", () => {

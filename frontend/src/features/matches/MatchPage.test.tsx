@@ -98,7 +98,7 @@ describe("tela da partida", () => {
     expect(screen.getAllByRole("link", { name: /^Perfil de / })).toHaveLength(1);
     expect(screen.getByText(/Riot ID como estava na partida/)).toBeInTheDocument();
 
-    expect(await screen.findByText("A decisão de compra desta partida não pode ser analisada.")).toBeInTheDocument();
+    expect(await screen.findByText("Esta compra ainda não pode ser analisada pelo modelo")).toBeInTheDocument();
     const officialBuilds = await screen.findAllByRole("group", { name: "Inventário final oficial" });
     expect(officialBuilds).toHaveLength(2);
     // Inventário oficial vazio com amuleto: seis slots vazios marcados e o amuleto ao lado.
