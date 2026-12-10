@@ -87,9 +87,19 @@ def _row(status: str, selected: int | None, skipped: bool = False, graded: bool 
 
 def test_verdict_only_after_answering_and_only_for_graded_attempts() -> None:
     assert _verdict(_row("OPEN", None)) is None
-    assert _verdict(_row("ANSWERED", 2)) == {"grade": "WEAK", "bestItemId": 1}
-    assert _verdict(_row("REVEALED", 1)) == {"grade": "BEST", "bestItemId": 1}
-    assert _verdict(_row("ANSWERED", None, skipped=True)) == {"grade": "SKIPPED", "bestItemId": 1}
+    assert _verdict(_row("ANSWERED", 2)) == {"grade": "WEAK", "bestItemId": 1, "repeat": False}
+    assert _verdict(_row("REVEALED", 1)) == {"grade": "BEST", "bestItemId": 1, "repeat": False}
+    assert _verdict(_row("ANSWERED", None, skipped=True)) == {
+        "grade": "SKIPPED",
+        "bestItemId": 1,
+        "repeat": False,
+    }
+    # Repetição de uma decisão já respondida (10/12/2026): sem XP novo.
+    assert _verdict(_row("ANSWERED", 1), repeat=True) == {
+        "grade": "BEST",
+        "bestItemId": 1,
+        "repeat": True,
+    }
     assert _verdict(_row("ANSWERED", 1, graded=False)) is None  # study_v1
 
 

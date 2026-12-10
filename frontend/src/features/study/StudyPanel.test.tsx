@@ -565,10 +565,9 @@ describe("StudyPanel (CC-304/305): escolha antes da revelação", () => {
 
     it("refazer uma decisão já respondida não promete XP: o veredito diz que é treino", async () => {
       mock.on("POST", /^\/api\/v1\/learning-attempts$/, () => json(201, attempt()));
-      mock.on("POST", /\/answer$/, () => {
-        const repeated = graded(3075, "BEST");
-        return json(200, { ...repeated, verdict: { ...repeated.verdict, repeat: true } });
-      });
+      mock.on("POST", /\/answer$/, () =>
+        json(200, { ...graded(3075, "BEST"), verdict: { grade: "BEST", bestItemId: 3075, repeat: true } }),
+      );
       render(<StudyPanel decisionId={DECISION} />);
       fireEvent.click(screen.getByRole("button", { name: "Sobrevivência" }));
       fireEvent.click(await screen.findByLabelText("Thornmail"));
