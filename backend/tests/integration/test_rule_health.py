@@ -187,6 +187,75 @@ async def test_compute_health_replays_persisted_events_with_marker_parameters(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("_demo_match", ["DEMO-0001"], indirect=True)
+async def test_health_counts_queue_outside_solo_and_flex_only_in_the_patch_total(
+    app_client, session_factory, tmp_path, _demo_match
+):
+    """Partida de fila fora de 420/440 (ex.: 710, vinda do histórico `type=ranked`) entra na saúde
+    geral do patch e não ganha linha própria: a linha da fila 710 violava `health_queue` e fazia
+    toda preparação do patch falhar (RETRY_LIMIT_EXCEEDED)."""
+    await _decisions(app_client, session_factory, tmp_path, _demo_match)
+    provenance = [
+        {
+            "ruleId": "R4s",
+            "ruleVersion": 1,
+            "application": "INHERITED",
+            "appliedFromPatch": "16.19",
+            "systemItemIds": [7654321],
+        }
+    ]
+    async with session_factory.begin() as session:
+        marker = await session.get(
+            MatchReconstructionModel, (_demo_match, RECONSTRUCTION_ALGORITHM_VERSION)
+        )
+        assert marker is not None
+        marker.rules_provenance = provenance
+        repo = SqlAlchemyTimelineRepository(session)
+        events = await repo.list_events(_demo_match)
+        await repo.add_event(
+            TimelineEvent(
+                match_id=_demo_match,
+                source_index=max(event.source_index for event in events) + 1,
+                timestamp_ms=55000,
+                type="ITEM_DESTROYED",
+                payload={"participantId": 1, "itemId": 7654321},
+            )
+        )
+        match = await session.get(MatchModel, _demo_match)
+        assert match is not None
+        match.queue = 710
+    try:
+        reports = await compute_health(
+            session_factory,
+            EmpiricalRules(system_item_ids=frozenset({9876543})),
+            "DEMO-1",
+        )
+        assert {report["queue"] for report in reports} == {None, 420, 440}
+        total = next(report for report in reports if report["queue"] is None)
+        assert (total["cleanParticipants"], total["contributingMatches"]) == (2, 1)
+        assert all(r["contributingMatches"] == 0 for r in reports if r["queue"] is not None)
+        async with session_factory() as session:
+            stored = set(
+                (
+                    await session.scalars(
+                        select(PatchRuleHealthModel.queue).where(
+                            PatchRuleHealthModel.game_patch == "DEMO-1"
+                        )
+                    )
+                ).all()
+            )
+        assert stored == {None, 420, 440}
+    finally:
+        async with session_factory.begin() as session:
+            match = await session.get(MatchModel, _demo_match)
+            assert match is not None
+            match.queue = 420
+            await session.execute(
+                delete(PatchRuleHealthModel).where(PatchRuleHealthModel.game_patch == "DEMO-1")
+            )
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("_demo_match", ["DEMO-0002"], indirect=True)
 async def test_purging_last_accept_contributor_invalidates_current_sample(
     app_client, session_factory, tmp_path, _demo_match

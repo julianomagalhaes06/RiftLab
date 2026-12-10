@@ -39,6 +39,11 @@ from riftlab.timeline.empirical_rules import EmpiricalRules, apply_role_prepasse
 from riftlab.timeline.models import MatchReconstructionModel
 from riftlab.timeline.repository import SqlAlchemyTimelineRepository
 
+# Saúde por fila só existe para Solo/Duo e Flex (restrição `health_queue`). Partida de outra
+# fila (ex.: 710, que a Riot inclui no histórico `type=ranked`) conta só na saúde geral do patch;
+# antes, a linha da fila 710 violava a restrição e derrubava toda preparação do patch.
+MEASURED_QUEUES: tuple[int, ...] = (420, 440)
+
 
 class PatchRuleHealthModel(UuidPkMixin, Base):
     __tablename__ = "patch_rule_health"
@@ -455,9 +460,9 @@ async def _aggregate(session: AsyncSession, patch: str) -> list[dict[str, Any]]:
     for row in rows:
         assert row.application and row.source_patch and row.rules_fingerprint
         key = (row.application, row.source_patch, row.rules_fingerprint)
-        for queue in (None, 420, 440):
+        for queue in (None, *MEASURED_QUEUES):
             groups[(*key, queue)]
-        for queue in (None, row.queue):
+        for queue in (None, row.queue) if row.queue in MEASURED_QUEUES else (None,):
             group = groups[(*key, queue)]
             group[0] += row.clean_participants
             group[1] += row.failures
