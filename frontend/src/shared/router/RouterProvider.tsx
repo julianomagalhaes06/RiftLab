@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { RouterContext, type Router } from "./context";
-import { IN_APP_STATE } from "./intent";
+import { IN_APP_STATE, entryOrigin } from "./intent";
 import { parseRoute, routeToPath, type Route } from "./routes";
 
 interface LocationState {
@@ -37,7 +37,7 @@ export function RouterProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const navigate = useCallback((to: string | Route, options?: { replace?: boolean }) => {
+  const navigate = useCallback((to: string | Route, options?: { replace?: boolean; from?: string }) => {
     const target = typeof to === "string" ? to : routeToPath(to);
     const url = new URL(target, window.location.origin);
     if (url.origin !== window.location.origin) {
@@ -45,11 +45,15 @@ export function RouterProvider({ children }: { children: ReactNode }) {
     }
     const next = `${url.pathname}${url.search}`;
     const current = `${window.location.pathname}${window.location.search}`;
-    // A marca diz que a entrada veio de dentro do app (CC-1218, `intent.ts`).
-    if (options?.replace || next === current) {
-      window.history.replaceState(IN_APP_STATE, "", next);
+    // A marca diz que a entrada veio de dentro do app (CC-1218, `intent.ts`). A origem (`from`)
+    // vai junto; substituir a entrada (ex.: trocar de aba) mantém a origem que ela já tinha.
+    const replacing = Boolean(options?.replace) || next === current;
+    const from = options?.from ?? (replacing ? entryOrigin() ?? undefined : undefined);
+    const state = from ? { ...IN_APP_STATE, from } : IN_APP_STATE;
+    if (replacing) {
+      window.history.replaceState(state, "", next);
     } else {
-      window.history.pushState(IN_APP_STATE, "", next);
+      window.history.pushState(state, "", next);
     }
     setLocation({ pathname: url.pathname, search: url.search });
   }, []);

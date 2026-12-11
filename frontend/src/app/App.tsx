@@ -3,7 +3,6 @@ import "../design/arena.css";
 import { useEffect, useRef, type ReactNode } from "react";
 import { DecisionDetailPage } from "../features/matches/DecisionDetailPage";
 import { HistoryPage } from "../features/history/HistoryPage";
-import { DecisionLibraryPage } from "../features/study/DecisionLibraryPage";
 import { MyEvolutionPage } from "../features/study/MyEvolutionPage";
 import { JournalPage } from "../features/journal/JournalPage";
 import { BackstagePage } from "../features/backstage/BackstagePage";
@@ -49,7 +48,7 @@ const TITLES: Record<Route["name"], string> = {
   champions: "Campeões — RiftLab",
   account: "Minha conta — RiftLab",
   history: "Histórico — RiftLab",
-  decisionLibrary: "Biblioteca de decisões — RiftLab",
+  decisionLibrary: "Diário — RiftLab",
   myEvolution: "Minha evolução — RiftLab",
   journal: "Diário — RiftLab",
   backstage: "Bastidores — RiftLab",
@@ -76,6 +75,13 @@ const ACCOUNT_AREAS: ReadonlySet<Route["name"]> = new Set([
   "backstage",
 ]);
 
+/** Endereço antigo que mudou de lugar: troca a entrada (voltar não cai num laço). */
+function RedirectTo({ to }: { to: string }) {
+  const { navigate } = useRouter();
+  useEffect(() => navigate(to, { replace: true }), [navigate, to]);
+  return null;
+}
+
 function renderPage(route: Route): ReactNode {
   switch (route.name) {
     case "home":
@@ -96,7 +102,8 @@ function renderPage(route: Route): ReactNode {
     case "history":
       return <HistoryPage />;
     case "decisionLibrary":
-      return <DecisionLibraryPage />;
+      // A Biblioteca de decisões virou o Diário (10/12/2026): ele lista toda decisão estudada.
+      return <RedirectTo to="/diario" />;
     case "myEvolution":
       return <MyEvolutionPage />;
     case "journal":

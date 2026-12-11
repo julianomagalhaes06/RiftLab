@@ -42,6 +42,29 @@ const timeline = {
 };
 
 describe("tela da partida", () => {
+  it("o Voltar leva para a área de onde a pessoa veio e não se perde ao trocar de aba", async () => {
+    const api = createMockApi();
+    api.on("GET", /^\/api\/v1\/matches\/BR1_1$/, () => json(200, { ...matchDetail(), matchId: "BR1_1", participants, localParticipantId: 2 }));
+    api.on("GET", /^\/api\/v1\/matches\/BR1_1\/timeline$/, () => json(200, timeline));
+    api.on("GET", /^\/api\/v1\/matches\/BR1_1\/decisions$/, () => json(200, { items: [], nextCursor: null }));
+    vi.stubGlobal("fetch", api.fetch);
+
+    // Aberta pelo Painel: "Voltar ao Painel", inclusive depois de trocar de aba (a entrada é substituída).
+    window.history.replaceState({ riftlab: true, from: "painel" }, "", "/historico/BR1_1?participant=2");
+    const { unmount } = render(<App />);
+    const back = await screen.findByRole("link", { name: "Voltar ao Painel" });
+    expect(back).toHaveAttribute("href", "/painel");
+    fireEvent.click(await screen.findByRole("tab", { name: "Placar" }));
+    expect(screen.getByRole("link", { name: "Voltar ao Painel" })).toBeInTheDocument();
+    expect(window.history.state).toMatchObject({ from: "painel" });
+    unmount();
+
+    // Sem origem (link colado, Histórico): volta ao Histórico.
+    window.history.replaceState(null, "", "/historico/BR1_1?participant=2");
+    render(<App />);
+    expect(await screen.findByRole("link", { name: "Voltar ao Histórico" })).toHaveAttribute("href", "/historico");
+  });
+
   it("mostra resultado, placar, compras por visita à loja, habilidades e ouro", async () => {
     window.history.replaceState(null, "", "/historico/BR1_1");
     const api = createMockApi();

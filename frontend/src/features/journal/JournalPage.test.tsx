@@ -122,6 +122,17 @@ describe("Diário: entradas", () => {
     ]);
   });
 
+  it("o endereço antigo da Biblioteca leva ao Diário, que mostra também decisões sem texto", async () => {
+    const api = at("/estudo/biblioteca");
+    api.on("GET", /^\/api\/v1\/journal$/, () => json(200, page([entry({ rationale: null, reflection: null, reflectedAt: null })])));
+    render(<App />);
+    const card = await screen.findByRole("article", { name: "Mordekaiser aos 14:12" });
+    expect(window.location.pathname).toBe("/diario");
+    expect(within(card).getByText(/Sua escolha/)).toBeInTheDocument();
+    expect(within(card).queryByText(/Antes · seu porquê/i)).not.toBeInTheDocument();
+    expect(within(card).queryByText(/Depois · sua reflexão/i)).not.toBeInTheDocument();
+  });
+
   it("apagar pede confirmação, foca o cancelar e diz que o XP fica", async () => {
     const api = at("/diario");
     let erased = false;

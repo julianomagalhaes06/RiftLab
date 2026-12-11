@@ -207,7 +207,9 @@ async def dashboard(
                 champion=assets.get((m.patch, p.champion_id)),
             ),
         )
-        for m, p in rows[:5]
+        # Todas as partidas do recorte escolhido (10, 20, 50 ou 100): a tela mostra as primeiras
+        # e abre as demais; antes vinham só 5 e trocar o recorte não mudava a lista.
+        for m, p in rows
     ]
     counts = Counter(p.champion_id for _, p in rows)
     champions = [

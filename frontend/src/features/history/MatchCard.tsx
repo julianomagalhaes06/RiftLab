@@ -246,6 +246,7 @@ export function MatchCard({ match, now, highlights = [] }: { match: MatchSummary
         <div className="match-card__actions">
           <Link
             to={{ name: "historyMatch", matchId: match.matchId, participantId: local?.participantId ?? null }}
+            from="historico"
             className="match-card__open"
             aria-label={`Contexto da partida ${match.matchId}`}
             title={match.matchId}

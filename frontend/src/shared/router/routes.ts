@@ -19,7 +19,7 @@
  *     ?antes=Nome%23TAG                  Riot ID que o jogador tinha na partida
  *   /jogador/:nome-:tag/ao-vivo          partida ao vivo do jogador (CC-1211)
  *   /conta                              conta local e vínculo da conta Riot (Sprint 2, #12)
- *   /estudo/biblioteca                   biblioteca de decisões (tentativas de qualquer partida)
+ *   /estudo/biblioteca                   endereço antigo da biblioteca: redireciona ao Diário
  *   /estudo/evolucao                     minha evolução (tentativas e reflexões por semana)
  *   /diario?aba=revisitar|padroes        diário de reflexões (entradas, revisitas e padrões)
  *   /prototipo                           protótipo ilustrativo do CC-102 (dados fictícios)

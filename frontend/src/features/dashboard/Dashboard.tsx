@@ -41,6 +41,8 @@ function EyeIcon() {
   );
 }
 
+const RECENT_VISIBLE = 10;
+
 function RecentRow({ match, queue }: { match: DashboardData["recentMatches"][number]; queue: number }) {
   const p = match.participant;
   const score = [p.kills, p.deaths, p.assists].map((v) => v ?? "—").join(" / ");
@@ -71,6 +73,7 @@ function RecentRow({ match, queue }: { match: DashboardData["recentMatches"][num
       </span>
       <Link
         to={{ name: "historyMatch", matchId: match.matchId, participantId: p.participantId }}
+        from="painel"
         className="panel-match__action"
         aria-label={`Contexto da partida ${match.matchId}`}
       ><EyeIcon /><span>Contexto</span></Link>
@@ -84,6 +87,13 @@ export function Dashboard() {
   useDemoNotice(origin === "DEMO");
   const [windowSize, setWindowSize] = useState(20);
   const [queue, setQueue] = useState<DashboardQueueParam | "AUTO">("AUTO");
+  // Lista do recorte: as 10 mais recentes à vista e as demais num toque; trocar o recorte recolhe.
+  const [showAllRecent, setShowAllRecent] = useState(false);
+  const [recentKey, setRecentKey] = useState(`${windowSize}:${queue}`);
+  if (recentKey !== `${windowSize}:${queue}`) {
+    setRecentKey(`${windowSize}:${queue}`);
+    setShowAllRecent(false);
+  }
   const [retry, setRetry] = useState(0);
   const key = `${origin}:${windowSize}:${queue}:${retry}`;
   const [result, setResult] = useState<{ key: string; data: DashboardData } | null>(null);
@@ -185,7 +195,7 @@ export function Dashboard() {
                   </p> : null}
                 </div>
                 <p className="panel-metrics__study-links">
-                  <Link to="/estudo/biblioteca" className="arrow-link">Biblioteca de decisões</Link>
+                  <Link to="/diario" className="arrow-link">Diário de decisões</Link>
                   <Link to="/estudo/evolucao" className="arrow-link">Minha evolução</Link>
                 </p>
               </>}
@@ -195,9 +205,14 @@ export function Dashboard() {
             <section className="panel-recent" aria-labelledby="own-recent-heading">
               <div className="section-head"><h3 id="own-recent-heading">Partidas recentes</h3></div>
               <div className="surface">
-                <ul className="row-list">{ready.recentMatches.map((match) => <RecentRow key={match.matchId} match={match} queue={ready.queue} />)}</ul>
+                <ul className="row-list">{(showAllRecent ? ready.recentMatches : ready.recentMatches.slice(0, RECENT_VISIBLE)).map((match) => <RecentRow key={match.matchId} match={match} queue={ready.queue} />)}</ul>
+                {ready.recentMatches.length > RECENT_VISIBLE ? (
+                  <button type="button" className="panel-recent__more" aria-expanded={showAllRecent} onClick={() => setShowAllRecent((open) => !open)}>
+                    {showAllRecent ? "Mostrar só as 10 mais recentes" : `Mostrar todas as ${ready.recentMatches.length} partidas do recorte`}
+                  </button>
+                ) : null}
                 <div className="panel-recent__foot">
-                  <span>Mostrando as {ready.recentMatches.length} mais recentes de {count(ready.sampledMatches, "partida", "partidas")} do recorte</span>
+                  <span>{count(ready.sampledMatches, "partida", "partidas")} no recorte{ready.totalMatches > ready.sampledMatches ? `, de ${ready.totalMatches} na fila` : ""}</span>
                   <Link to="/historico" className="arrow-link">{ready.totalMatches === 1 ? "Ver a partida no Histórico" : `Ver as ${ready.totalMatches} partidas no Histórico`}</Link>
                 </div>
               </div>

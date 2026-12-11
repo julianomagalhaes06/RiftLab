@@ -4,6 +4,7 @@ import { isAbortError, isApiError } from "../../shared/api/errors";
 import { useAbortScope } from "../../shared/hooks/useAbortScope";
 import { usePolling } from "../../shared/hooks/usePolling";
 import { Link } from "../../shared/router/Link";
+import { entryOrigin } from "../../shared/router/intent";
 import { useRouter } from "../../shared/router/context";
 import { useAuth } from "../auth/authContext";
 import { ErrorNotice } from "../../shared/ui/ErrorNotice";
@@ -51,6 +52,12 @@ function useMatchTimeline(matchId: string, readyKey: string) {
 
 /** Quantas compras o modelo analisa nesta partida e, quando não analisa, por quê, em linguagem
  * simples. Mesmo cartão dos avisos (`.notice`): não é erro, é o limite atual do modelo. */
+const BACK_TO: Readonly<Record<string, { to: string; label: string }>> = {
+  historico: { to: "/historico", label: "Voltar ao Histórico" },
+  painel: { to: "/painel", label: "Voltar ao Painel" },
+  campeoes: { to: "/campeoes", label: "Voltar a Campeões" },
+};
+
 function DecisionsSummary({ decisions }: { decisions: DecisionSummary[] }) {
   const summary = summarizeDecisions(decisions);
   if (!summary.total) return null;
@@ -207,6 +214,8 @@ export function MatchPage({
 }) {
   const { hasAccount } = useAuth();
   const { href, navigate } = useRouter();
+  // Volta para onde a pessoa estava: Painel, Campeões ou (padrão) Histórico.
+  const back = BACK_TO[entryOrigin() ?? "historico"] ?? BACK_TO.historico;
   const newController = useAbortScope();
   const [preparing, setPreparing] = useState(false);
   useDemoNotice(isDemoMatchId(matchId));
@@ -266,7 +275,7 @@ export function MatchPage({
 
   return (
     <section className="area-page match-page" aria-labelledby="match-heading">
-      {fromHistory ? <Link to="/historico" className="match-back">Voltar ao Histórico</Link> : null}
+      {fromHistory ? <Link to={back.to} className="match-back">{back.label}</Link> : null}
       {match === null ? <h2 id="match-heading">Partida {matchId}</h2> : null}
 
       {match === null && polling.phase === "polling" ? (

@@ -55,7 +55,7 @@ export function JournalPage({ tab }: { tab: JournalTab }) {
         <p className="page-head__context">Modo estudo</p>
         <h2>Diário</h2>
         <p className="page-head__lead">
-          O seu porquê e as reflexões de cada desafio, guardados na sua conta. O texto original fica como você escreveu;
+          Cada decisão que você estudou, com o seu porquê e as reflexões, guardados na sua conta. O texto original fica como você escreveu;
           acrescente notas e revisite para ver como o seu pensamento mudou.
         </p>
       </header>

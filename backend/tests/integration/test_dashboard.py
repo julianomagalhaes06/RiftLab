@@ -84,6 +84,8 @@ async def test_own_matches_only_ordered_by_end_and_unknown_scores(
         assert result.win_samples == result.kda_samples == 2
         assert result.wins == 2 and result.win_rate == 1 and result.kda == 10
         assert [m.match_id for m in result.recent_matches] == [ids[0], ids[4], ids[3]]
+        # A lista traz todas as partidas do recorte, não um teto fixo de 5.
+        assert len(result.recent_matches) == result.sampled_matches
         assert result.distinct_champions == 1
         app = create_app(settings)
         app.state.settings = settings

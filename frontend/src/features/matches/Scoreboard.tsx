@@ -4,6 +4,7 @@ import { useGameAssets, type GameAsset, type GameAssets } from "../../shared/ui/
 import { isRealMatchId, routeToPath } from "../../shared/router/routes";
 import { useItemName } from "../../shared/hooks/useItemName";
 import { Link } from "../../shared/router/Link";
+import { entryOrigin } from "../../shared/router/intent";
 import { ItemIcon } from "../../shared/ui/ItemIcon";
 import { ChampionAvatar } from "../history/ChampionAvatar";
 import { decimal, percent, roleShort } from "../history/presentation";
@@ -151,6 +152,7 @@ function Row({
             Revisão e Compras passam a mostrar o escolhido. */}
         <Link
           to={`${routeToPath({ name: fromHistory ? "historyMatch" : "match", matchId: match.matchId, participantId: participant.participantId })}${stayOnScoreboard ? "&aba=placar" : ""}`}
+          from={entryOrigin() ?? undefined}
           className="scoreboard__link"
           aria-label={`Participante ${participant.participantId} — ${championName(participant)}`}
           aria-current={selected ? "true" : undefined}

@@ -144,6 +144,13 @@ def themes_for(
     return themes
 
 
+def _listed(row: LearningAttemptModel) -> bool:
+    """Entrada do diário (10/12/2026): toda decisão estudada (respondida ou revelada) que a pessoa
+    não apagou, com ou sem texto. Antes só as com porquê ou reflexão; as demais ficavam numa
+    "biblioteca" à parte, sem campeão, momento nem nota."""
+    return row.journal_erased_at is None
+
+
 def _written(row: LearningAttemptModel) -> bool:
     return row.journal_erased_at is None and bool(
         (row.reflection or "").strip() or (row.rationale or "").strip()
@@ -347,7 +354,7 @@ def _facets(rows: list[_Row], champions: dict[int, dict[str, Any]]) -> dict[str,
 async def _journal_rows(
     session: AsyncSession, owner: uuid.UUID | None, configs: Path | None
 ) -> tuple[list[_Row], dict[int, dict[str, Any]]]:
-    rows = [r for r in await _load_rows(session, owner, configs) if _written(r.attempt)]
+    rows = [r for r in await _load_rows(session, owner, configs) if _listed(r.attempt)]
     ids = {r.champion_id for r in rows if r.champion_id is not None}
     ids |= {e for r in rows for e in _enemy_ids(r)}
     return rows, await _champions(session, ids)
@@ -402,7 +409,7 @@ async def _entry_for_update(
     session: AsyncSession, owner: uuid.UUID | None, attempt_id: uuid.UUID, configs: Path | None
 ) -> _Row:
     rows = await _load_rows(session, owner, configs, attempt_id=attempt_id, lock=True)
-    if not rows or not _written(rows[0].attempt):
+    if not rows or not _listed(rows[0].attempt):
         raise NotFoundError(f"entrada {attempt_id} não está no diário")
     return rows[0]
 
@@ -416,7 +423,7 @@ async def get_entry(
 ) -> dict[str, Any]:
     async with session_factory() as session:
         rows = await _load_rows(session, owner, configs, attempt_id=attempt_id)
-        if not rows or not _written(rows[0].attempt):
+        if not rows or not _listed(rows[0].attempt):
             raise NotFoundError(f"entrada {attempt_id} não está no diário")
         row = rows[0]
         ids = {row.champion_id} if row.champion_id is not None else set()
@@ -512,7 +519,7 @@ async def erase_all(
             .scalars()
             .all()
         )
-        erased = [a for a in attempts if _written(a)]
+        erased = [a for a in attempts if a.status != "OPEN"]
         for attempt in erased:
             _erase(attempt)
         if erased:

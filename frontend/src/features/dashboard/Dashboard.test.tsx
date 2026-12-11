@@ -28,12 +28,29 @@ describe("Painel da conta própria", () => {
     expect(screen.getByRole("link", { name: "Contexto da partida BR1_3090001" })).toHaveAttribute("href", "/historico/BR1_3090001?participant=4");
     // CC-1203: faixa secundária e campeões em foco como no protótipo.
     expect(screen.getByText(/de 12 tentativas, 3 com reflexão/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Biblioteca de decisões" })).toHaveAttribute("href", "/estudo/biblioteca");
+    expect(screen.getByRole("link", { name: "Diário de decisões" })).toHaveAttribute("href", "/diario");
     expect(screen.getByRole("link", { name: "Minha evolução" })).toHaveAttribute("href", "/estudo/evolucao");
     expect(screen.getByRole("link", { name: "Ver guia de Campeão #51" })).toHaveAttribute("href", "/campeoes?champion=51");
     expect(screen.getByRole("link", { name: "Ver as 8 partidas no Histórico" })).toHaveAttribute("href", "/historico");
     expect(screen.getByText("Painel · últimas 8 partidas · Solo/Duo · conta própria")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Partidas importadas recentes" })).not.toBeInTheDocument();
+  });
+
+  it("a lista de partidas acompanha o recorte: 10 à vista e as demais num toque", async () => {
+    const api = setup();
+    const base = dashboard().recentMatches[0];
+    const many = Array.from({ length: 12 }, (_, i) => ({ ...base, matchId: `BR1_30900${String(i).padStart(2, "0")}` }));
+    api.on("GET", /^\/api\/v1\/dashboard$/, ({ search }) =>
+      json(200, dashboard({ window: Number(search.get("window")), sampledMatches: 12, totalMatches: 30, recentMatches: many })),
+    );
+    render(<App />);
+    const recent = await screen.findByRole("region", { name: "Partidas recentes" });
+    expect(within(recent).getAllByRole("link", { name: /^Contexto da partida/ })).toHaveLength(10);
+    expect(recent).toHaveTextContent("12 partidas no recorte, de 30 na fila");
+    fireEvent.click(within(recent).getByRole("button", { name: "Mostrar todas as 12 partidas do recorte" }));
+    expect(within(recent).getAllByRole("link", { name: /^Contexto da partida/ })).toHaveLength(12);
+    fireEvent.change(screen.getByRole("combobox", { name: "Partidas" }), { target: { value: "50" } });
+    await waitFor(() => expect(api.callsTo("GET", /\/dashboard$/).at(-1)?.search.get("window")).toBe("50"));
   });
 
   it("explica a fila automática e pede a fila escolhida no seletor (CC-904)", async () => {

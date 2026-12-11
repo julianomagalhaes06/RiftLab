@@ -5,7 +5,8 @@ export interface Router {
   route: Route;
   /** Caminho + query atuais (ex.: "/matches/DEMO-0008?participant=1"). */
   href: string;
-  navigate(to: string | Route, options?: { replace?: boolean }): void;
+  /** `from`: de qual área a pessoa veio (ex.: "painel"), guardado no histórico da entrada. */
+  navigate(to: string | Route, options?: { replace?: boolean; from?: string }): void;
 }
 
 export const RouterContext = createContext<Router | null>(null);

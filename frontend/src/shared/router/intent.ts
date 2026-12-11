@@ -14,6 +14,13 @@ export function openedInApp(): boolean {
   return typeof state === "object" && state !== null && (state as { riftlab?: unknown }).riftlab === true;
 }
 
+/** De qual área a pessoa chegou a esta entrada (ex.: "painel"), quando o link disse; senão null. */
+export function entryOrigin(): string | null {
+  const state: unknown = window.history.state;
+  const from = typeof state === "object" && state !== null ? (state as { from?: unknown }).from : null;
+  return typeof from === "string" ? from : null;
+}
+
 /** `[confirmado, confirmar]`: confirmar marca a entrada atual, como se tivesse vindo do app. */
 export function useRiotIntent(): [boolean, () => void] {
   const [confirmed, setConfirmed] = useState(openedInApp);

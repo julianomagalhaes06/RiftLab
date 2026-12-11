@@ -54,12 +54,16 @@ async def test_journal_entry_snapshot_notes_and_filters(
     assert empty["items"] == [] and empty["total"] == 0 and empty["entries"] == 0
 
     attempt = await _studied(app_client, decision["decisionId"])
-    # Sem nada escrito (nem porquê, nem reflexão), a tentativa não vira entrada.
-    await _studied(app_client, decision["decisionId"], rationale=None, reflection=None)
+    # Sem nada escrito (nem porquê, nem reflexão), a tentativa também é entrada (10/12/2026): o
+    # diário mostra toda decisão estudada; o texto é opcional.
+    silent = await _studied(app_client, decision["decisionId"], rationale=None, reflection=None)
 
     page = (await app_client.get("/api/v1/journal")).json()
-    assert page["total"] == 1 and page["entries"] == 1
-    entry = page["items"][0]
+    assert page["total"] == 2 and page["entries"] == 2
+    unwritten = next(item for item in page["items"] if item["attemptId"] == silent)
+    assert unwritten["rationale"] is None and unwritten["reflection"] is None
+    assert unwritten["grade"] == "BEST"
+    entry = next(item for item in page["items"] if item["attemptId"] == attempt)
     assert entry["attemptId"] == attempt and entry["decisionId"] == decision["decisionId"]
     assert entry["matchId"] == "DEMO-0008" and entry["objective"] == "BALANCED"
     assert entry["selectedItemId"] == 100010 and entry["selectedName"] == "Item Composto Sintético"
@@ -68,7 +72,7 @@ async def test_journal_entry_snapshot_notes_and_filters(
     assert entry["reflection"] == "Com mais magos, eu iria de resistência mágica"
     assert entry["notes"] == [] and entry["revisit"]["done"] == 0
     assert entry["revisit"]["total"] == 3 and entry["revisit"]["dueAt"] is not None
-    assert {"objectives": [{"value": "BALANCED", "label": "Equilibrado", "count": 1}]}.items() <= {
+    assert {"objectives": [{"value": "BALANCED", "label": "Equilibrado", "count": 2}]}.items() <= {
         "objectives": page["facets"]["objectives"]
     }.items()
 
@@ -91,8 +95,8 @@ async def test_journal_entry_snapshot_notes_and_filters(
 
     assert await total(q="CURA DELES") == 1
     assert await total(q="nada disso") == 0
-    assert await total(grade="BEST") == 1 and await total(grade="WEAK") == 0
-    assert await total(objective="DAMAGE") == 0 and await total(days=7) == 1
+    assert await total(grade="BEST") == 2 and await total(grade="WEAK") == 0
+    assert await total(objective="DAMAGE") == 0 and await total(days=7) == 2
     assert (await app_client.get("/api/v1/journal", params={"theme": "XYZ"})).status_code == 422
 
     # Outra conta não vê nem mexe na entrada.

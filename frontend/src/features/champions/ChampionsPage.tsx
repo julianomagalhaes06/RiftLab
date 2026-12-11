@@ -233,7 +233,7 @@ export function ChampionsPage() {
               </div>
               <div className="champion-situation-actions">
                 <Link className="button champion-situation__play" to={`/decisions/${situation.decisionId}`}>Praticar decisão</Link>
-                <Link className="arrow-link" to={`/historico/${situation.matchId}?participant=${situation.participantId}`}>Abrir contexto</Link>
+                <Link className="arrow-link" to={`/historico/${situation.matchId}?participant=${situation.participantId}`} from="campeoes">Abrir contexto</Link>
               </div>
             </li>)}
           </ul> : <div className="champion-study__empty">

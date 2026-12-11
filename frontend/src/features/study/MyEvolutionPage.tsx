@@ -11,7 +11,7 @@ import { GameIcon } from "../../shared/ui/GameIcon";
 
 const PAGE_SIZE = 50;
 // Teto de segurança: a evolução é sobre tendência recente, não um relatório histórico
-// completo — além disto, pede para abrir a Biblioteca de decisões para ver o resto.
+// completo — além disto, o Diário tem a lista inteira das decisões estudadas.
 const MAX_ATTEMPTS = 500;
 
 function Bars({ buckets }: { buckets: WeekBucket[] }) {
@@ -40,7 +40,7 @@ function Bars({ buckets }: { buckets: WeekBucket[] }) {
   );
 }
 
-/** Minha evolução: a mesma lista da Biblioteca de decisões, agrupada por semana — sem
+/** Minha evolução: as tentativas da conta agrupadas por semana — sem
  * endpoint novo além do de listagem já usado ali. */
 export function MyEvolutionPage() {
   const [progress, setProgress] = useState<LearningProgress | null>(null);
