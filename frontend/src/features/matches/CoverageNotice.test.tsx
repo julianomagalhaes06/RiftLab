@@ -81,6 +81,25 @@ describe("cartão da cobertura de uma compra sem análise", () => {
     expect(note).toHaveTextContent("Detalhe: item desconhecido no catálogo.");
   });
 
+  it("1º item fora da cobertura e com inventário incerto: a mesma trilha do 2º item", () => {
+    // Gragas, 1º item às 8:02: cobertura e o desfazer do amuleto. Antes caía na linha simples.
+    const first = early({
+      decisionId: "d1",
+      mainItemOrdinal: 1,
+      reasons: [
+        { code: "OUT_OF_SCOPE", subReasons: ["ROLE_OUT_OF_SCOPE", "CHAMPION_OUT_OF_SCOPE"] },
+        { code: "INVENTORY_UNCERTAIN", subReasons: ["UNDO_UNCORRELATED"] },
+      ],
+    });
+    expect(earlyItemOnly(first)).toBe(true);
+    expect(coverageChip(first)).toBe("Fora da cobertura");
+    show(first, [summary({ decisionId: "d3", eligible: true, mainItemOrdinal: 3, timestampMs: 1_241_000 })]);
+    const card = screen.getByRole("note", { name: "Hoje o modelo analisa a partir do 3º item" });
+    expect(within(card).getAllByRole("listitem")[0]).toHaveTextContent("1º item: ainda não analisado (esta compra)");
+    expect(card).not.toHaveTextContent(/reconstruir|desfazer/);
+    expect(within(card).getByRole("link", { name: /Analisar o 3º item \(20:41\)/ })).toHaveAttribute("href", "/decisions/d3");
+  });
+
   it("do 3º item em diante, inventário incerto não vira culpa da cobertura", () => {
     // Extração antiga do Gragas: 4º item com inventário incerto ainda listava campeão e rota.
     const late = early({

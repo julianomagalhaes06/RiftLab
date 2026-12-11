@@ -7,13 +7,18 @@ export const EARLY_ITEM_ONLY = new Set(["ROLE_OUT_OF_SCOPE", "CHAMPION_OUT_OF_SC
 
 export type Reason = NonNullable<DecisionState["reasons"]>[number];
 
-/** A compra ficou de fora só por ser o 1º ou o 2º item: o caso da trilha. */
+/**
+ * O 1º ou o 2º item fora da cobertura: o caso da trilha. Outro motivo junto (inventário incerto,
+ * por exemplo) não muda nada, porque a compra ficaria sem análise de qualquer jeito; assim o 1º e
+ * o 2º item têm sempre a mesma tela.
+ */
 export function earlyItemOnly(decision: DecisionState): boolean {
-  const reasons = decision.reasons ?? [];
   const ordinal = decision.mainItemOrdinal;
-  if (reasons.length !== 1 || reasons[0].code !== "OUT_OF_SCOPE") return false;
-  const subs = reasons[0].subReasons ?? [];
-  return typeof ordinal === "number" && ordinal < FIRST_ANALYZED && subs.length > 0 && subs.every((s) => EARLY_ITEM_ONLY.has(s));
+  if (typeof ordinal !== "number" || ordinal >= FIRST_ANALYZED) return false;
+  const scope = (decision.reasons ?? []).filter((r) => r.code === "OUT_OF_SCOPE");
+  if (scope.length !== 1) return false;
+  const subs = scope[0].subReasons ?? [];
+  return subs.length > 0 && subs.every((s) => EARLY_ITEM_ONLY.has(s));
 }
 
 /**
