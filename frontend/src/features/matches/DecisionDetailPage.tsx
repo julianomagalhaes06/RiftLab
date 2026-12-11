@@ -7,13 +7,15 @@ import { ErrorNotice } from "../../shared/ui/ErrorNotice";
 import {
   describeBudget,
   championName,
+  decisionTimeMs,
   formatAge,
   formatGameTime,
   ordinalLabel,
-  reasonText,
   rulesBlockAnalysis,
-  subReasonText,
 } from "./format";
+import { CoverageNotice } from "./CoverageNotice";
+import { coverageChip } from "./coverage";
+import { GameIcon } from "../../shared/ui/GameIcon";
 import { ChampionAvatar } from "../history/ChampionAvatar";
 import { roleShort } from "../history/presentation";
 import "./match.css";
@@ -38,11 +40,6 @@ type InventoryItem = NonNullable<DecisionState["inventory"]["items"]>[number];
 
 /** Posições de `items` sem par em `against`, contando repetições (duas Espadas Longas contra uma
  * deixam uma sem par). Quantidade de consumível não conta como item novo. */
-
-/** Instante da decisão: a âncora de compromisso quando existe, senão o da compra. */
-function decisionTimeMs(d: { timestampMs: number; anchorTimestampMs?: number | null }): number {
-  return d.anchorTimestampMs ?? d.timestampMs;
-}
 
 function unmatched(items: InventoryItem[], against: InventoryItem[]): number[] {
   const pool = new Map<number, number>();
@@ -389,7 +386,6 @@ export function DecisionDetailPage({ decisionId }: { decisionId: string }) {
     decision.versions.reconstructionRulesHealth,
     decision.versions.reconstructionRulesMainVerdict,
   );
-  const reasons = decision.reasons ?? [];
   const ordinal = ordinalLabel(decision.mainItemOrdinal);
   const match = context?.match ?? null;
   const participant = match?.participants.find((p) => p.participantId === decision.participantId) ?? null;
@@ -417,9 +413,15 @@ export function DecisionDetailPage({ decisionId }: { decisionId: string }) {
             {participant ? <strong>{championName(participant)}</strong> : null}
             {participant?.role ? <span>{roleShort(participant.role)}</span> : null}
             {ordinal ? <span>{ordinal}</span> : null}
-            <span className={`chip badge ${decision.eligible ? "badge--eligible" : "badge--ineligible"}`}>
-              {blocked ? "Análise bloqueada" : decision.eligible ? "Elegível para análise" : "Inelegível para análise"}
-            </span>
+            {decision.eligible ? (
+              <span className="chip badge badge--eligible">{blocked ? "Análise bloqueada" : "Elegível para análise"}</span>
+            ) : (
+              // Sem análise não é erro: selo neutro (11/12/2026), o motivo vem no cartão abaixo.
+              <span className="chip decision-chip--off">
+                <GameIcon name="info" size={14} />
+                {coverageChip(decision)}
+              </span>
+            )}
           </p>
         </div>
         {/* O momento e o ouro em destaque, como um HUD do jogo. */}
@@ -438,24 +440,23 @@ export function DecisionDetailPage({ decisionId }: { decisionId: string }) {
         </div>
       </header>
       <DecisionStrip currentId={decisionId} decisions={context?.decisions ?? []} durationSeconds={match?.durationSeconds ?? null} />
-      {reasons.length > 0 ? (
-        <div className="decision-reasons" role="note">
-          <p>Por que esta compra não pode ser analisada:</p>
-          <ul className="reasons">
-            {reasons.map((reason) => (
-              <li key={reason.code}>
-                {reasonText(reason.code)}
-                {(reason.subReasons ?? []).length > 0 ? (
-                  <span className="reasons__detail"> ({(reason.subReasons ?? []).map(subReasonText).join("; ")})</span>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </div>
+      {!decision.eligible ? (
+        <CoverageNotice
+          decision={decision}
+          decisions={context ? context.decisions : null}
+          participant={participant}
+          patch={match?.patch ?? null}
+          own={Boolean(participant && match?.localParticipantId === decision.participantId)}
+        />
       ) : null}
 
-      <InheritedRules decision={decision} patch={match?.patch ?? null} queue={match?.queue ?? null} />
-      <ObservedRuleHealth decision={decision} />
+      {/* Regras de reconstrução só importam para quem tem análise. */}
+      {decision.eligible ? (
+        <>
+          <InheritedRules decision={decision} patch={match?.patch ?? null} queue={match?.queue ?? null} />
+          <ObservedRuleHealth decision={decision} />
+        </>
+      ) : null}
 
       <ItemNames version={decision.versions.dataDragonVersion}>
         {/* Situação no momento da compra: o que você tinha e contra quem. */}

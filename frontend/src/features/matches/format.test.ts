@@ -109,7 +109,7 @@ describe("motivos em português", () => {
   it("traduz os motivos de contexto do contrato", () => {
     // Linguagem simples (10/12/2026): o que falta, sem jargão de "recorte".
     expect(reasonText("MISSING_CATALOG")).toMatch(/catálogo de itens/);
-    expect(reasonText("OUT_OF_SCOPE")).toMatch(/o modelo cobre hoje/);
+    expect(reasonText("OUT_OF_SCOPE")).toMatch(/a partir do 3º item/);
     expect(reasonText("INVENTORY_UNCERTAIN")).toMatch(/reconstruir com segurança/);
     expect(reasonText("INHERITED_RULES_SUSPENDED")).toMatch(/análise fica pausada/);
   });

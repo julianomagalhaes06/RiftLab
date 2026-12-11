@@ -8,6 +8,11 @@ import type {
 } from "../../shared/api/client";
 
 /** mm:ss do tempo de jogo (ex.: 472000 ms → "7:52"). */
+/** Instante da decisão: a âncora de compromisso quando existe, senão o da compra. */
+export function decisionTimeMs(d: { timestampMs: number; anchorTimestampMs?: number | null }): number {
+  return d.anchorTimestampMs ?? d.timestampMs;
+}
+
 export function formatGameTime(timestampMs: number): string {
   const totalSeconds = Math.max(0, Math.floor(timestampMs / 1000));
   const minutes = Math.floor(totalSeconds / 60);
@@ -114,7 +119,7 @@ export function describeBudgetShort(
 const REASON_TEXT: Readonly<Record<string, string>> = {
   MISSING_CATALOG: "Ainda não há catálogo de itens do patch desta partida.",
   OUT_OF_SCOPE:
-    "Fora do que o modelo cobre hoje: o 1º e o 2º item só de alguns atiradores, e só os dois patches mais recentes.",
+    "Hoje o modelo analisa a partir do 3º item, e só nos dois patches mais recentes.",
   INVENTORY_UNCERTAIN:
     "Não deu para reconstruir com segurança o que você tinha antes da compra.",
   INHERITED_RULES_SUSPENDED:

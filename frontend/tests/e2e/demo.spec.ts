@@ -48,7 +48,7 @@ test.describe("Roteiro da demonstração (stack de demonstração semeada)", () 
 
   test("evidência insuficiente: inventário incerto explica e não oferece alternativas", async ({ page }) => {
     await openDecision(page, "DEMO-0011");
-    await expect(page.getByText("Inelegível para análise")).toBeVisible();
+    await expect(page.getByText("Sem análise", { exact: true })).toBeVisible();
     await expect(page.getByText(/incerto/).first()).toBeVisible();
     await expect(page.getByRole("heading", { name: "Desafio desta decisão" })).toHaveCount(0);
     await page.screenshot({ path: `${evidence}/evidencia-insuficiente.png`, fullPage: true });

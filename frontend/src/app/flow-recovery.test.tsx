@@ -302,8 +302,8 @@ describe("decisões: erros e estados", () => {
       ),
     );
 
-    expect(await screen.findByText("Esta decisão não é elegível para análise.")).toBeInTheDocument();
-    expect(screen.getByText("Inelegível para análise")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Esta decisão não é elegível para análise." })).toBeInTheDocument();
+    expect(screen.getByText("Sem análise")).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/item comprado|desfe|revert|alvo|classe do/i);
   });
 
@@ -351,8 +351,8 @@ describe("decisões: erros e estados", () => {
     );
 
     expect(await screen.findByText(/Inventário incerto: os itens abaixo são o melhor estado reconstruído/)).toBeInTheDocument();
-    const reasons = screen.getByText("Por que esta compra não pode ser analisada:").closest("div") as HTMLElement;
-    expect(reasons).toHaveTextContent("item desconhecido no catálogo");
+    const reasons = screen.getByRole("note", { name: /Não deu para reconstruir com segurança/ });
+    expect(reasons).toHaveTextContent("Detalhe: item desconhecido no catálogo.");
     expect(reasons).not.toHaveTextContent("INVENTORY_UNCERTAIN");
     expect(screen.queryByText("Detalhes técnicos")).not.toBeInTheDocument();
     expect(document.body).not.toHaveTextContent("decision_selection_v1");
