@@ -221,7 +221,12 @@ sempre com contorno `accent` de 3 px.
   Com `appearance: base-select` (Chromium), a lista aberta segue o Arena: painel `--n1` com raio
   concêntrico, opções de 40 px e ✓ roxo na escolhida; nos outros navegadores fica nativa. A seta
   gira ao abrir (sem animação com movimento reduzido). Teclado: Enter abre, setas/End andam, Enter
-  escolhe. A região da busca de jogador continua com o seletor próprio colado na busca.
+  escolhe.
+- **Seletor de servidor da busca** (`features/players/RegionPicker.tsx`, 10/12/2026): o começo da
+  barra de busca (globo, sigla e seta, 44 px), separado do campo por uma linha; na vitrine fica
+  embutido no campo grande. Abre uma lista do site (botão + listbox, padrão APG) com sigla, nome,
+  ✓ roxo no escolhido e selo "Em breve" nos servidores sem suporte; Enter/Espaço/↓ abrem, ↑/↓,
+  Home/End e a letra da sigla andam, Enter escolhe, Esc fecha e devolve o foco.
 - **Erros e avisos** (`shared/ui/ErrorNotice.tsx`, `.notice` em `app/App.css`, 10/12/2026): um
   cartão só para erro, aviso e informação. Fundo neutro (`--n2`), borda fina, barra de 3 px à
   esquerda e ícone na cor do tom (`--color-unavailable`, `--color-warning`, `--color-loading`),

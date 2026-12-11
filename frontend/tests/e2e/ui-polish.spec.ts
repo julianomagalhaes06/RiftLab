@@ -64,10 +64,10 @@ test("alvos de 44 px e escala ao clicar nos controles compactos", async ({ page 
   await page.goto("/painel");
   await expectTarget44(page.locator(".app__topbar .player-search input"));
   await expectTarget44(page.locator(".app__topbar .player-search__submit"));
-  await expectTarget44(page.locator(".app__topbar .player-search__region select"));
+  await expectTarget44(page.locator(".app__topbar .region-picker__button"));
   // Seletor de servidor, campo e botão com a mesma altura no topo.
   const heights = await page.locator(".app__topbar .player-search").evaluate((form) =>
-    [".player-search__region", "input", ".player-search__submit"].map((selector) => Math.round(form.querySelector(selector)!.getBoundingClientRect().height)));
+    [".region-picker__button", "input", ".player-search__submit"].map((selector) => Math.round(form.querySelector(selector)!.getBoundingClientRect().height)));
   expect(new Set(heights).size, heights.join(" / ")).toBe(1);
   await expectTarget44(page.locator(".panel-filters select").first());
   await expectPressScale(page, page.locator(".app__topbar .player-search__submit"));

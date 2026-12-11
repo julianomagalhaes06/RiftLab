@@ -60,7 +60,7 @@ describe("perfil de jogador por Riot ID", () => {
     expect(await within(form).findByRole("alert")).toHaveTextContent("se quiser, a TAG: Nome#TAG");
 
     // Só o nome: Enter busca com a TAG padrão do servidor escolhido (BR → #BR1), como no op.gg.
-    expect(within(form).getByRole("combobox", { name: "Servidor" })).toHaveValue("BR");
+    expect(within(form).getByRole("button", { name: "Servidor: BR (Brasil)" })).toBeInTheDocument();
     fireEvent.change(search, { target: { value: "Pão de Queijo" } });
     fireEvent.submit(search);
     expect(window.location.pathname).toBe("/jogador/P%C3%A3o%20de%20Queijo-BR1");

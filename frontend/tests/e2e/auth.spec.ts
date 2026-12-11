@@ -103,7 +103,7 @@ test("sem conta em 360px: início com a busca e convite nas áreas da conta", as
   await page.goto("/");
   await expect(page.getByRole("heading", { name: /Entenda cada compra/ })).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Buscar jogador pelo Riot ID" })).toBeVisible();
-  await expect(page.getByRole("combobox", { name: "Servidor" })).toHaveValue("BR");
+  await expect(page.getByRole("button", { name: "Servidor: BR (Brasil)" })).toBeVisible();
   // A vitrine corta o que passa da largura (overflow hidden): o conteúdo tem de caber nela.
   for (const selector of [".home-hero__inner", ".player-search--hero"]) {
     const box = await page.locator(selector).boundingBox();

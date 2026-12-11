@@ -9,7 +9,8 @@ import {
   tagSuggestion,
   type RecentPlayer,
 } from "./recentPlayers";
-import { DEFAULT_REGION, REGIONS, regionById, resolveRiotId, type Region } from "./regions";
+import { DEFAULT_REGION, resolveRiotId, type Region } from "./regions";
+import { RegionPicker } from "./RegionPicker";
 
 type Option =
   | { kind: "recent"; player: RecentPlayer }
@@ -129,27 +130,13 @@ export function PlayerSearch({ variant = "bar" }: { variant?: "bar" | "hero" }) 
   const optionId = (index: number) => `${listId}-${index}`;
   return (
     <form className={variant === "hero" ? "player-search player-search--hero" : "player-search"} role="search" aria-label="Buscar jogador" onSubmit={submit} onBlur={onBlur} noValidate>
-      <span className="player-search__region">
-        <span className="player-search__region-label" aria-hidden="true">{region.label}</span>
-        <svg className="player-search__region-caret" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
-          <path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-        <label className="sr-only" htmlFor={`${hintId}-region`}>Servidor</label>
-        <select
-          id={`${hintId}-region`}
-          value={region.id}
-          onChange={(event) => {
-            setRegion(regionById(event.target.value));
-            setInvalid(false);
-          }}
-        >
-          {REGIONS.map((option) => (
-            <option key={option.id} value={option.id} disabled={!option.enabled}>
-              {option.label} · {option.name}{option.enabled ? "" : " (em breve)"}
-            </option>
-          ))}
-        </select>
-      </span>
+      <RegionPicker
+        region={region}
+        onChange={(next) => {
+          setRegion(next);
+          setInvalid(false);
+        }}
+      />
       <label className="sr-only" htmlFor={`${hintId}-input`}>Buscar jogador pelo Riot ID</label>
       <input
         id={`${hintId}-input`}
