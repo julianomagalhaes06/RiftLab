@@ -50,7 +50,7 @@ test("trocar de momento mantém decisão e análise na tela, sem piscar nem volt
   });
   await page.goto(`/decisions/${DECISION_1}?mode=analysis`);
   await expect(page.getByRole("heading", { name: "Comparação", exact: true })).toBeVisible();
-  const strip = page.getByRole("link", { name: "Ir para a decisão em 15:05" });
+  const strip = page.getByRole("link", { name: "1º item em 15:05, analisável" });
   await strip.scrollIntoViewIfNeeded();
   const scrollBefore = await page.evaluate(() => window.scrollY);
   const frames = page.evaluate(() => new Promise<{ blank: boolean; noComparison: boolean; lowest: number; shortest: number; tallest: number }>((done) => {
@@ -72,7 +72,7 @@ test("trocar de momento mantém decisão e análise na tela, sem piscar nem volt
     requestAnimationFrame(tick);
   }));
   await strip.click();
-  await expect(page.getByRole("link", { name: "Ir para a decisão em 15:05 (atual)" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "1º item em 15:05, analisável (atual)" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 2, name: /em 15:05/ })).toBeVisible();
   await expect(page.locator(".study-panel")).toHaveAttribute("aria-busy", "false");
   const seen = await frames;
@@ -116,9 +116,9 @@ test("trocar de momento: o marcador desliza na faixa e o item que entrou brilha"
     };
     requestAnimationFrame(tick);
   }));
-  await page.getByRole("link", { name: "Ir para a decisão em 15:05" }).click();
+  await page.getByRole("link", { name: "1º item em 15:05, analisável" }).click();
   const { positions, glow, finalGlow } = await motion;
-  // Deslizou: passou por posições intermediárias entre o ponto de 7:52 e o de 15:05.
+  // Deslizou: passou por posições intermediárias entre o passo de 7:52 e o de 15:05.
   expect(positions.length).toBeGreaterThan(4);
   expect(Math.max(...positions)).toBeGreaterThan(Math.min(...positions));
   // Brilhou: opacidades intermediárias e um contorno discreto no fim (0,35), não sumiu.

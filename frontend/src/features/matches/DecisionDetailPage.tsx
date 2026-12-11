@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState } from "react";
 import { api, type DecisionState, type DecisionSummary, type MatchDetail, type MatchParticipant } from "../../shared/api/client";
 import { Link } from "../../shared/router/Link";
 import { AccountGate } from "../auth/AccountGate";
@@ -14,6 +14,7 @@ import {
   rulesBlockAnalysis,
 } from "./format";
 import { CoverageNotice } from "./CoverageNotice";
+import { DecisionStrip } from "./DecisionStrip";
 import { coverageChip } from "./coverage";
 import { GameIcon } from "../../shared/ui/GameIcon";
 import { ChampionAvatar } from "../history/ChampionAvatar";
@@ -25,8 +26,7 @@ import { ItemNames } from "../../shared/ui/ItemNames";
 import { useItemName } from "../../shared/hooks/useItemName";
 import { ItemIcon } from "../../shared/ui/ItemIcon";
 import { useDemoNotice } from "../../app/demoNotice";
-import { decisionMode, isDemoMatchId, routeToPath } from "../../shared/router/routes";
-import { useRouter } from "../../shared/router/context";
+import { isDemoMatchId, routeToPath } from "../../shared/router/routes";
 import { DecisionTrace } from "./DecisionTrace";
 import { useSlowWait } from "../../shared/hooks/useSlowWait";
 
@@ -243,66 +243,6 @@ function useDecisionContext(matchId: string | null, participantId: number | null
   return loaded !== null && loaded.key === key ? loaded : null;
 }
 
-/** `currentId`: o momento pedido na URL, marcado já no clique, antes de a decisão chegar. */
-function DecisionStrip({ currentId, decisions, durationSeconds }: { currentId: string; decisions: DecisionSummary[]; durationSeconds: number | null }) {
-  // Quem pulou para a análise continua nela ao trocar de momento; o padrão é o desafio.
-  const { href } = useRouter();
-  const mode = decisionMode(href) === "analysis" ? ("analysis" as const) : undefined;
-  if (decisions.length < 2) return null;
-  const sorted = [...decisions].sort((a, b) => decisionTimeMs(a) - decisionTimeMs(b));
-  const index = sorted.findIndex((d) => d.decisionId === currentId);
-  const end = Math.max(durationSeconds ? durationSeconds * 1000 : 0, sorted.at(-1)!.timestampMs);
-  const previous = index > 0 ? sorted[index - 1] : null;
-  const next = index >= 0 && index < sorted.length - 1 ? sorted[index + 1] : null;
-  // Rótulos a menos de 6% da trilha de outro já mostrado se sobrepõem: o rótulo some, o ponto
-  // continua clicável e com o horário no nome acessível. O momento atual sempre tem rótulo.
-  const at = (d: DecisionSummary) => (decisionTimeMs(d) / end) * 100;
-  const labeled = new Set<string>();
-  const anchorsShown: number[] = index >= 0 ? [at(sorted[index])] : [];
-  if (index >= 0) labeled.add(sorted[index].decisionId);
-  for (const d of sorted) {
-    if (labeled.has(d.decisionId)) continue;
-    if (anchorsShown.every((x) => Math.abs(x - at(d)) >= 6)) {
-      labeled.add(d.decisionId);
-      anchorsShown.push(at(d));
-    }
-  }
-  return (
-    <nav className="decision-strip" aria-label="Outras decisões deste participante">
-      {previous ? (
-        <Link to={{ name: "decision", decisionId: previous.decisionId, mode }} className="decision-strip__step">← {formatGameTime(decisionTimeMs(previous))}</Link>
-      ) : <span className="decision-strip__step decision-strip__step--off" aria-hidden="true">←</span>}
-      <div className="decision-strip__track">
-        {sorted.map((d) => (
-          <Link
-            key={d.decisionId}
-            to={{ name: "decision", decisionId: d.decisionId, mode }}
-            className={`decision-strip__dot${d.decisionId === currentId ? " decision-strip__dot--current" : ""}${d.eligible ? " decision-strip__dot--eligible" : ""}`}
-            style={{ left: `${(decisionTimeMs(d) / end) * 100}%` }}
-            aria-label={`Ir para a decisão em ${formatGameTime(decisionTimeMs(d))}${d.decisionId === currentId ? " (atual)" : ""}`}
-            aria-current={d.decisionId === currentId ? "true" : undefined}
-          >
-            {labeled.has(d.decisionId) ? (
-              <span className="decision-strip__label" aria-hidden="true">{formatGameTime(decisionTimeMs(d))}</span>
-            ) : null}
-          </Link>
-        ))}
-        {/* Marcador do momento atual: um só, que desliza do anterior para o novo (mostra para onde
-            e quanto se andou na partida). `--at` é a posição em % da trilha (cqw no CSS); só
-            transform anima e o marcador tem largura zero, então não alarga a página. */}
-        {index >= 0 ? (
-          <span className="decision-strip__marker" aria-hidden="true" style={{ "--at": String((decisionTimeMs(sorted[index]) / end) * 100) } as CSSProperties}>
-            <span />
-          </span>
-        ) : null}
-      </div>
-      {next ? (
-        <Link to={{ name: "decision", decisionId: next.decisionId, mode }} className="decision-strip__step">{formatGameTime(decisionTimeMs(next))} →</Link>
-      ) : <span className="decision-strip__step decision-strip__step--off" aria-hidden="true">→</span>}
-    </nav>
-  );
-}
-
 function TeamContext({ match, participantId }: { match: MatchDetail; participantId: number }) {
   const self = match.participants.find((p) => p.participantId === participantId);
   if (!self) return null;
@@ -439,7 +379,7 @@ export function DecisionDetailPage({ decisionId }: { decisionId: string }) {
           <Budget decision={decision} />
         </div>
       </header>
-      <DecisionStrip currentId={decisionId} decisions={context?.decisions ?? []} durationSeconds={match?.durationSeconds ?? null} />
+      <DecisionStrip currentId={decisionId} decisions={context?.decisions ?? []} />
       {!decision.eligible ? (
         <CoverageNotice
           decision={decision}

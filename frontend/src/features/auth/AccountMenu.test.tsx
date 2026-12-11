@@ -34,7 +34,8 @@ afterEach(() => {
 describe("Menu da conta no topo", () => {
   it("um botão com retrato, Riot ID e elo abre o menu com perfil, Minha conta e Sair", async () => {
     const mock = setup();
-    const button = await screen.findByRole("button", { name: "Conta: Conta Própria#BR1, Ouro II · 41 PDL" });
+    // O rótulo muda quando o perfil chega; no notebook carregado isso passa de 1 s.
+    const button = await screen.findByRole("button", { name: "Conta: Conta Própria#BR1, Ouro II · 41 PDL" }, { timeout: 4000 });
     expect(button).toHaveAttribute("aria-expanded", "false");
     expect(button).toHaveTextContent("Conta Própria");
     expect(button).not.toHaveTextContent("jogadora@example.test");
@@ -61,13 +62,13 @@ describe("Menu da conta no topo", () => {
 
     fireEvent.click(button);
     fireEvent.click(within(screen.getByRole("menu", { name: "Conta" })).getByRole("menuitem", { name: "Sair" }));
-    expect(await screen.findByRole("heading", { name: /Entenda cada compra/ })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /Entenda cada compra/ }, { timeout: 4000 })).toBeInTheDocument();
     expect(mock.callsTo("POST", /^\/api\/v1\/auth\/logout$/)).toHaveLength(1);
   });
 
   it("teclado: ↓ abre no primeiro item, as setas andam em volta e Esc fecha devolvendo o foco", async () => {
     setup();
-    const button = await screen.findByRole("button", { name: /^Conta: Conta Própria#BR1/ });
+    const button = await screen.findByRole("button", { name: /^Conta: Conta Própria#BR1/ }, { timeout: 4000 });
     button.focus();
     fireEvent.keyDown(button, { key: "ArrowDown" });
     const menu = screen.getByRole("menu", { name: "Conta" });

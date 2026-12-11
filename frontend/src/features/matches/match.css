@@ -205,17 +205,34 @@
 .decision-hero h2 { margin: 0 0 4px; font: 600 clamp(1.375rem, 2.4vw, 1.875rem)/1.2 var(--font-display); }
 .decision-hero__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; color: var(--ntext-muted); font-size: .88rem; }
 .decision-hero__meta strong { color: var(--ntext); }
-.decision-strip { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; margin: 0 0 16px; padding: 10px 14px; border: 1px solid var(--nline); background: var(--n1); clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
-.app .decision-strip__step { min-height: 44px; display: inline-flex; align-items: center; font-weight: 600; font-size: .82rem; white-space: nowrap; }
-.decision-strip__step--off { color: var(--nline); }
-.decision-strip__track { position: relative; height: 40px; margin: 0 8px; }
-.decision-strip__track::before { content: ""; position: absolute; left: 0; right: 0; top: 14px; height: 2px; background: var(--nline); }
-.app .decision-strip__dot { position: absolute; top: 15px; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; display: block; text-decoration: none; }
-.decision-strip__label { position: absolute; top: 24px; left: 50%; transform: translateX(-50%); font-size: .66rem; color: var(--ntext-muted); white-space: nowrap; }
-.decision-strip__dot--current .decision-strip__label { color: var(--ntext); font-weight: 700; }
-.decision-strip__dot::after { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: var(--ntext-muted); box-shadow: 0 0 0 2px var(--n1); }
-.decision-strip__dot--eligible::after { background: var(--win); }
-/* O ponto atual não muda de cor: o marcador (decision-strip__marker) desliza até ele. */
+/* Compras do participante como passos iguais (11/12/2026): a casa da ordem do item (roxa quando
+   analisável, hachurada quando não, como na trilha da cobertura), o horário e o estado. */
+.decision-strip { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; margin: 0 0 16px; padding: 10px 12px; border: 1px solid var(--nline); background: var(--n1); clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+.app .decision-strip__step { display: inline-grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--nline2); border-radius: var(--radius-sm); color: var(--ntext); text-decoration: none; transition-property: background-color, scale; transition-duration: 150ms; transition-timing-function: ease-out; }
+.app .decision-strip__step--off { border-color: var(--nline); color: var(--nline2); }
+.decision-strip__back { rotate: 180deg; }
+/* A lista tem a largura dos passos (no mínimo a da faixa): o sublinhado mede um passo mesmo quando eles
+   rolam no celular, e a rolagem fica no invólucro, sem mexer na página. */
+.decision-strip__scroll { min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
+.decision-strip__steps { --count: 1; position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(56px, 1fr); min-width: 100%; width: max-content; margin: 0; padding: 0; list-style: none; }
+.decision-strip__steps > li + li:not(.decision-strip__marker) { border-left: 1px solid var(--nline); }
+.app .decision-strip__item { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 52px; padding: 0 14px; color: var(--ntext-muted); text-decoration: none; transition: background-color 150ms ease-out; }
+.decision-strip__n { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border: 1px solid var(--nline2); background: repeating-linear-gradient(135deg, var(--n2) 0 5px, var(--n1) 5px 10px); color: var(--ntext-subtle); font: 600 .875rem/1 var(--font-display); clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px); }
+.decision-strip__item--on .decision-strip__n { border-color: var(--accent-strong); background: var(--accent-surface); color: var(--accent); }
+.decision-strip__text { display: grid; min-width: 0; line-height: 1.25; }
+.decision-strip__time { font-size: .875rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.decision-strip__state { overflow: hidden; color: var(--ntext-subtle); font-size: .75rem; text-overflow: ellipsis; white-space: nowrap; }
+.decision-strip__item--on .decision-strip__state { color: var(--accent); }
+.app .decision-strip__item--current { background: var(--n2); color: var(--ntext); }
+.decision-strip__item--current .decision-strip__n { border: 2px solid var(--ntext); color: var(--ntext); }
+.decision-strip__item:focus-visible, .decision-strip__step:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (hover: hover) {
+  .app .decision-strip__item:not(.decision-strip__item--current):hover { background: var(--n2); color: var(--ntext); }
+  .app a.decision-strip__step:hover { background: var(--n2); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app a.decision-strip__step:active { scale: .96; }
+}
 /* Compra sem análise (11/12/2026): selo neutro e cartão da cobertura com a trilha de itens. */
 .decision-chip--off { gap: 6px; }
 .decision-chip--off .game-icon { color: var(--ntext-subtle); }
@@ -338,6 +355,10 @@
   .decision-stats { grid-template-columns: 1fr; }
   .inventory-grid__slots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .decision-strip { padding: 8px; gap: 6px; }
+  .app .decision-strip__item { flex-direction: column; justify-content: center; gap: 4px; min-height: 64px; padding: 6px 2px; }
+  .decision-strip__n { width: 30px; height: 30px; }
+  .decision-strip__text { justify-items: center; }
+  .decision-strip__state { display: none; }
 }
 
 /* CC-902: amuleto só com ícone, separado dos itens. */
@@ -592,12 +613,9 @@
   .decision-page > :not(.decision-strip):not(.match-back), .decision-trace, .decision-page .study-panel { transition: none; }
 }
 
-/* Marcador do momento atual: a trilha é container de tamanho e --at (0–100, vindo do style inline) vira cqw, a
-   posição na trilha; desliza do momento anterior para o novo em 220 ms. Largura zero: deslocado, não alarga a
-   página (largura da trilha + translate gerava rolagem lateral). Por cima dos pontos, sem clique. */
-.decision-strip__track { container-type: inline-size; }
-.decision-strip__marker { --at: 0; position: absolute; left: 0; top: 15px; width: 0; height: 0; pointer-events: none; transform: translateX(calc(var(--at) * 1cqw)); transition: transform 220ms cubic-bezier(0.2, 0, 0, 1); }
-.decision-strip__marker > span { position: absolute; left: 0; top: 0; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--n1), 0 0 12px var(--glow-accent); }
+/* Realce da compra atual: sublinhado com a largura de um passo; --at é o índice do passo e ele desliza do
+   passo anterior para o novo em 220 ms (só transform anima). Sem clique. */
+.decision-strip__marker { --at: 0; position: absolute; left: 0; bottom: 0; width: calc(100% / var(--count, 1)); height: 2px; background: var(--accent); pointer-events: none; transform: translateX(calc(var(--at) * 100%)); transition: transform 220ms cubic-bezier(0.2, 0, 0, 1); }
 
 /* O que mudou desde o momento de onde se veio: brilho dourado curto nos itens que entraram (só
    opacidade anima; fica um contorno discreto) e a diferença em texto logo abaixo. */

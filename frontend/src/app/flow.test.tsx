@@ -369,9 +369,9 @@ describe("troca de momento na decisão", () => {
     // Entrada direta: não há de onde comparar.
     expect(screen.queryByText(/Em relação a/)).not.toBeInTheDocument();
     const scrollTo = vi.spyOn(window, "scrollTo");
-    fireEvent.click(await screen.findByRole("link", { name: "Ir para a decisão em 15:05" }));
+    fireEvent.click(await screen.findByRole("link", { name: "1º item em 15:05, analisável" }));
     // Durante a espera: a faixa já marca 15:05 e a decisão de 7:52 continua (sem esvaziar a página).
-    expect(await screen.findByRole("link", { name: "Ir para a decisão em 15:05 (atual)" })).toHaveAttribute("aria-current", "true");
+    expect(await screen.findByRole("link", { name: "1º item em 15:05, analisável (atual)" })).toHaveAttribute("aria-current", "true");
     expect(screen.getByRole("heading", { level: 2, name: /em 7:52/ })).toBeInTheDocument();
     expect(document.querySelector(".decision-page")).toHaveAttribute("aria-busy", "true");
     expect(screen.queryByText("Carregando a decisão…")).not.toBeInTheDocument();
@@ -384,7 +384,7 @@ describe("troca de momento na decisão", () => {
     expect(within(inventory).getByText(/^Em relação a 7:52:/)).toHaveTextContent(/^Em relação a 7:52: a mais Lâmina Sintética; a menos .+\.$/);
     const fresh = inventory.querySelectorAll(".inventory-grid__slot--new");
     expect([...fresh].map((slot) => slot.getAttribute("title"))).toEqual(["Lâmina Sintética"]);
-    // Marcador único da faixa na posição de 15:05 (905 s de 1800 s).
-    expect(document.querySelector<HTMLElement>(".decision-strip__marker")?.style.getPropertyValue("--at")).toMatch(/^50\.27\d*$/);
+    // Realce único da faixa no segundo passo (15:05).
+    expect(document.querySelector<HTMLElement>(".decision-strip__marker")?.style.getPropertyValue("--at")).toBe("1");
   });
 });
