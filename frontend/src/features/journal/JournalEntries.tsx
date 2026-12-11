@@ -16,6 +16,7 @@ import { GameIcon } from "../../shared/ui/GameIcon";
 import { ConfirmDialog } from "../../shared/ui/ConfirmDialog";
 import { EntryCard } from "./JournalEntryCard";
 import { PERIODS } from "./journalText";
+import { SkeletonList } from "../../shared/ui/Skeleton";
 
 const PAGE_SIZE = 20;
 const EMPTY: JournalFilters = {};
@@ -205,6 +206,7 @@ export function JournalEntries({ onEntries }: { onEntries?: (count: number) => v
 
           {error ? <ErrorNotice error={error} onRetry={() => setReload((value) => value + 1)} /> : null}
 
+          {page === null && !error ? <SkeletonList label="Carregando as entradas…" rows={4} /> : null}
           {page !== null && total === 0 && !loading ? (
             <p className="journal-none">Nenhuma entrada com esses filtros.</p>
           ) : null}

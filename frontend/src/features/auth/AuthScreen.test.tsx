@@ -137,12 +137,12 @@ describe("Contas locais: leitura pública e conta para guardar", () => {
     expect(await screen.findByRole("heading", { name: "Criar conta no RiftLab" })).toBeInTheDocument();
     expect(window.location.pathname).toBe("/criar-conta");
     // Requisitos conferidos enquanto digita, com estado em texto (não só cor).
-    expect(screen.getByText(/Pelo menos 8 caracteres/)).toHaveTextContent("(pendente)");
-    expect(screen.getByText(/Uma letra maiúscula/)).toHaveTextContent("(pendente)");
+    expect(screen.getByText(/8\+ caracteres/)).toHaveTextContent("(pendente)");
+    expect(screen.getByText(/1 letra maiúscula/)).toHaveTextContent("(pendente)");
     fill("jogadora@example.test", "Abcdef1!");
-    expect(screen.getByText(/Pelo menos 8 caracteres/)).toHaveTextContent("(atendido)");
-    expect(screen.getByText(/Uma letra maiúscula/)).toHaveTextContent("(atendido)");
-    expect(screen.getByText(/Um símbolo/)).toHaveTextContent("(atendido)");
+    expect(screen.getByText(/8\+ caracteres/)).toHaveTextContent("(atendido)");
+    expect(screen.getByText(/1 letra maiúscula/)).toHaveTextContent("(atendido)");
+    expect(screen.getByText(/1 símbolo/)).toHaveTextContent("(atendido)");
     fireEvent.click(screen.getByRole("button", { name: "Criar conta" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Informe seu nome.");
     fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "  Jogadora " } });
@@ -231,7 +231,7 @@ describe("Contas locais: leitura pública e conta para guardar", () => {
     expect(screen.getByText(/Se houver uma conta/)).toBeInTheDocument();
     typeCode("000000");
     fireEvent.change(screen.getByLabelText("Senha nova"), { target: { value: "Senha-Nova-2" } });
-    expect(screen.getByText(/Um símbolo/)).toHaveTextContent("(atendido)");
+    expect(screen.getByText(/1 símbolo/)).toHaveTextContent("(atendido)");
     fireEvent.click(screen.getByRole("button", { name: "Salvar senha nova" }));
     expect(await screen.findByText(/Código inválido ou vencido/)).toBeInTheDocument();
 

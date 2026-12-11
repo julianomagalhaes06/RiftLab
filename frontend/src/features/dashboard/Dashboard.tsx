@@ -11,6 +11,7 @@ import { count } from "../../shared/text/count";
 import "./dashboard.css";
 import { useDemoNotice } from "../../app/demoNotice";
 import { useAuth } from "../auth/authContext";
+import { SkeletonList } from "../../shared/ui/Skeleton";
 
 const number = (value: number) => value.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 const QUEUE_NAME: Record<number, string> = { 420: "Solo/Duo", 440: "Flex" };
@@ -162,7 +163,7 @@ export function Dashboard() {
             <h3 id="dashboard-heading" className="sr-only">Seu recorte de partidas</h3>
             {failed ? <div className="panel-metrics__state" role="alert"><p>Não foi possível carregar o recorte da conta.</p>
               <button type="button" className="button button--secondary" onClick={() => setRetry(retry + 1)}>Recarregar recorte</button></div>
-              : !data ? <p className="panel-metrics__state" role="status" aria-busy="true">Carregando o recorte…</p> : <>
+              : !data ? <SkeletonList label="Carregando o recorte…" rows={3} variant="panel" /> : <>
                 {data.origin === "DEMO" ? <p className="panel-metrics__source">DEMO · participante 1 das partidas sintéticas; não representa seu desempenho.</p> : null}
                 {data.status === "IDENTITY_UNAVAILABLE" ? <div className="panel-metrics__state">
                   <strong>Conta própria ainda sem vínculo observado</strong>

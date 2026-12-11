@@ -71,7 +71,9 @@
 .context-strip__note strong { color: var(--ntext-muted); font-weight: 600; }
 .context-strip__patch { color: var(--ntext-subtle); font-size: .75rem; white-space: nowrap; }
 
-.app__main { max-width: 1440px; margin: 0 auto; min-height: 65vh; padding: 40px 40px 72px; }
+/* Altura mínima de uma tela inteira: enquanto a aba nova carrega, a página continua maior que a
+   janela e a barra de rolagem não some e volta (o "flick" da troca de aba). */
+.app__main { max-width: 1440px; margin: 0 auto; min-height: 100dvh; padding: 40px 40px 72px; }
 
 .app__footer a { color: var(--accent); }
 

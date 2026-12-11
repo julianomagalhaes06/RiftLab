@@ -4,6 +4,7 @@ import { ErrorNotice } from "../../shared/ui/ErrorNotice";
 import { GameIcon } from "../../shared/ui/GameIcon";
 import { EntryChoice, EntrySnapshot } from "./JournalEntryCard";
 import { daysAgo, formatDay } from "./journalText";
+import { SkeletonList } from "../../shared/ui/Skeleton";
 
 const TEXT_LIMIT = 1000;
 
@@ -55,7 +56,7 @@ export function JournalRevisit({ onDue }: { onDue?: (due: number) => void }) {
   }
 
   if (error && !queue) return <ErrorNotice error={error} onRetry={() => { setError(null); setReload((value) => value + 1); }} />;
-  if (!queue) return <p className="journal-none">Carregando as revisitas…</p>;
+  if (!queue) return <SkeletonList label="Carregando as revisitas…" rows={3} variant="panel" />;
 
   return (
     <div className="journal-revisit">

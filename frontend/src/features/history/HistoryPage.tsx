@@ -18,6 +18,7 @@ import { SplashArt } from "../../shared/ui/SplashArt";
 import "./history.css";
 import { useDemoNotice } from "../../app/demoNotice";
 import { useAuth } from "../auth/authContext";
+import { SkeletonList } from "../../shared/ui/Skeleton";
 
 const PAGE_SIZE = 20;
 
@@ -135,7 +136,7 @@ export function HistoryPage() {
       </section>
 
       {pending ? <SyncPendingBox pending={pending} /> : null}
-      {list.status === "loading" && !pending && <div className="history-state" role="status" aria-busy="true">Carregando partidas…</div>}
+      {list.status === "loading" && !pending && <SkeletonList label="Carregando partidas…" rows={5} />}
       {list.status === "error" && <div className="history-state"><ErrorNotice error={list.error} onRetry={list.reload} retryLabel="Tentar novamente" /></div>}
       {list.status === "ready" && (
         <section aria-labelledby="history-list-heading" className="history-results">

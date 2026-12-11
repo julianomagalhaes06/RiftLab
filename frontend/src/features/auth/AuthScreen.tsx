@@ -32,7 +32,7 @@ const COPY: Record<Mode, { tab: string; title: string; lead: string; heroTitle: 
   register: {
     tab: "Criar conta",
     title: "Criar conta no RiftLab",
-    lead: "Enviamos um código para confirmar seu e-mail. Depois, vincule sua conta Riot pelo ícone de perfil.",
+    lead: "Enviamos um código para confirmar seu e-mail.",
     heroTitle: "Crie sua conta e comece pela sua última partida.",
     heroLead: "Seus estudos, reflexões e sua posição ficam separados das outras contas.",
     submit: "Criar conta",
@@ -71,9 +71,9 @@ function SocialLogin({ providers, next }: { providers: readonly SocialProvider[]
         {providers.map((provider) => (
           // Link comum: a API redireciona para o provedor, e a página inteira precisa ir junto.
           <a key={provider} className="button button--secondary auth-social__button"
-            href={`/api/v1/auth/social/${provider}/start${query}`}>
+            href={`/api/v1/auth/social/${provider}/start${query}`} aria-label={`Continuar com ${SOCIAL_LABELS[provider]}`}>
             <img src={`/brand/${provider}.svg`} alt="" width="20" height="20" />
-            Continuar com {SOCIAL_LABELS[provider]}
+            {SOCIAL_LABELS[provider]}
           </a>
         ))}
       </div>
@@ -102,9 +102,9 @@ function EyeIcon({ open }: { open: boolean }) {
 
 function passwordRules(password: string) {
   return [
-    { ok: password.length >= 8 && password.length <= 128, text: "Pelo menos 8 caracteres" },
-    { ok: /\p{Lu}/u.test(password), text: "Uma letra maiúscula" },
-    { ok: /[^\p{L}\p{N}\s]/u.test(password), text: "Um símbolo, como ! @ # ou -" },
+    { ok: password.length >= 8 && password.length <= 128, text: "8+ caracteres" },
+    { ok: /\p{Lu}/u.test(password), text: "1 letra maiúscula" },
+    { ok: /[^\p{L}\p{N}\s]/u.test(password), text: "1 símbolo (! @ # -)" },
   ];
 }
 
@@ -455,18 +455,24 @@ export function AuthScreen({ mode, next, welcome = null }: { mode: Mode; next: s
                     autoCapitalize="none" spellCheck={false} value={email}
                     onChange={(event) => setEmail(event.target.value)} aria-invalid={error !== null}
                     aria-describedby={error ? errorId : undefined} />
-                  {mode !== "forgot"
-                    ? passwordField("Senha", mode === "login" ? "current-password" : "new-password",
-                      [mode === "register" ? rulesId : "", error ? errorId : ""].filter(Boolean).join(" ") || undefined)
-                    : null}
+                  {mode === "login" ? passwordField("Senha", "current-password", error ? errorId : undefined) : null}
                   {mode === "register" ? (
                     <>
+                      {/* Senha e confirmação lado a lado, com as regras numa linha: o cadastro cabe na
+                          tela sem rolagem (11/12/2026). */}
+                      <div className="auth-pair">
+                        <div className="auth-field">
+                          {passwordField("Senha", "new-password", [rulesId, error ? errorId : ""].filter(Boolean).join(" "))}
+                        </div>
+                        <div className="auth-field">
+                          <label htmlFor={confirmationId} className="form__label">Confirmar senha</label>
+                          <input id={confirmationId} className="form__input" name="password-confirmation"
+                            type={showPassword ? "text" : "password"} autoComplete="new-password" value={confirmation}
+                            onChange={(event) => setConfirmation(event.target.value)} aria-invalid={error !== null}
+                            aria-describedby={error ? errorId : undefined} />
+                        </div>
+                      </div>
                       <PasswordRules id={rulesId} password={password} />
-                      <label htmlFor={confirmationId} className="form__label">Confirmar senha</label>
-                      <input id={confirmationId} className="form__input" name="password-confirmation"
-                        type={showPassword ? "text" : "password"} autoComplete="new-password" value={confirmation}
-                        onChange={(event) => setConfirmation(event.target.value)} aria-invalid={error !== null}
-                        aria-describedby={error ? errorId : undefined} />
                     </>
                   ) : null}
                   {errorLine}
@@ -479,10 +485,12 @@ export function AuthScreen({ mode, next, welcome = null }: { mode: Mode; next: s
                 ) : mode === "forgot" ? (
                   <p className="auth-hint auth-hint--center"><Link to={loginPath(next)}>Voltar para entrar</Link></p>
                 ) : null}
-                <p className="auth-hint auth-hint--center">
-                  Sem conta, perfis, partidas e partida ao vivo continuam abertos.{" "}
-                  <Link to={next ?? "/"}>Continuar sem conta</Link>
-                </p>
+                {mode !== "register" ? (
+                  <p className="auth-hint auth-hint--center">
+                    Sem conta, perfis, partidas e partida ao vivo continuam abertos.{" "}
+                    <Link to={next ?? "/"}>Continuar sem conta</Link>
+                  </p>
+                ) : null}
               </div>
             </>
           )}

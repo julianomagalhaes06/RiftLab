@@ -240,7 +240,11 @@ function AppContent() {
         </header>
         <main id="conteudo" ref={mainRef} tabIndex={-1} className={route.name === "home" ? "app__main app__main--home" : "app__main"}>
           <AccountNotice />
-          {needsLogin ? null : renderPage(hidden ? { name: "notFound", path: href.split("?")[0] } : route)}
+          {needsLogin ? null : (
+            <div key={hidden ? "notFound" : route.name} className="page-enter">
+              {renderPage(hidden ? { name: "notFound", path: href.split("?")[0] } : route)}
+            </div>
+          )}
         </main>
         <footer className="app__footer">
           <div className="app__footer-row">

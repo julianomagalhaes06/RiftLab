@@ -1,5 +1,7 @@
 html {
   scroll-padding-top: 5rem;
+  /* A barra de rolagem não muda a largura da página quando aparece ou some. */
+  scrollbar-gutter: stable;
 }
 
 :focus-visible {
@@ -100,6 +102,12 @@ body {
 .app__main:focus {
   outline: none;
 }
+
+/* Troca de aba (11/12/2026): a área nova entra com um fade curto, só de opacidade (troca de aba é
+   frequente, então nada de movimento). Chave por rota em App.tsx: trocar de momento na mesma tela
+   não anima. */
+.page-enter { animation: page-enter 150ms ease-out both; }
+@keyframes page-enter { from { opacity: 0; } }
 
 .app a {
   color: var(--accent);

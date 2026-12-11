@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, type JournalPatterns as Patterns } from "../../shared/api/client";
 import { ErrorNotice } from "../../shared/ui/ErrorNotice";
 import { GameIcon } from "../../shared/ui/GameIcon";
+import { SkeletonList } from "../../shared/ui/Skeleton";
 
 const DIMENSIONS = [
   { value: "THEME", label: "Por tema do contexto" },
@@ -38,7 +39,7 @@ export function JournalPatterns() {
   }, [reload]);
 
   if (error) return <ErrorNotice error={error} onRetry={() => { setError(null); setReload((value) => value + 1); }} />;
-  if (!patterns) return <p className="journal-none">Carregando os padrões…</p>;
+  if (!patterns) return <SkeletonList label="Carregando os padrões…" rows={3} variant="panel" />;
 
   if (patterns.status === "INSUFFICIENT") {
     const missing = Math.max(0, patterns.needed - patterns.graded);
