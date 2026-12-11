@@ -30,6 +30,7 @@ import { AuthProvider } from "../features/auth/AuthProvider";
 import { useAuth } from "../features/auth/authContext";
 import { AuthScreen } from "../features/auth/AuthScreen";
 import { UserMenu } from "../features/auth/UserMenu";
+import { AccountMenu } from "../features/auth/AccountMenu";
 import { AccountPage } from "../features/auth/AccountPage";
 import { AccountNotice } from "../features/auth/AccountNotice";
 import { HomePage } from "../features/home/HomePage";
@@ -168,7 +169,7 @@ function AppShell() {
 
 function AppContent() {
   const { route, navigate, href } = useRouter();
-  const { hasAccount, demoEnabled } = useAuth();
+  const { hasAccount, demoEnabled, user } = useAuth();
   const needsLogin = !hasAccount && ACCOUNT_AREAS.has(route.name);
   // Fora do ambiente de demonstração, o que é sintético simplesmente não existe.
   const hidden = !demoEnabled && (route.name === "prototype"
@@ -225,8 +226,14 @@ function AppContent() {
             <div className="app__tools">
               {route.name === "home" ? null : <PlayerSearch />}
               {hasAccount ? <LevelChip /> : null}
-              {hasAccount ? <ProfileChip /> : null}
-              <UserMenu />
+              {/* Com sessão, um menu da conta só (retrato, Riot ID, Minha conta, Sair); sem login
+                  exigido, o chip do perfil; sem sessão, Entrar e Criar conta. */}
+              {user ? <AccountMenu /> : (
+                <>
+                  {hasAccount ? <ProfileChip /> : null}
+                  <UserMenu />
+                </>
+              )}
             </div>
           </div>
           <ContextStrip />

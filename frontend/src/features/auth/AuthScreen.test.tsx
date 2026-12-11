@@ -97,7 +97,9 @@ describe("Contas locais: leitura pública e conta para guardar", () => {
 
     fill("jogadora@example.test", PASSWORD);
     fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
-    expect(await screen.findByRole("link", { name: "Minha conta (jogadora@example.test)" })).toHaveAttribute("href", "/conta");
+    // Com sessão, o topo tem um menu da conta só: Minha conta (ou Vincular) e Sair ficam dentro dele.
+    const account = await screen.findByRole("button", { name: "Conta: jogadora@example.test" });
+    expect(account).toHaveAttribute("aria-haspopup", "menu");
     expect(window.location.pathname).toBe("/painel");
     // Toda chamada leva o cabeçalho anti-CSRF.
     const login = mock.callsTo("POST", /^\/api\/v1\/auth\/login$/);
@@ -105,7 +107,10 @@ describe("Contas locais: leitura pública e conta para guardar", () => {
     const init = mock.fetch.mock.calls.find(([url]) => String(url).endsWith("/api/v1/auth/login"))?.[1];
     expect((init?.headers as Record<string, string>)["X-RiftLab-Request"]).toBe("1");
 
-    fireEvent.click(screen.getByRole("button", { name: "Sair" }));
+    fireEvent.click(account);
+    expect(account).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("menuitem", { name: "Vincular conta Riot" })).toHaveAttribute("href", "/conta");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Sair" }));
     // Sair leva ao início, com a navegação de quem não tem conta.
     expect(await screen.findByRole("heading", { name: /Entenda cada compra/ })).toBeInTheDocument();
     expect(window.location.pathname).toBe("/");
@@ -152,7 +157,7 @@ describe("Contas locais: leitura pública e conta para guardar", () => {
     await waitFor(() => expect(heading).toHaveFocus());
     expect(screen.getByText("jogadora@example.test")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Reenviar código em \d+ s/ })).toBeDisabled();
-    expect(screen.queryByRole("button", { name: "Sair" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Conta: / })).not.toBeInTheDocument();
     expect(mock.callsTo("POST", /auth\/register$/)[0].body).toEqual({ name: "Jogadora", email: "jogadora@example.test", password: "Abcdef1!" });
 
     const field = screen.getByLabelText("Código de 6 dígitos");
@@ -172,7 +177,7 @@ describe("Contas locais: leitura pública e conta para guardar", () => {
     // A confirmação leva a senha do cadastro junto com o código.
     expect(mock.callsTo("POST", /verify-email$/).at(-1)?.body).toEqual({ email: "jogadora@example.test", code: "123456", password: "Abcdef1!" });
     fireEvent.click(screen.getByRole("button", { name: "Agora não" }));
-    expect(await screen.findByRole("button", { name: "Sair" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^Conta: / })).toBeInTheDocument();
     expect(window.location.pathname).toBe("/");
   });
 
@@ -262,7 +267,7 @@ describe("Contas locais: leitura pública e conta para guardar", () => {
     await waitFor(() => expect(mock.callsTo("GET", /^\/api\/v1\/auth\/session$/)).toHaveLength(1));
     expect(await screen.findByRole("heading", { name: /Entenda cada compra/ })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Entrar" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Sair" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Conta: / })).not.toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Áreas principais" })).toHaveTextContent("Painel");
   });
 });
@@ -311,8 +316,12 @@ describe("Login social e nome da conta", () => {
   it("o menu mostra o nome e cai no e-mail quando a conta não tem nome", async () => {
     window.history.replaceState(null, "", "/entrar");
     withSession({ authRequired: true, user: { ...USER, name: "Jogadora" }, socialProviders: [] });
-    expect(await screen.findByRole("link", { name: "Minha conta (jogadora@example.test)" })).toHaveTextContent("Jogadora");
-    expect(screen.getByRole("link", { name: "Minha conta (jogadora@example.test)" })).not.toHaveTextContent("example.test");
+    const account = await screen.findByRole("button", { name: "Conta: Jogadora" });
+    expect(account).toHaveTextContent("Jogadora");
+    expect(account).not.toHaveTextContent("example.test");
+    // O e-mail fica no cabeçalho do menu, não no topo.
+    fireEvent.click(account);
+    expect(screen.getByRole("menu", { name: "Conta" })).toHaveTextContent("jogadora@example.test");
   });
 });
 

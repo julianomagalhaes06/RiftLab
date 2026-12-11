@@ -34,9 +34,16 @@ for (const width of [1280, 360]) {
     await page.getByLabel("Senha", { exact: true }).fill("Senha-Correta-1");
     await page.keyboard.press("Enter");
 
-    await expect(page.getByRole("link", { name: "Minha conta (jogadora@example.test)" })).toBeVisible();
+    // Com sessão, um menu da conta no topo: Minha conta e Sair ficam dentro dele.
+    const account = page.getByRole("button", { name: /^Conta: / });
+    await expect(account).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Áreas principais" })).toBeVisible();
-    await page.getByRole("button", { name: "Sair" }).click();
+    await account.click();
+    const menu = page.getByRole("menu", { name: "Conta" });
+    await expect(menu).toContainText("jogadora@example.test");
+    const box = await menu.boundingBox();
+    expect(box && box.x >= 0 && box.x + box.width <= (page.viewportSize()?.width ?? 0)).toBe(true);
+    await menu.getByRole("menuitem", { name: "Sair" }).click();
     // Sair leva ao início, e o topo volta a oferecer Entrar.
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole("heading", { name: /Entenda cada compra/ })).toBeVisible();
