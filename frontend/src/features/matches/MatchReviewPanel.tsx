@@ -154,6 +154,8 @@ export function MatchReviewPanel({
   const review = state.review;
   const opponent = review.lane ? participants.find((p) => p.participantId === review.lane?.opponentId) : null;
   const { counts } = review;
+  // A versão começa pelo patch da referência (ex.: "16.23-solo-v1").
+  const refPatch = review.referenceVersion?.match(/^\d+\.\d+/)?.[0] ?? null;
   const lastLane = review.lane?.minutes.at(-1);
   const goldDiff = lastLane ? lastLane.own.gold - lastLane.opponent.gold : null;
   const moments = review.winProbability?.keyMoments ?? [];
@@ -285,10 +287,10 @@ export function MatchReviewPanel({
       <details className="how-to-read review-how">
         <summary>Como ler esta revisão</summary>
         <p>
-          {review.referenceVersion
+          {refPatch
             ? review.referenceInherited
-              ? `Referência do 16.19 Solo/Duo; esta partida é do ${review.patch} (${queueLabel(review.queue)}).`
-              : "Referência do 16.19 Solo/Duo."
+              ? `Referência: Solo/Duo de elo alto do ${refPatch}; esta partida é do ${review.patch} (${queueLabel(review.queue)}).`
+              : `Referência: Solo/Duo de elo alto do ${refPatch}.`
             : "A referência ainda não está disponível neste ambiente."}{" "}
           Comum não quer dizer certo: mostra o que jogadores parecidos costumam fazer.
         </p>

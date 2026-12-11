@@ -89,7 +89,9 @@ class Settings(BaseSettings):
 
     # F1 (CC-1003/CC-1004): referência da revisão e modelo de chance de vitória, ambos
     # agregados e versionados em configs/match-review (ausentes ⇒ a revisão sai sem eles).
-    match_review_reference_path: str = "/app/configs/match-review/reference-16.19-solo-v1.json"
+    # Desde 11/12/2026 a revisão compara com a mesma referência de elo alto do 16.23 da tela de
+    # Campeões (antes, 16.19 de todos os elos); o modelo de chance de vitória segue no 16.19.
+    match_review_reference_path: str = "/app/configs/match-review/reference-16.23-solo-v1.json"
     win_probability_model_path: str = "/app/configs/match-review/win-probability-16.19-v1.json"
     # Tela de Campeões (11/12/2026): build mais comum por campeão e rota, da referência agregada
     # de elo alto do patch (mesmo formato da revisão; ausente ⇒ a tela fica sem build).

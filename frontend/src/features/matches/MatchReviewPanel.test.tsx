@@ -80,7 +80,7 @@ describe("revisão da partida", () => {
     // Momentos e metodologia ficam recolhidos, mas presentes.
     expect(section).toHaveTextContent("O que mudou a chance (1 momento)");
     expect(section).toHaveTextContent("2 min: −19 pontos percentuais (você morreu, 2 abates do adversário, dragão do adversário).");
-    expect(section).toHaveTextContent("Referência do 16.19 Solo/Duo; esta partida é do 16.20");
+    expect(section).toHaveTextContent("Referência: Solo/Duo de elo alto do 16.19; esta partida é do 16.20");
     expect(section).toHaveTextContent("Comum não quer dizer certo");
     expect(screen.getByRole("img", { name: /no fim, 45%/ })).toBeInTheDocument();
   });

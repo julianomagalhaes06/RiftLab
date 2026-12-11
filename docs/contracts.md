@@ -290,7 +290,7 @@ Como em sites de estatísticas, qualquer Riot ID do servidor BR pode ser consult
 
 `GET /api/v1/matches/{matchId}/review?participantId=N` é só leitura (transação READ ONLY). Usa as decisões da extração corrente, a linha do tempo, os quadros gravados na preparação e dois artefatos agregados e versionados em `configs/match-review/`:
 
-- a referência `reference-16.19-solo-v1.json`, com contagens por campeão × rota × etapa e prioridade de habilidades por campeão × rota, sem identificador;
+- a referência `reference-16.23-solo-v1.json` (elo alto do BR1, 5.390 partidas; desde 11/12/2026, a mesma da tela de Campeões; antes, `reference-16.19-solo-v1.json`, de todos os elos), com contagens por campeão × rota × etapa e prioridade de habilidades por campeão × rota, sem identificador;
 - o modelo `win-probability-16.19-v1.json`, com coeficientes, avaliação e gate.
 
 Sem algum dos artefatos, a revisão sai sem a parte correspondente.

@@ -177,7 +177,7 @@ O botão **Atualizar** consulta a Riot de novo; perfis consultados há menos de 
 - **Fase de rotas:** ouro, XP e farm aos 10 e 15 minutos contra o oponente direto.
 - **Chance de vitória:** um gráfico por minuto com os momentos em que ela mais mudou.
 
-A referência vem de cerca de 9 mil partidas do 16.19 Solo/Duo e vale por herança, com aviso, para outros patches e para o Flex. O modelo de chance de vitória foi avaliado uma única vez, com critério fixado antes, e passou (calibração 0,016; detalhes em `results.md` §9.5). Comum não quer dizer certo, e a chance de vitória é correlação: a tela diz quando ela mudou, nunca "você perdeu por isso". O cartão do Histórico mostra quantas compras da conta entraram na revisão. Contrato em `contracts.md` (CC-1003–CC-1005).
+A referência vem de 5.390 partidas Solo/Duo de elo alto do 16.23 no BR1 (até 11/12/2026, de cerca de 9 mil partidas do 16.19 de todos os elos) e vale por herança, com aviso, para outros patches e para o Flex. O modelo de chance de vitória foi avaliado uma única vez, com critério fixado antes, e passou (calibração 0,016; detalhes em `results.md` §9.5). Comum não quer dizer certo, e a chance de vitória é correlação: a tela diz quando ela mudou, nunca "você perdeu por isso". O cartão do Histórico mostra quantas compras da conta entraram na revisão. Contrato em `contracts.md` (CC-1003–CC-1005).
 
 **Regras novas de inventário (CC-1001/CC-1002).** Dez regras, com formas encontradas no treino do 16.19, foram confirmadas numa execução única e pré-registrada sobre 1.534 partidas coletadas para isso no 16.19 e no 16.20, em Solo/Duo e Flex:
 
