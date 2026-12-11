@@ -97,6 +97,15 @@ for (const width of [1280, 360]) {
     await expect(first.getByText("Antes · seu porquê")).toBeVisible();
     await expect(first.getByText(/Revisita em 05\/12\/2026 · mudei de ideia/)).toBeVisible();
     await expect(page.getByRole("tab", { name: /Revisitar/ })).toContainText("1");
+    // O ícone do item ocupa a própria caixa inteira, sem sobra à direita (10/12/2026).
+    await expect(first.locator(".journal-choice .item-icon img").first()).toBeVisible();
+    const offsets = await first.locator(".journal-choice .item-icon").evaluateAll((icons) =>
+      icons.map((icon) => {
+        const box = icon.getBoundingClientRect();
+        const img = icon.querySelector("img")?.getBoundingClientRect();
+        return img ? [Math.round(img.left - box.left), Math.round(box.width - img.width), Math.round(box.width)] : null;
+      }));
+    expect(offsets).toEqual([[0, 0, 28], [0, 0, 28]]);
     await noHorizontalScroll(page);
     await page.screenshot({ path: `${evidence}/entradas-${width}.png`, fullPage: true, animations: "disabled" });
 

@@ -3,7 +3,9 @@
   display: inline-flex;
   width: 32px;
   height: 32px;
-  flex: 0 0 32px;
+  /* Reserva a largura que o ícone tiver (32 px por padrão ou a de cada tela): com uma base fixa
+     de 32 px, um ícone reduzido ficava encostado à esquerda numa caixa maior (10/12/2026). */
+  flex: none;
   overflow: hidden;
   border-radius: 4px;
   background: var(--color-surface-alt);

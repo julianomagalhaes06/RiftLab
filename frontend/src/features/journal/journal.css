@@ -112,8 +112,7 @@
 .journal-choice__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; font-size: .9375rem; }
 .journal-choice__row--best { color: var(--ntext-muted); font-size: .875rem; }
 .journal-choice__item { display: inline-flex; align-items: center; gap: var(--space-1); }
-.journal-choice__item .item-icon,
-.journal-choice__item img { width: 28px; height: 28px; }
+.journal-choice__item .item-icon { width: 28px; height: 28px; }
 .journal-choice__skip {
   display: grid;
   place-items: center;
