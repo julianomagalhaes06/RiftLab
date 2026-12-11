@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../../app/App";
 import { createMockApi, json, problem } from "../../test/mockApi";
@@ -48,8 +48,17 @@ describe("Minha conta: vínculo pelo ícone de perfil (Sprint 2, #12)", () => {
     expect(await screen.findByRole("heading", { name: "Conta Riot vinculada" })).toBeInTheDocument();
     expect(document.querySelector(".account-card__riot")).toHaveTextContent("Jogadora#BR1");
 
+    // Desvincular pede confirmação: Cancelar não desfaz nada; Desvincular desfaz.
     fireEvent.click(screen.getByRole("button", { name: "Desvincular conta" }));
+    const dialog = await screen.findByRole("dialog", { name: "Desvincular a conta Riot?" });
+    expect(dialog).toHaveTextContent("deixam de usar as partidas de Jogadora#BR1");
+    expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    expect(mock.callsTo("DELETE", /riot-link$/)).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Desvincular conta" }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Desvincular a conta Riot?" })).getByRole("button", { name: "Desvincular" }));
     expect(await screen.findByRole("heading", { name: "Vincular conta Riot" })).toBeInTheDocument();
+    expect(mock.callsTo("DELETE", /riot-link$/)).toHaveLength(1);
   });
 
   it("sem contas locais, explica que a conta vem da configuração", async () => {

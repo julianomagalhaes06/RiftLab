@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { ConfirmDialog } from "../../shared/ui/ConfirmDialog";
 import { api, type RiotLinkState } from "../../shared/api/client";
 import { isApiError } from "../../shared/api/errors";
 import { messageForCode } from "../../shared/api/messages";
@@ -43,6 +44,8 @@ export function AccountPage() {
   const [riotId, setRiotId] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Desvincular pede confirmação: tira as partidas da conta do Painel e do Histórico.
+  const [confirmUnlink, setConfirmUnlink] = useState(false);
   const inputId = useId();
   const errorId = useId();
   const checking = useRef(false);
@@ -161,9 +164,21 @@ export function AccountPage() {
               <p className="account-card__riot">{link.gameName}<span>#{link.tagLine}</span></p>
               <p className="muted">Vinculada em {new Date(link.linkedAt ?? "").toLocaleString("pt-BR")}.</p>
             </div>
-            <button type="button" className="button button--secondary" disabled={busy} onClick={() => void run(async () => { await api.unlinkRiot(); })}>
+            <button type="button" className="button button--secondary" disabled={busy} onClick={() => setConfirmUnlink(true)}>
               {busy ? "Desvinculando…" : "Desvincular conta"}
             </button>
+            <ConfirmDialog
+              open={confirmUnlink}
+              title="Desvincular a conta Riot?"
+              body={`O Painel e o Histórico deixam de usar as partidas de ${link.gameName}#${link.tagLine}. As partidas importadas, as análises e o diário continuam guardados. Para vincular de novo, você vai precisar comprovar a conta trocando o ícone de perfil.`}
+              confirmLabel={busy ? "Desvinculando…" : "Desvincular"}
+              busy={busy}
+              onCancel={() => setConfirmUnlink(false)}
+              onConfirm={() => {
+                setConfirmUnlink(false);
+                void run(async () => { await api.unlinkRiot(); });
+              }}
+            />
           </> : link.state === "PENDING" && icon != null ? <>
             <h3>Comprove que a conta é sua</h3>
             <ol className="account-steps">

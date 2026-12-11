@@ -13,7 +13,7 @@ import { Link } from "../../shared/router/Link";
 import { ErrorNotice } from "../../shared/ui/ErrorNotice";
 import { Select } from "../../shared/ui/Select";
 import { GameIcon } from "../../shared/ui/GameIcon";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { ConfirmDialog } from "../../shared/ui/ConfirmDialog";
 import { EntryCard } from "./JournalEntryCard";
 import { PERIODS } from "./journalText";
 

@@ -1,0 +1,18 @@
+/* Confirmação de ação que não se desfaz (apagar no Diário, desvincular a conta Riot). */
+.confirm-dialog {
+  width: min(28rem, calc(100vw - 2 * var(--space-3)));
+  padding: var(--space-4);
+  border: 1px solid var(--nline2);
+  border-radius: var(--radius-md);
+  background: var(--n1);
+  color: var(--ntext);
+  box-shadow: 0 24px 64px var(--shadow-float);
+}
+.confirm-dialog::backdrop { background: var(--hero-scrim-heavy); }
+.confirm-dialog h3 { margin: 0 0 var(--space-1); }
+.confirm-dialog p { margin: 0 0 var(--space-3); color: var(--ntext-muted); line-height: 1.5; }
+.confirm-dialog__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-1); }
+.confirm-dialog__danger { border-color: var(--loss); background: var(--loss); color: var(--on-color); }
+@media (hover: hover) {
+  .confirm-dialog__danger:hover:not(:disabled) { border-color: var(--loss); background: var(--loss); filter: brightness(1.08); }
+}
