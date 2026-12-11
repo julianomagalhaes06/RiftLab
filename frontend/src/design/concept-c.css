@@ -38,6 +38,14 @@
 .app__topbar .player-search input { width: 200px; min-height: 44px; border-right: 0; border-radius: 0; font-size: .875rem; }
 .player-search__submit { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--nline-strong); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; background: var(--n1); color: var(--ntext-muted); cursor: pointer; }
 .player-search__submit:hover { color: var(--ntext); background: var(--n2); }
+/* Barra do topo como uma moldura só (10/12/2026): contorno externo na mesma cor (servidor, campo e
+   lupa) e divisões internas mais suaves. O campo tinha borda escura e a lupa, clara. */
+.app__topbar .player-search input { border-left: 0; }
+.app__topbar .player-search input:not([aria-invalid="true"]):not(:focus-visible) { border-color: var(--nline-strong); }
+/* Divisões como linha interna (sombra de 1 px): bordas de cores diferentes faziam um "dente" no
+   canto onde se encontram. */
+.app__topbar .region-picker__button { box-shadow: inset -1px 0 0 var(--nline); }
+.app__topbar .player-search__submit { border-left: 0; box-shadow: inset 1px 0 0 var(--nline); }
 /* Campo e botão com 44 px de altura (alvo de toque do Arena). Antes eram 36 px com uma faixa
    ::after no botão; a faixa saiu porque o próprio botão já tem a altura (CC-1209). */
 .player-search__submit { position: relative; }
