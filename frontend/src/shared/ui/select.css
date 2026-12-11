@@ -141,11 +141,37 @@
     }
   }
 
+  /* Lista aberta: entra em 150 ms (esmaece e desliza 4 px) e sai em 100 ms (só esmaece). */
+  .select__control::picker(select) {
+    opacity: 0;
+    transition-property: opacity, display, overlay;
+    transition-duration: 100ms;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+  }
+
+  .select__control:open::picker(select) {
+    opacity: 1;
+    transition-property: opacity, translate, display, overlay;
+    transition-duration: 150ms;
+  }
+
+  @starting-style {
+    .select__control:open::picker(select) { opacity: 0; }
+  }
+
   .select__control:open { border-color: var(--accent); }
   .select__control:open + .select__chevron { rotate: 180deg; color: var(--accent); }
 }
 
-/* A seta gira ao abrir; com movimento reduzido, troca direto (a cor roxa continua avisando). */
+/* A seta gira ao abrir e a lista desliza 4 px ao entrar; com movimento reduzido, só esmaece e a
+   seta troca direto (a cor roxa continua avisando). */
 @media (prefers-reduced-motion: no-preference) {
   .select__chevron { transition-property: color, rotate; }
+
+  @supports (appearance: base-select) {
+    @starting-style {
+      .select__control:open::picker(select) { translate: 0 -4px; }
+    }
+  }
 }

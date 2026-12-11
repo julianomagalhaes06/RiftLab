@@ -9,9 +9,14 @@ import { REGIONS, type Region } from "./regions";
  * funcionam. Botão + listbox (padrão APG): Enter/Espaço/↓ abrem, ↑/↓/Home/End andam, letra pula
  * para a sigla, Enter escolhe, Esc fecha; o foco volta ao botão.
  */
+const CLOSE_MS = 100;
+
 export function RegionPicker({ region, onChange }: { region: Region; onChange: (region: Region) => void }) {
   const listId = useId();
   const [open, setOpen] = useState(false);
+  // Fechando: a lista fica 100 ms na tela só esmaecendo (saída mais curta que a entrada) e some.
+  const [closing, setClosing] = useState(false);
+  const closingTimer = useRef<number | null>(null);
   const [active, setActive] = useState(0);
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLUListElement>(null);
@@ -23,6 +28,10 @@ export function RegionPicker({ region, onChange }: { region: Region; onChange: (
   // A lista fica no fim da página (portal), em posição fixa logo abaixo da barra de busca: a
   // vitrine corta o que passa da borda (overflow hidden) e não pode cortar a lista. Se não
   // houver espaço embaixo, ela abre para cima. Acompanha a rolagem e o tamanho da janela.
+  useEffect(() => () => {
+    if (closingTimer.current !== null) window.clearTimeout(closingTimer.current);
+  }, []);
+
   useLayoutEffect(() => {
     if (!open) return undefined;
     const update = () => {
@@ -68,11 +77,23 @@ export function RegionPicker({ region, onChange }: { region: Region; onChange: (
 
   function show(index = selectedIndex) {
     setActive(index);
+    if (closingTimer.current !== null) window.clearTimeout(closingTimer.current);
+    setClosing(false);
     setOpen(true);
   }
 
-  function close(returnFocus = true) {
+  function hide() {
     setOpen(false);
+    setClosing(true);
+    if (closingTimer.current !== null) window.clearTimeout(closingTimer.current);
+    closingTimer.current = window.setTimeout(() => {
+      setClosing(false);
+      closingTimer.current = null;
+    }, CLOSE_MS);
+  }
+
+  function close(returnFocus = true) {
+    hide();
     if (returnFocus) button.current?.focus();
   }
 
@@ -121,7 +142,7 @@ export function RegionPicker({ region, onChange }: { region: Region; onChange: (
   function onBlur(event: FocusEvent<HTMLElement>) {
     const next = event.relatedTarget as Node | null;
     // A lista está fora da caixa no DOM (portal): sair da caixa para a lista não fecha.
-    if (open && !button.current?.parentElement?.contains(next) && !list.current?.contains(next)) setOpen(false);
+    if (open && !button.current?.parentElement?.contains(next) && !list.current?.contains(next)) hide();
   }
 
   return (
@@ -141,7 +162,7 @@ export function RegionPicker({ region, onChange }: { region: Region; onChange: (
         <span className="region-picker__code">{region.label}</span>
         <GameIcon name="chevron" size={14} className="region-picker__chevron" />
       </button>
-      {open ? createPortal(
+      {open || closing ? createPortal(
         <ul
           ref={list}
           id={listId}
@@ -149,7 +170,9 @@ export function RegionPicker({ region, onChange }: { region: Region; onChange: (
           tabIndex={-1}
           aria-label="Servidor"
           aria-activedescendant={optionId(active)}
-          className="region-picker__list"
+          aria-hidden={open ? undefined : true}
+          inert={!open}
+          className={open ? "region-picker__list" : "region-picker__list is-closing"}
           style={place ?? { visibility: "hidden" }}
           onKeyDown={onListKey}
           onBlur={onBlur}
