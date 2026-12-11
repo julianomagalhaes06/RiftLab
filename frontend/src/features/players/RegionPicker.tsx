@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent } from "react";
+import { createPortal } from "react-dom";
 import { GameIcon } from "../../shared/ui/GameIcon";
 import { REGIONS, type Region } from "./regions";
 
@@ -17,12 +18,53 @@ export function RegionPicker({ region, onChange }: { region: Region; onChange: (
   const selectedIndex = Math.max(0, REGIONS.findIndex((option) => option.id === region.id));
   const optionId = (index: number) => `${listId}-${index}`;
 
+  const [place, setPlace] = useState<CSSProperties | null>(null);
+
+  // A lista fica no fim da página (portal), em posição fixa logo abaixo da barra de busca: a
+  // vitrine corta o que passa da borda (overflow hidden) e não pode cortar a lista. Se não
+  // houver espaço embaixo, ela abre para cima. Acompanha a rolagem e o tamanho da janela.
+  useLayoutEffect(() => {
+    if (!open) return undefined;
+    const update = () => {
+      const own = button.current;
+      if (!own) return;
+      const form = own.closest(".player-search") ?? own;
+      const field = form.querySelector("input") ?? own;
+      const bar = field.getBoundingClientRect();
+      const left = Math.max(8, Math.min(form.getBoundingClientRect().left, window.innerWidth - 8 - 320));
+      const below = window.innerHeight - bar.bottom - 16;
+      const above = bar.top - 16;
+      const up = below < 200 && above > below;
+      setPlace(
+        up
+          ? { left, bottom: window.innerHeight - bar.top + 6, maxHeight: Math.min(352, above) }
+          : { left, top: bar.bottom + 6, maxHeight: Math.min(352, below) },
+      );
+    };
+    update();
+    window.addEventListener("resize", update);
+    window.addEventListener("scroll", update, true);
+    return () => {
+      window.removeEventListener("resize", update);
+      window.removeEventListener("scroll", update, true);
+    };
+  }, [open]);
+
   useEffect(() => {
-    if (!open) return;
-    list.current?.focus();
-    document.getElementById(optionId(active))?.scrollIntoView?.({ block: "nearest" });
+    if (!open || !place) return;
+    const box = list.current;
+    if (!box) return;
+    if (document.activeElement !== box) box.focus({ preventScroll: true });
+    // Rola só a lista até a opção ativa: scrollIntoView rolava também a página e a vitrine.
+    const option = document.getElementById(optionId(active));
+    if (option) {
+      if (option.offsetTop < box.scrollTop) box.scrollTop = option.offsetTop - 4;
+      else if (option.offsetTop + option.offsetHeight > box.scrollTop + box.clientHeight) {
+        box.scrollTop = option.offsetTop + option.offsetHeight - box.clientHeight + 4;
+      }
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- rolar só ao abrir e ao mover
-  }, [open, active]);
+  }, [open, place, active]);
 
   function show(index = selectedIndex) {
     setActive(index);
@@ -76,8 +118,10 @@ export function RegionPicker({ region, onChange }: { region: Region; onChange: (
     }
   }
 
-  function onBlur(event: FocusEvent<HTMLDivElement>) {
-    if (open && !event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false);
+  function onBlur(event: FocusEvent<HTMLElement>) {
+    const next = event.relatedTarget as Node | null;
+    // A lista está fora da caixa no DOM (portal): sair da caixa para a lista não fecha.
+    if (open && !button.current?.parentElement?.contains(next) && !list.current?.contains(next)) setOpen(false);
   }
 
   return (
@@ -97,7 +141,7 @@ export function RegionPicker({ region, onChange }: { region: Region; onChange: (
         <span className="region-picker__code">{region.label}</span>
         <GameIcon name="chevron" size={14} className="region-picker__chevron" />
       </button>
-      {open ? (
+      {open ? createPortal(
         <ul
           ref={list}
           id={listId}
@@ -106,7 +150,9 @@ export function RegionPicker({ region, onChange }: { region: Region; onChange: (
           aria-label="Servidor"
           aria-activedescendant={optionId(active)}
           className="region-picker__list"
+          style={place ?? { visibility: "hidden" }}
           onKeyDown={onListKey}
+          onBlur={onBlur}
         >
           {REGIONS.map((option, index) => {
             const selected = option.id === region.id;
@@ -137,7 +183,8 @@ export function RegionPicker({ region, onChange }: { region: Region; onChange: (
               </li>
             );
           })}
-        </ul>
+        </ul>,
+        document.body,
       ) : null}
     </div>
   );

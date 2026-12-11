@@ -129,7 +129,6 @@
   color: var(--hero-ink);
   font-size: .9375rem;
 }
-.player-search--hero .region-picker__list { top: calc(100% + 14px); left: -7px; }
 .player-search--hero input::placeholder { color: var(--hero-ink-muted); }
 .player-search--hero input:focus { border-color: var(--accent); outline: 2px solid var(--accent-ring); outline-offset: 2px; }
 .player-search--hero .player-search__submit {

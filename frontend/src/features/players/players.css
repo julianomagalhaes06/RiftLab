@@ -54,13 +54,12 @@
   .region-picker__chevron { transition: rotate 150ms ease-out, color 150ms ease-out; }
 }
 .region-picker__list {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  z-index: 30;
+  /* fixa e no fim da página (portal): a posição vem do componente, junto à barra de busca */
+  position: fixed;
+  z-index: 40;
   width: 20rem;
-  max-width: calc(100vw - 32px);
-  max-height: min(60vh, 22rem);
+  max-width: calc(100vw - 16px);
+  text-align: left;
   margin: 0;
   padding: 4px;
   overflow-y: auto;
