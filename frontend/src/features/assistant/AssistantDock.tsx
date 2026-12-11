@@ -69,6 +69,7 @@ export function AssistantDock({ questionAnalysisId, objective, onObjective }: As
   const input = useRef<HTMLTextAreaElement>(null);
   const log = useRef<HTMLOListElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const returnFocus = useRef(false);
 
   useEffect(() => () => controller.current?.abort(), []);
   useEffect(() => {
@@ -80,11 +81,19 @@ export function AssistantDock({ questionAnalysisId, objective, onObjective }: As
     if (!open) return undefined;
     const onKey = (event: globalThis.KeyboardEvent) => {
       if (event.key !== "Escape") return;
+      returnFocus.current = true;
       setOpen(false);
-      fab.current?.focus();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
+  // Fechado o painel, o foco volta à bolinha depois que ele sai da tela (não durante o fechamento:
+  // em máquina lenta, o foco podia ser mexido entre um passo e outro).
+  useEffect(() => {
+    if (!open && returnFocus.current) {
+      returnFocus.current = false;
+      fab.current?.focus();
+    }
   }, [open]);
   // Terminada a espera, se o foco saiu do painel (botão desativado), ele volta para a caixa de texto.
   useEffect(() => {
@@ -110,8 +119,8 @@ export function AssistantDock({ questionAnalysisId, objective, onObjective }: As
   }
 
   function close() {
+    returnFocus.current = true;
     setOpen(false);
-    fab.current?.focus();
   }
 
   async function run<T>(kind: "interpreting" | "answering", timeoutMs: number, call: (signal: AbortSignal) => Promise<T>): Promise<{ value?: T; timedOut: boolean }> {
