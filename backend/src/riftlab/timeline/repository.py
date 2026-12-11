@@ -41,12 +41,13 @@ class SqlAlchemyTimelineRepository:
             return None
         return _event_from_row(row)
 
-    async def list_events(self, match_id: str) -> list[TimelineEvent]:
-        stmt = (
-            select(TimelineEventModel)
-            .where(TimelineEventModel.match_id == match_id)
-            .order_by(TimelineEventModel.timestamp_ms, TimelineEventModel.source_index)
-        )
+    async def list_events(
+        self, match_id: str, types: tuple[str, ...] | None = None
+    ) -> list[TimelineEvent]:
+        stmt = select(TimelineEventModel).where(TimelineEventModel.match_id == match_id)
+        if types is not None:
+            stmt = stmt.where(TimelineEventModel.type.in_(types))
+        stmt = stmt.order_by(TimelineEventModel.timestamp_ms, TimelineEventModel.source_index)
         result = await self._session.execute(stmt)
         return [_event_from_row(row) for row in result.scalars()]
 

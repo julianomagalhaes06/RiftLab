@@ -45,6 +45,7 @@ from riftlab.decisions.domain import (
 from riftlab.decisions.repository import SqlAlchemyDecisionRepository
 from riftlab.decisions.scope import DecisionScope, load_real_scope, scope_for_origin
 from riftlab.decisions.selection import DecisionPoint, build_versions, evaluate_decision
+from riftlab.decisions.tolerance import restored_by_undo
 from riftlab.ingestion.domain import ImportMode, Match
 from riftlab.ingestion.repository import SqlAlchemyIngestionRepository
 from riftlab.shared.db import unit_of_work
@@ -252,6 +253,7 @@ async def extract_decisions(
             return DecisionExtraction(
                 match_id, existing, True, await decisions.list_points(existing.id)
             )
+        restored = restored_by_undo(await timeline.list_events(match_id, ("ITEM_UNDO",)))
 
     # --- avaliação (pura) ---
     match_context = MatchContext.from_match(match)
@@ -281,6 +283,7 @@ async def extract_decisions(
             match=match_context,
             classification=classification,
             scope=scope,
+            restored=restored,
         ):
             stored.append(_to_stored(point, marker_id, anchor))
     marker = DecisionExtractionMarker(

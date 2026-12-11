@@ -4,7 +4,7 @@ import { Link } from "../../shared/router/Link";
 import { routeToPath } from "../../shared/router/routes";
 import { GameIcon, type GameIconName } from "../../shared/ui/GameIcon";
 import { ChampionAvatar } from "../history/ChampionAvatar";
-import { EARLY_ITEM_ONLY, FIRST_ANALYZED, earlyItemOnly, type Reason } from "./coverage";
+import { EARLY_ITEM_ONLY, FIRST_ANALYZED, earlyItemOnly, shownReasons, type Reason } from "./coverage";
 import { championName, decisionTimeMs, formatGameTime, reasonText, subReasonText } from "./format";
 
 /** Uma linha curta por motivo; o recorte vira a regra em linguagem simples, sem códigos. */
@@ -49,7 +49,7 @@ export function CoverageNotice({
   own: boolean;
 }) {
   const titleId = useId();
-  const reasons = decision.reasons ?? [];
+  const reasons = shownReasons(decision);
   if (!reasons.length) return null;
 
   if (!earlyItemOnly(decision)) {

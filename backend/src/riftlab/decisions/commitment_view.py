@@ -17,7 +17,7 @@ from riftlab.dataset.rows import RowsError, _catalog
 from riftlab.decisions.commitment import CompletionKind, assess_completion, path_start
 from riftlab.decisions.features import build_pre_decision_view
 from riftlab.decisions.models import DecisionPointModel
-from riftlab.decisions.tolerance import tolerate
+from riftlab.decisions.tolerance import restored_by_undo, tolerate
 from riftlab.timeline.repository import SqlAlchemyTimelineRepository
 
 
@@ -43,7 +43,8 @@ async def commitment_summary(
         return None
     items = {item.item_id: item for item in bundle.items}
     kind_payload: dict[str, Any] = {"kind": CompletionKind.UNKNOWN.value}
-    tolerated = tolerate(build_pre_decision_view(target), bundle.classification)
+    restored = restored_by_undo(await timeline.list_events(point.match_id, ("ITEM_UNDO",)))
+    tolerated = tolerate(build_pre_decision_view(target), bundle.classification, restored)
     if tolerated is not None and rules is not None:
         champion = (point.features or {}).get("values", {}).get("self_champion_id")
         try:

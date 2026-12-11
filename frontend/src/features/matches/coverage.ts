@@ -16,7 +16,22 @@ export function earlyItemOnly(decision: DecisionState): boolean {
   return typeof ordinal === "number" && ordinal < FIRST_ANALYZED && subs.length > 0 && subs.every((s) => EARLY_ITEM_ONLY.has(s));
 }
 
+/**
+ * Motivos que valem para esta compra. Do 3º item em diante campeão e rota não restringem: uma
+ * extração antiga com inventário incerto ainda os listava, e a tela culpava a cobertura.
+ */
+export function shownReasons(decision: DecisionState): Reason[] {
+  const reasons = decision.reasons ?? [];
+  const ordinal = decision.mainItemOrdinal;
+  if (typeof ordinal !== "number" || ordinal < FIRST_ANALYZED) return reasons;
+  return reasons.flatMap((r) => {
+    if (r.code !== "OUT_OF_SCOPE") return [r];
+    const subs = (r.subReasons ?? []).filter((s) => !EARLY_ITEM_ONLY.has(s));
+    return subs.length ? [{ ...r, subReasons: subs }] : [];
+  });
+}
+
 /** Selo do topo para quem não tem análise: não é erro, é o limite atual do modelo. */
 export function coverageChip(decision: DecisionState): string {
-  return (decision.reasons ?? []).some((r) => r.code === "OUT_OF_SCOPE") ? "Fora da cobertura" : "Sem análise";
+  return shownReasons(decision).some((r) => r.code === "OUT_OF_SCOPE") ? "Fora da cobertura" : "Sem análise";
 }

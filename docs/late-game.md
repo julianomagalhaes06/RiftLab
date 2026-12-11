@@ -16,7 +16,7 @@ decisões de 1º/2º item de atiradores), no instante em que o item ficava pront
 
 Analisar esse instante premia "terminar o que começou". Por isso, a partir do 2º item principal,
 a decisão é analisada na **âncora de compromisso**: a primeira compra depois do item principal
-anterior (`decisions/commitment.py`, `decisions/anchoring.py`, seleção `decision_selection_v3`).
+anterior (`decisions/commitment.py`, `decisions/anchoring.py`, seleção `decision_selection_v3`, hoje v4).
 Inventário, orçamento, nível, features e recorte vêm da âncora; o 1º item não tem item anterior
 e continua no instante da compra. Depois da revelação no modo Estudo, a compra é classificada
 (`FORCED`, `SHARED` ou `OPEN`) e a tela diz quando o caminho começou e quanto já estava pago.

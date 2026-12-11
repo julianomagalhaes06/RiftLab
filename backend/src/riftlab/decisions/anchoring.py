@@ -17,7 +17,7 @@ instante) continua a da compra, para a linha do banco seguir ligada ao seu estad
 from __future__ import annotations
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -80,8 +80,10 @@ def anchor_points(
     match: MatchContext,
     classification: ItemClassificationTable | None,
     scope: DecisionScope,
+    restored: Mapping[int, int] | None = None,
 ) -> list[tuple[DecisionPoint, AnchorInfo | None]]:
-    """Pontos de UM participante, na ordem dos estados, com a âncora de cada item principal."""
+    """Pontos de UM participante, na ordem dos estados, com a âncora de cada item principal.
+    `restored` (tolerance.restored_by_undo) nomeia o item dos desfazeres na forma beforeId=0."""
     if len(states) != len(points):
         raise ValueError("estados e pontos desalinhados")
     pairs = sorted(zip(states, points, strict=True), key=lambda sp: sp[0].event_source_index)
@@ -104,7 +106,7 @@ def anchor_points(
             ordered_states, target_index=state.event_source_index, previous_main=prior
         )
         assert anchor is not None  # o próprio estado do alvo é candidato a âncora
-        out.append(_at_anchor(point, anchor, participants, match, classification, scope))
+        out.append(_at_anchor(point, anchor, participants, match, classification, scope, restored))
     return out
 
 
@@ -115,9 +117,10 @@ def _at_anchor(
     match: MatchContext,
     classification: ItemClassificationTable,
     scope: DecisionScope,
+    restored: Mapping[int, int] | None = None,
 ) -> tuple[DecisionPoint, AnchorInfo]:
     view = build_pre_decision_view(anchor)
-    tolerated = tolerate(view, classification)
+    tolerated = tolerate(view, classification, restored)
     reasons = [
         r for r in point.reasons if r.code in _TARGET_CODES or r.code == REASON_MISSING_CATALOG
     ]
@@ -128,7 +131,9 @@ def _at_anchor(
             "UNSPECIFIED_PRE_DECISION_UNCERTAINTY"
         ]
         reasons.append(EligibilityReason(REASON_INVENTORY_UNCERTAIN, tuple(dict.fromkeys(subs))))
-        scope_subs = list(scope.out_of_scope_reasons(match, participant))
+        # A ordem do item fica sem confirmação, mas a contagem da compra serve para não culpar
+        # campeão e rota num item que já é 3º ou mais: o motivo real é o inventário.
+        scope_subs = list(scope.out_of_scope_reasons(match, participant, point.main_item_ordinal))
     else:
         main_units = 0
         unclassifiable = False

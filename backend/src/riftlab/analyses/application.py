@@ -33,7 +33,7 @@ from riftlab.dataset.rows import RowsError, _catalog
 from riftlab.decisions.domain import IncompatibleStateError
 from riftlab.decisions.features import PreDecisionView, build_pre_decision_view
 from riftlab.decisions.models import DecisionPointModel
-from riftlab.decisions.tolerance import tolerate
+from riftlab.decisions.tolerance import restored_by_undo, tolerate
 from riftlab.ingestion.models import MatchModel
 from riftlab.ml.registry import resolve_active
 from riftlab.ranking.engine import (
@@ -239,7 +239,10 @@ async def _compute(
         return _empty(decision_id, objective, "INSUFFICIENT_EVIDENCE", [exc.code], catalog_label)
     tolerated_inventory = False
     if anchor is not None:
-        tolerated = tolerate(view, bundle.classification)
+        restored = restored_by_undo(
+            await SqlAlchemyTimelineRepository(session).list_events(point.match_id, ("ITEM_UNDO",))
+        )
+        tolerated = tolerate(view, bundle.classification, restored)
         if tolerated is None:
             return _empty(
                 decision_id,

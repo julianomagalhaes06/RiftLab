@@ -11,7 +11,10 @@ from riftlab.shared.errors import DomainError
 
 # v2 (CC-1005): itens possuídos que são resultado de linhagem (cadeia do item de Apoio,
 # transformações) contam pela identidade da origem ao classificar o inventário.
-DECISION_SELECTION_VERSION = "decision_selection_v3"  # v3 (CC-1501): âncora de compromisso
+# v3 (CC-1501): âncora de compromisso. v4: a tolerância nomeia o item do desfazer na forma
+# beforeId=0 (troca de amuleto desfeita não deixa mais a partida sem análise) e o item 3º+ com
+# inventário incerto não culpa campeão e rota.
+DECISION_SELECTION_VERSION = "decision_selection_v4"
 FEATURE_SCHEMA_VERSION = "feature_schema_v1"
 
 # Códigos de elegibilidade. Os três primeiros são os mínimos do contrato

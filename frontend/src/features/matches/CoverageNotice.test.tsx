@@ -80,4 +80,22 @@ describe("cartão da cobertura de uma compra sem análise", () => {
     const note = screen.getByRole("note", { name: /Não deu para reconstruir com segurança/ });
     expect(note).toHaveTextContent("Detalhe: item desconhecido no catálogo.");
   });
+
+  it("do 3º item em diante, inventário incerto não vira culpa da cobertura", () => {
+    // Extração antiga do Gragas: 4º item com inventário incerto ainda listava campeão e rota.
+    const late = early({
+      mainItemOrdinal: 4,
+      reasons: [
+        { code: "INVENTORY_UNCERTAIN", subReasons: ["UNDO_UNCORRELATED"] },
+        { code: "OUT_OF_SCOPE", subReasons: ["ROLE_OUT_OF_SCOPE", "CHAMPION_OUT_OF_SCOPE"] },
+      ],
+    });
+    expect(coverageChip(late)).toBe("Sem análise");
+    show(late, []);
+    const note = screen.getByRole("note", { name: /Não deu para reconstruir com segurança/ });
+    expect(note).not.toHaveTextContent(/a partir do 3º item/);
+    // Patch fora da janela continua valendo no 3º item em diante.
+    const old = early({ mainItemOrdinal: 4, reasons: [{ code: "OUT_OF_SCOPE", subReasons: ["PATCH_OUT_OF_SCOPE", "ROLE_OUT_OF_SCOPE"] }] });
+    expect(coverageChip(old)).toBe("Fora da cobertura");
+  });
 });

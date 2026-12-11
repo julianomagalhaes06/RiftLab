@@ -646,7 +646,7 @@ def test_every_output_carries_all_versions() -> None:
     assert point is not None
     assert point.versions.to_payload() == {
         "reconstructionVersion": RECONSTRUCTION_ALGORITHM_VERSION,
-        "selectionVersion": "decision_selection_v3",
+        "selectionVersion": "decision_selection_v4",
         "featureSchemaVersion": "feature_schema_v1",
         "scopeVersion": "test_scope_v1",
         "catalogId": str(CATALOG_ID),

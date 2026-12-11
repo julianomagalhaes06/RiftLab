@@ -237,6 +237,9 @@ class LevelView:
 class PreReason:
     code: str
     item_id: int | None
+    # Evento que gerou a dúvida: a tolerância usa para nomear o item de um desfazer
+    # (tolerance.restored_by_undo).
+    event_source_index: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -332,7 +335,13 @@ def build_pre_decision_view(state: DecisionState) -> PreDecisionView:
         code = raw.get("code") if isinstance(raw, dict) else None
         if not isinstance(code, str) or not code:
             raise _malformed("preDecisionQuality.reasons com código inválido")
-        reasons.append(PreReason(code, _int_or_none(raw.get("itemId"), "reason.itemId")))
+        reasons.append(
+            PreReason(
+                code,
+                _int_or_none(raw.get("itemId"), "reason.itemId"),
+                _int_or_none(raw.get("eventSourceIndex"), "reason.eventSourceIndex"),
+            )
+        )
 
     trinket = _int_or_none(inventory.get("trinketItemId"), "inventory.trinketItemId")
     return PreDecisionView(
