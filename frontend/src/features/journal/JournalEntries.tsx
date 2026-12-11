@@ -11,6 +11,7 @@ import {
 } from "../../shared/api/client";
 import { Link } from "../../shared/router/Link";
 import { ErrorNotice } from "../../shared/ui/ErrorNotice";
+import { Select } from "../../shared/ui/Select";
 import { GameIcon } from "../../shared/ui/GameIcon";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { EntryCard } from "./JournalEntryCard";
@@ -144,38 +145,38 @@ export function JournalEntries({ onEntries }: { onEntries?: (count: number) => v
             <div id="journal-filters" className={showFilters ? "journal-filters is-open" : "journal-filters"}>
               <label className="journal-filter">
                 <span>Campeão</span>
-                <select value={filters.champion ?? ""} onChange={(event) => set("champion", event.target.value ? Number(event.target.value) : null)}>
+                <Select icon="sword" active={filters.champion != null} wrapperClassName="journal-filter__select" value={filters.champion ?? ""} onChange={(event) => set("champion", event.target.value ? Number(event.target.value) : null)}>
                   <option value="">Todos</option>
                   {facets?.champions.map((c) => <option key={c.championId} value={c.championId}>{c.name} ({c.count})</option>)}
-                </select>
+                </Select>
               </label>
               <label className="journal-filter">
                 <span>Objetivo</span>
-                <select value={filters.objective ?? ""} onChange={(event) => set("objective", (event.target.value || null) as ObjectivePriority | null)}>
+                <Select icon="target" active={filters.objective != null} wrapperClassName="journal-filter__select" value={filters.objective ?? ""} onChange={(event) => set("objective", (event.target.value || null) as ObjectivePriority | null)}>
                   <option value="">Todos</option>
                   {facets?.objectives.map((o) => <option key={o.value} value={o.value}>{o.label} ({o.count})</option>)}
-                </select>
+                </Select>
               </label>
               <label className="journal-filter">
                 <span>Nota</span>
-                <select value={filters.grade ?? ""} onChange={(event) => set("grade", (event.target.value || null) as JournalGrade | null)}>
+                <Select icon="star" active={filters.grade != null} wrapperClassName="journal-filter__select" value={filters.grade ?? ""} onChange={(event) => set("grade", (event.target.value || null) as JournalGrade | null)}>
                   <option value="">Todas</option>
                   {facets?.grades.map((g) => <option key={g.value} value={g.value}>{g.label} ({g.count})</option>)}
-                </select>
+                </Select>
               </label>
               <label className="journal-filter">
                 <span>Tema</span>
-                <select value={filters.theme ?? ""} onChange={(event) => set("theme", (event.target.value || null) as JournalThemeCode | null)}>
+                <Select icon="flame" active={filters.theme != null} wrapperClassName="journal-filter__select" value={filters.theme ?? ""} onChange={(event) => set("theme", (event.target.value || null) as JournalThemeCode | null)}>
                   <option value="">Todos</option>
                   {facets?.themes.map((t) => <option key={t.value} value={t.value}>{t.label} ({t.count})</option>)}
-                </select>
+                </Select>
               </label>
               <label className="journal-filter">
                 <span>Período</span>
-                <select value={filters.days ?? ""} onChange={(event) => set("days", event.target.value ? Number(event.target.value) : null)}>
+                <Select icon="clock" active={filters.days != null} wrapperClassName="journal-filter__select" value={filters.days ?? ""} onChange={(event) => set("days", event.target.value ? Number(event.target.value) : null)}>
                   <option value="">Tudo</option>
                   {PERIODS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
-                </select>
+                </Select>
               </label>
             </div>
           </div>

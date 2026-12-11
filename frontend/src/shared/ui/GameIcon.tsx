@@ -18,6 +18,7 @@ const PATHS = {
   arrow: <path d="M5 12h14M13 6l6 6-6 6" />,
   chat: <><path d="M4 5h16v11H9l-5 4V5Z" /><path d="M8 9.5h8M8 12.5h5" /></>,
   close: <path d="M6 6l12 12M18 6 6 18" />,
+  chevron: <path d="M6 9l6 6 6-6" />,
   alert: <><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5M12 16.4v.1" /></>,
   blade: <><path d="M20 4v3L10.5 16.5l-3-3L17 4h3Z" /><path d="m5.5 12.5 6 6M8 16l-4 4" /></>,
   check: <path d="m5 12.5 4.5 4.5L19 7.5" />,

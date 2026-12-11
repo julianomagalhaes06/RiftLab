@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Select } from "../../shared/ui/Select";
 import { api, type Dashboard as DashboardData, type DashboardQueueParam } from "../../shared/api/client";
 import { isAbortError } from "../../shared/api/errors";
 import { Link } from "../../shared/router/Link";
@@ -132,15 +133,15 @@ export function Dashboard() {
           <p className="page-head__lead">Olhe o contexto, reconheça padrões e estude as compras, sem prometer uma resposta universal.</p>
         </div>
         <div className="panel-filters" role="group" aria-label="Recorte do Painel">
-          <label>Fila<select value={queue} onChange={(event) => setQueue(event.target.value as DashboardQueueParam | "AUTO")}>
+          <label>Fila<Select icon="trophy" active={queue !== "AUTO"} value={queue} onChange={(event) => setQueue(event.target.value as DashboardQueueParam | "AUTO")}>
             <option value="AUTO">Automática</option><option value="RANKED_SOLO_5x5">Solo/Duo</option><option value="RANKED_FLEX_SR">Flex</option>
-          </select></label>
-          {demoEnabled ? <label>Origem<select value={origin} onChange={(event) => setOrigin(event.target.value as "REAL" | "DEMO")}>
+          </Select></label>
+          {demoEnabled ? <label>Origem<Select icon="map" value={origin} onChange={(event) => setOrigin(event.target.value as "REAL" | "DEMO")}>
             <option value="REAL">Conta própria · real</option><option value="DEMO">Demonstração sintética</option>
-          </select></label> : null}
-          <label>Partidas<select value={windowSize} onChange={(event) => setWindowSize(Number(event.target.value))}>
+          </Select></label> : null}
+          <label>Partidas<Select icon="chart" value={windowSize} onChange={(event) => setWindowSize(Number(event.target.value))}>
             {[10, 20, 50, 100].map((size) => <option key={size} value={size}>{size}</option>)}
-          </select></label>
+          </Select></label>
           {data ? <p className="panel-filters__hint">{queueSentence(data)}</p> : null}
         </div>
       </header>

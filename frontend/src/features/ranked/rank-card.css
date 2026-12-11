@@ -67,7 +67,7 @@
 
 /* Controles e estados dentro do card. */
 .rank-card__controls { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; margin-top: 10px; }
-.rank-card__controls select { min-height: 44px; }
+.rank-card__controls .select { min-width: 9rem; }
 .rank-card__controls small { color: var(--ntext-subtle); font-size: .75rem; }
 .rank-card__state { margin: 22px 0 0; color: var(--ntext-muted); line-height: 1.5; }
 .rank-card__note { margin: 14px 0 0; color: var(--ntext-subtle); font-size: .8125rem; line-height: 1.45; }

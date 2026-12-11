@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from "react";
+import { Select } from "../../shared/ui/Select";
 import { api, type HistorySyncStatus, type RankedMe, type RankedQueue } from "../../shared/api/client";
 import { active } from "../history/syncMessage";
 import "./ranked.css";
@@ -105,10 +106,10 @@ export function MyRank() {
         controls={
           <div className="rank-card__controls">
             <label className="sr-only" htmlFor={queueId}>Fila ranqueada</label>
-            <select id={queueId} aria-describedby={`${queueId}-hint`} value={queue} onChange={(event) => setSelection(event.target.value as RankedQueue)}>
+            <Select icon="trophy" active={selection !== null} id={queueId} aria-describedby={`${queueId}-hint`} value={queue} onChange={(event) => setSelection(event.target.value as RankedQueue)}>
               <option value="RANKED_SOLO_5x5">Solo/Duo</option>
               <option value="RANKED_FLEX_SR">Flex</option>
-            </select>
+            </Select>
             <small id={`${queueId}-hint`}>{selection === null ? "Seleção automática · melhor classificação disponível" : "Seleção manual · válida nesta página"}</small>
           </div>
         }

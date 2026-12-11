@@ -214,6 +214,14 @@ sempre com contorno `accent` de 3 px.
 - **Quantas compras o modelo analisa** (aba Compras): cartão `.notice` (cinza quando nenhuma, azul
   quando parte, verde quando todas), título humano ("Nenhuma das 2 compras pode ser analisada pelo
   modelo"), motivos em linguagem simples com contagem só quando parcial e o que ainda dá para ver.
+- **Select** (`shared/ui/Select.tsx`, `select.css`, 10/12/2026): um só para o site inteiro, sobre
+  o `<select>` nativo (teclado, leitor de tela e seletor do celular). Campo de 44 px, fundo `--n1`,
+  borda `--nline-strong`, seta própria (`chevron`) e ícone opcional à esquerda; hover clareia a
+  borda (só com mouse), foco com anel `--accent-ring`; `active` (filtro aplicado) pinta de roxo.
+  Com `appearance: base-select` (Chromium), a lista aberta segue o Arena: painel `--n1` com raio
+  concêntrico, opções de 40 px e ✓ roxo na escolhida; nos outros navegadores fica nativa. A seta
+  gira ao abrir (sem animação com movimento reduzido). Teclado: Enter abre, setas/End andam, Enter
+  escolhe. A região da busca de jogador continua com o seletor próprio colado na busca.
 - **Erros e avisos** (`shared/ui/ErrorNotice.tsx`, `.notice` em `app/App.css`, 10/12/2026): um
   cartão só para erro, aviso e informação. Fundo neutro (`--n2`), borda fina, barra de 3 px à
   esquerda e ícone na cor do tom (`--color-unavailable`, `--color-warning`, `--color-loading`),

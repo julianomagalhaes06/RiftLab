@@ -1,0 +1,151 @@
+/* Select do site (10/12/2026): campo de 44 px com a seta e o ícone do Arena; o `<select>` nativo
+   fica por baixo. Filtro aplicado em roxo. Onde há `appearance: base-select` (Chromium), a lista
+   aberta também segue o Arena: painel escuro, opções de 40 px e ✓ roxo na escolhida. */
+.select {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+.select__control {
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 40px 0 12px;
+  border: 1px solid var(--nline-strong);
+  border-radius: var(--radius-sm);
+  background: var(--n1);
+  color: var(--ntext);
+  font: 500 .875rem/1.25 var(--font-body);
+  letter-spacing: normal;
+  text-transform: none;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition-property: border-color, background-color, box-shadow;
+  transition-duration: 150ms;
+  transition-timing-function: ease-out;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.select--icon .select__control { padding-left: 38px; }
+
+.select__icon,
+.select__chevron {
+  position: absolute;
+  top: 50%;
+  display: inline-flex;
+  translate: 0 -50%;
+  color: var(--ntext-subtle);
+  pointer-events: none;
+  transition-property: color;
+  transition-duration: 150ms;
+  transition-timing-function: ease-out;
+}
+
+.select__icon { left: 12px; }
+.select__chevron { right: 12px; }
+
+/* Na lista nativa (Windows/Linux) as opções herdam o fundo do campo: escuras, legíveis. */
+.select__control option {
+  background: var(--n1);
+  color: var(--ntext);
+}
+
+@media (hover: hover) {
+  .select:not(.is-disabled):hover .select__control {
+    border-color: var(--ntext-subtle);
+    background: var(--n2);
+  }
+
+  .select:not(.is-disabled):hover .select__chevron { color: var(--ntext-muted); }
+}
+
+.select__control:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.select.is-active .select__control {
+  border-color: var(--accent-strong);
+  background: var(--accent-surface);
+}
+
+.select.is-active .select__icon,
+.select.is-active .select__chevron { color: var(--accent); }
+
+.select.is-disabled { opacity: .5; }
+.select.is-disabled .select__control { cursor: not-allowed; }
+
+@supports (appearance: base-select) {
+  .select__control,
+  .select__control::picker(select) {
+    appearance: base-select;
+  }
+
+  .select__control { display: flex; align-items: center; }
+  .select__control::picker-icon { display: none; }
+
+  .select__control::picker(select) {
+    max-height: min(60vh, 320px);
+    margin-top: 4px;
+    padding: 4px;
+    border: 1px solid var(--nline2);
+    /* concêntrico: raio da opção + o recuo de 4 px */
+    border-radius: calc(var(--radius-sm) + 4px);
+    background: var(--n1);
+    box-shadow: 0 12px 32px var(--shadow-float);
+    overscroll-behavior: contain;
+  }
+
+  .select__control option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 12px;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--ntext-muted);
+    font-size: .875rem;
+    cursor: pointer;
+  }
+
+  .select__control option::checkmark {
+    order: 1;
+    margin-left: auto;
+    content: "✓";
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  .select__control option:checked {
+    color: var(--ntext);
+    font-weight: 600;
+  }
+
+  .select__control option:focus-visible {
+    outline: none;
+    background: var(--n2);
+    color: var(--ntext);
+  }
+
+  @media (hover: hover) {
+    .select__control option:hover {
+      background: var(--n2);
+      color: var(--ntext);
+    }
+  }
+
+  .select__control:open { border-color: var(--accent); }
+  .select__control:open + .select__chevron { rotate: 180deg; color: var(--accent); }
+}
+
+/* A seta gira ao abrir; com movimento reduzido, troca direto (a cor roxa continua avisando). */
+@media (prefers-reduced-motion: no-preference) {
+  .select__chevron { transition-property: color, rotate; }
+}

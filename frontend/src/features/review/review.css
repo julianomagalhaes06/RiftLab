@@ -1274,6 +1274,7 @@ fieldset legend {
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 textarea.learn-input { resize: vertical; }
+.learn-select { width: 100%; }
 .learn-input::placeholder { color: var(--ntext-subtle); }
 .learn-input:focus { border-color: var(--accent-strong); outline: none; box-shadow: 0 0 0 3px var(--accent-ring); }
 

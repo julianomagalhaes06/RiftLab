@@ -26,6 +26,9 @@ for (const width of [360, 1280]) {
     await expect(page.getByText("Seleção automática · melhor classificação disponível")).toBeVisible();
     await selector.selectOption("RANKED_SOLO_5x5");
     await selector.focus();
+    // Select do site (10/12/2026, appearance: base-select): Enter abre a lista, End vai à última
+    // opção e Enter escolhe, como num seletor de menu.
+    await page.keyboard.press("Enter");
     await page.keyboard.press("End");
     await page.keyboard.press("Enter");
     await expect(selector).toHaveValue("RANKED_FLEX_SR");

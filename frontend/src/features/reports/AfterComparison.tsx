@@ -5,6 +5,7 @@ import {
   type LearningAttempt,
 } from "../../shared/api/client";
 import { ErrorNotice } from "../../shared/ui/ErrorNotice";
+import { Select } from "../../shared/ui/Select";
 import { GameIcon } from "../../shared/ui/GameIcon";
 
 /**
@@ -169,8 +170,8 @@ export function ReviewerFeedback({ attempt }: { attempt: LearningAttempt }) {
       <div className="learn-review__grid">
         <div className="learn-field">
         <label htmlFor="feedback-item">Alternativa</label>
-        <select
-          className="learn-input"
+        <Select
+          wrapperClassName="learn-select"
           id="feedback-item"
           value={itemId ?? ""}
           onChange={(event) => setItemId(Number(event.target.value))}
@@ -180,17 +181,17 @@ export function ReviewerFeedback({ attempt }: { attempt: LearningAttempt }) {
               {candidate.name ?? `Item ${candidate.itemId}`}
             </option>
           ))}
-        </select>
+        </Select>
         </div>
         <div className="learn-field">
         <label htmlFor="feedback-grade">Nota</label>
-        <select className="learn-input" id="feedback-grade" value={grade} onChange={(event) => setGrade(event.target.value)}>
+        <Select wrapperClassName="learn-select" id="feedback-grade" value={grade} onChange={(event) => setGrade(event.target.value)}>
           {GRADES.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
             </option>
           ))}
-        </select>
+        </Select>
         </div>
         <div className="learn-field learn-field--wide">
         <label htmlFor="feedback-reason">Motivo</label>

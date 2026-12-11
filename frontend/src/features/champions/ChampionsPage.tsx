@@ -5,6 +5,7 @@ import { useRouter } from "../../shared/router/context";
 import { Link } from "../../shared/router/Link";
 import { ChampionBadge } from "../matches/ChampionBadge";
 import { ItemNames } from "../../shared/ui/ItemNames";
+import { Select } from "../../shared/ui/Select";
 import { useItemName } from "../../shared/hooks/useItemName";
 import { useSlowWait } from "../../shared/hooks/useSlowWait";
 import "./champions.css";
@@ -156,13 +157,13 @@ export function ChampionsPage() {
       </nav>
 
       <div className="champions-toolbar" aria-label="Filtros dos padrões observados">
-        <label>Patch<select value={patch ?? data.patch ?? ""} onChange={(event) => update("patch", event.target.value)}>
+        <label>Patch<Select icon="clock" value={patch ?? data.patch ?? ""} onChange={(event) => update("patch", event.target.value)}>
           {data.patches.map((value) => <option key={value} value={value}>{patchLabel(value, data.currentPatch)}</option>)}
           {data.patch && !data.patches.includes(data.patch) && <option value={data.patch}>{patchLabel(data.patch, data.currentPatch)}</option>}
-        </select></label>
-        <label>Etapa da build<select value={phase} onChange={(event) => update("phase", event.target.value)}>
+        </Select></label>
+        <label>Etapa da build<Select icon="route" value={phase} onChange={(event) => update("phase", event.target.value)}>
           {Object.entries(PHASES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select></label>
+        </Select></label>
         <details className="info-pop">
           <summary><GameIcon name="info" /> Como ler estes números</summary>
           <div className="info-pop__body">
