@@ -10,6 +10,7 @@ import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -704,6 +705,9 @@ async def test_idle_preparation_reprepares_a_window_match_with_stale_decisions(
 
     monkeypatch.setattr(SqlAlchemyIngestionRepository, "next_unprepared_match", no_new_match)
     monkeypatch.setattr(preparation, "_decisions_are_stale", fake_stale)
+    # Sem o intervalo entre varreduras: cada chamada abaixo confere a janela de novo.
+    monkeypatch.setattr(preparation, "STALE_SCAN_SECONDS", 0.0)
+    monkeypatch.setattr(preparation, "_last_stale_scan", preparation._StaleScan())
     scope = tmp_path / "scope.yaml"
     try:
         # Partida fora da janela: não é repreparada.
@@ -731,6 +735,42 @@ async def test_idle_preparation_reprepares_a_window_match_with_stale_decisions(
                     await session.delete(current)
                 else:
                     current.adjacent_patches = previous
+
+
+async def test_idle_stale_scan_waits_after_finding_nothing_until_the_window_changes(
+    session_factory, monkeypatch
+) -> None:
+    """Varredura sem achado não se repete a cada volta do ocioso (2 s): só depois do intervalo
+    ou quando a janela de patches muda. Antes, o worker e o banco ficavam ocupados sem parar."""
+    scans: list[tuple[str, ...]] = []
+
+    async def no_new_match(self):
+        return None
+
+    async def count_scan(self, patches, *, limit):
+        scans.append(tuple(patches))
+        return []
+
+    window = ["99.1"]
+
+    async def fake_window(session):
+        return tuple(window)
+
+    await _hold_import_queue_empty(session_factory)
+    monkeypatch.setattr(SqlAlchemyIngestionRepository, "next_unprepared_match", no_new_match)
+    monkeypatch.setattr(SqlAlchemyIngestionRepository, "prepared_matches_in_patches", count_scan)
+    monkeypatch.setattr("riftlab.catalog.patches.current_patch_window", fake_window)
+    monkeypatch.setattr(preparation, "_last_stale_scan", preparation._StaleScan())
+    scope = Path("scope.yaml")
+    assert await enqueue_idle_preparation(session_factory, scope) is False
+    assert await enqueue_idle_preparation(session_factory, scope) is False
+    assert scans == [("99.1",)]  # a segunda volta não varreu
+    window[:] = ["99.2", "99.1"]  # a janela avançou: varre na hora
+    assert await enqueue_idle_preparation(session_factory, scope) is False
+    assert scans == [("99.1",), ("99.2", "99.1")]
+    monkeypatch.setattr(preparation, "STALE_SCAN_SECONDS", 0.0)  # passou o intervalo
+    assert await enqueue_idle_preparation(session_factory, scope) is False
+    assert len(scans) == 3
 
 
 async def test_lazy_import_stays_unprepared_until_the_review_is_requested(

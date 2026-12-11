@@ -24,6 +24,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import time
 from collections.abc import AsyncIterator, Callable, Iterable, Mapping
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
@@ -413,6 +414,18 @@ async def process_next_preparation(
 
 # Quantas partidas preparadas da janela o ocioso confere por vez atrás de decisões antigas.
 STALE_SCAN_LIMIT = 50
+# Varredura sem achado só se repete depois deste intervalo (ou quando a janela de patches muda):
+# rodar a cada volta do ocioso (2 s) deixava o worker e o banco ocupados o tempo todo.
+STALE_SCAN_SECONDS = 600.0
+
+
+@dataclass(slots=True)
+class _StaleScan:
+    window: tuple[str, ...] | None = None
+    clean_at: float | None = None
+
+
+_last_stale_scan = _StaleScan()
 
 
 async def enqueue_idle_preparation(
@@ -445,11 +458,20 @@ async def _next_stale_prepared_match(
     from riftlab.catalog.patches import current_patch_window
 
     window = await current_patch_window(session)
+    now = time.monotonic()
+    last = _last_stale_scan
+    if (
+        last.window == window
+        and last.clean_at is not None
+        and now - last.clean_at < STALE_SCAN_SECONDS
+    ):
+        return None
     for match_id, mode in await repo.prepared_matches_in_patches(
         window or (), limit=STALE_SCAN_LIMIT
     ):
         if await _decisions_are_stale(session, match_id, scope_path):
             return match_id, mode
+    last.window, last.clean_at = window, now
     return None
 
 
