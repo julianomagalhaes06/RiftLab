@@ -14,6 +14,7 @@ import {
   rulesBlockAnalysis,
 } from "./format";
 import { CoverageNotice } from "./CoverageNotice";
+import { PurchaseComparison } from "./PurchaseComparison";
 import { DecisionStrip } from "./DecisionStrip";
 import { coverageChip } from "./coverage";
 import { GameIcon } from "../../shared/ui/GameIcon";
@@ -380,6 +381,18 @@ export function DecisionDetailPage({ decisionId }: { decisionId: string }) {
         </div>
       </header>
       <DecisionStrip currentId={decisionId} decisions={context?.decisions ?? []} />
+      {!decision.eligible ? (
+        <ItemNames version={decision.versions.dataDragonVersion}>
+          <PurchaseComparison
+            matchId={decision.matchId}
+            participantId={decision.participantId}
+            decisionId={decisionId}
+            ordinal={decision.mainItemOrdinal ?? null}
+            timestampMs={decision.timestampMs}
+            participant={participant}
+          />
+        </ItemNames>
+      ) : null}
       {!decision.eligible ? (
         <CoverageNotice
           decision={decision}

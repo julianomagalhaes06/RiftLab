@@ -346,7 +346,9 @@ describe("Login social e conta nova", () => {
 
   it("conta nova sem destino vê as boas-vindas, e Agora não vai à home", async () => {
     setup("/boas-vindas", { authRequired: true, user: USER });
-    expect(await screen.findByRole("heading", { name: "Conta criada" })).toHaveFocus();
+    await screen.findByRole("heading", { name: "Conta criada" });
+    // O foco chega num efeito depois da pintura: espera por ele em vez de checar no mesmo instante.
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Conta criada" })).toHaveFocus());
     expect(screen.getByRole("button", { name: "Vincular conta Riot" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Agora não" }));
     expect(await screen.findByRole("heading", { name: /Entenda cada compra/ })).toBeInTheDocument();

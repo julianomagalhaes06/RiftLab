@@ -1,19 +1,12 @@
-import { useEffect, useState } from "react";
-import { api, type MatchParticipant, type MatchReview, type ReviewPurchase } from "../../shared/api/client";
-import { isAbortError } from "../../shared/api/errors";
+import { type MatchParticipant, type MatchReview, type ReviewPurchase } from "../../shared/api/client";
 import { useItemName } from "../../shared/hooks/useItemName";
 import { Link } from "../../shared/router/Link";
 import { ItemIcon } from "../../shared/ui/ItemIcon";
 import { count } from "../../shared/text/count";
 import { championName, formatGameTime, roleLabel } from "./format";
 import { queueLabel } from "../history/presentation";
+import { REVIEW_LABEL_TEXT, sharePercent, useMatchReview } from "./useMatchReview";
 
-const LABEL_TEXT: Record<NonNullable<ReviewPurchase["label"]>, string> = {
-  COMMON: "Comum",
-  ALTERNATIVE: "Alternativa",
-  UNCOMMON: "Incomum",
-  NO_REFERENCE: "Sem referência",
-};
 const SKILL_TEXT = {
   MOST_COMMON: "a mais comum",
   ALTERNATIVE: "uma alternativa frequente",
@@ -34,26 +27,6 @@ const MOMENT_TEXT: Record<string, string> = {
   INHIBITOR: "inibidor",
 };
 
-function percent(value: number | null | undefined): string {
-  return value == null ? "–" : `${Math.round(value * 100)}%`;
-}
-
-function useReview(matchId: string, participantId: number) {
-  const [state, setState] = useState<{ key: string; review: MatchReview | null; failed: boolean } | null>(null);
-  const key = `${matchId}#${participantId}`;
-  useEffect(() => {
-    const controller = new AbortController();
-    api
-      .getMatchReview(matchId, participantId, controller.signal)
-      .then((review) => setState({ key, review, failed: false }))
-      .catch((error: unknown) => {
-        if (!isAbortError(error)) setState({ key, review: null, failed: true });
-      });
-    return () => controller.abort();
-  }, [matchId, participantId, key]);
-  return state?.key === key ? state : null;
-}
-
 function PurchaseRow({ purchase }: { purchase: ReviewPurchase }) {
   const itemName = useItemName();
   const name = itemName({ itemId: purchase.itemId });
@@ -61,7 +34,7 @@ function PurchaseRow({ purchase }: { purchase: ReviewPurchase }) {
   const tone = ready ? (purchase.label ?? "NO_REFERENCE").toLowerCase() : "not-ready";
   const top = (purchase.referenceTop ?? []).filter((item) => item.itemId !== purchase.itemId).slice(0, 3);
   const support = ready && purchase.label !== "NO_REFERENCE" && purchase.label != null
-    ? `${percent(purchase.share)} de ${count(purchase.support ?? 0, "jogador", "jogadores")}${purchase.rank ? ` · ${purchase.rank}ª mais comum` : ""}`
+    ? `${sharePercent(purchase.share)} de ${count(purchase.support ?? 0, "jogador", "jogadores")}${purchase.rank ? ` · ${purchase.rank}ª mais comum` : ""}`
     : !ready
       ? "Inventário antes da compra não confirmado"
       : "Poucos jogadores deste campeão e rota nesta etapa";
@@ -73,16 +46,16 @@ function PurchaseRow({ purchase }: { purchase: ReviewPurchase }) {
         <small>{purchase.ordinal}º item · {formatGameTime(purchase.timestampMs)}</small>
       </span>
       <span className={`review-chip review-chip--${tone}`}>
-        {ready ? LABEL_TEXT[purchase.label ?? "NO_REFERENCE"] : "Fora da análise"}
+        {ready ? REVIEW_LABEL_TEXT[purchase.label ?? "NO_REFERENCE"] : "Fora da análise"}
       </span>
       <span className="review-purchase__support">{support}</span>
       {ready && top.length ? (
-        <span className="review-purchase__top" aria-label={`Mais comuns: ${top.map((item) => `${itemName({ itemId: item.itemId })} ${percent(item.share)}`).join(", ")}`}>
+        <span className="review-purchase__top" aria-label={`Mais comuns: ${top.map((item) => `${itemName({ itemId: item.itemId })} ${sharePercent(item.share)}`).join(", ")}`}>
           <span aria-hidden="true" className="review-purchase__top-label">Mais comuns</span>
           {top.map((item) => (
             <span key={item.itemId} className="review-purchase__alt" title={itemName({ itemId: item.itemId })} aria-hidden="true">
               <ItemIcon itemId={item.itemId} />
-              <small>{percent(item.share)}</small>
+              <small>{sharePercent(item.share)}</small>
             </span>
           ))}
         </span>
@@ -110,12 +83,12 @@ function WinChart({ review }: { review: MatchReview }) {
       <svg
         viewBox={`0 0 ${width} ${height}`}
         role="img"
-        aria-label={`Chance estimada de vitória do seu time ao longo da partida; no fim, ${percent(finalProbability)}.`}
+        aria-label={`Chance estimada de vitória do seu time ao longo da partida; no fim, ${sharePercent(finalProbability)}.`}
       >
         <line x1={pad.left} x2={width - pad.right} y1={y(0.5)} y2={y(0.5)} className="review-win__half" />
         {[0, 0.5, 1].map((tick) => (
           <text key={tick} x={pad.left - 6} y={y(tick) + 4} textAnchor="end" className="review-win__tick">
-            {percent(tick)}
+            {sharePercent(tick)}
           </text>
         ))}
         <path d={line} className="review-win__line" />
@@ -161,7 +134,7 @@ export function MatchReviewPanel({
   participant: MatchParticipant;
   participants: MatchParticipant[];
 }) {
-  const state = useReview(matchId, participant.participantId);
+  const state = useMatchReview(matchId, participant.participantId);
   if (state === null) {
     return (
       <section className="surface match-panel review" aria-busy="true" aria-labelledby="review-heading">
@@ -216,7 +189,7 @@ export function MatchReviewPanel({
           <strong className="review-kpi__value">{review.skills?.priority ? review.skills.priority.replaceAll(">", " › ") : "–"}</strong>
           <span className="review-kpi__hint">
             {review.skills?.priority
-              ? `${SKILL_TEXT[review.skills.label]}${review.skills.share != null ? ` (${percent(review.skills.share)})` : ""}`
+              ? `${SKILL_TEXT[review.skills.label]}${review.skills.share != null ? ` (${sharePercent(review.skills.share)})` : ""}`
               : "nenhuma no nível máximo"}
           </span>
         </li>
@@ -241,7 +214,7 @@ export function MatchReviewPanel({
       )}
       {review.skills?.priority && review.skills.label !== "MOST_COMMON" && review.skills.mostCommon?.[0] ? (
         <p className="review__note">
-          Habilidades: a ordem mais comum é {review.skills.mostCommon[0].priority.replaceAll(">", " › ")} ({percent(review.skills.mostCommon[0].share)}).
+          Habilidades: a ordem mais comum é {review.skills.mostCommon[0].priority.replaceAll(">", " › ")} ({sharePercent(review.skills.mostCommon[0].share)}).
         </p>
       ) : null}
 

@@ -477,6 +477,17 @@ Revisão de 06/12/2026 com a skill ui-ux-pro-max (`features/study/StudyPanel.tsx
   - No desktop os itens ficam lado a lado; no celular, um por linha, sem moldura dupla, para
     caberem dois chips por linha em 360 px.
 
+## Compra sem análise (11/12/2026)
+
+- O chip da compra no trajeto diz "Sem análise" (não "Bloqueada"): a compra continua aberta.
+- A página da compra sem análise abre com a comparação da revisão (`PurchaseComparison.tsx`):
+  título "Como outros jogadores de <campeão> (<rota>) compraram o Nº item", o rótulo da revisão
+  (Comum, Alternativa, Incomum) no `.review-chip`, a frase "x% de y jogadores, a mais comum" e
+  barras das três compras mais comuns, com a da pessoa em roxo (quarta linha se estiver fora
+  delas); embaixo, "não se foi certa" e o link para a aba Revisão. Enquanto carrega, a moldura
+  guarda a altura; sem comparação pronta, o cartão não aparece. O aviso de cobertura (a trilha
+  do 1º ao 6º item) vem logo depois.
+
 ## Diário (06/12/2026)
 
 - `features/journal/`, estilos em `journal.css`. As abas reaproveitam `learn-tabs`; no celular, ícone sobre o rótulo, com o número num selo.

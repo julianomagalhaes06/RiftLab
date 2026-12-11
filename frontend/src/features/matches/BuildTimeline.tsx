@@ -20,7 +20,7 @@ export function DecisionChip({ decision }: { decision: DecisionSummary }) {
       title={canAnalyze ? undefined : why}
     >
       <span className="decision-chip__time">{formatGameTime(decision.timestampMs)}</span>
-      <span className="decision-chip__state">{canAnalyze ? "Analisar" : "Bloqueada"}</span>
+      <span className="decision-chip__state">{canAnalyze ? "Analisar" : "Sem análise"}</span>
       {ordinal ? <span>{ordinal}</span> : null}
     </Link>
   );

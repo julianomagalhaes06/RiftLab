@@ -236,6 +236,34 @@
 /* Compra sem análise (11/12/2026): selo neutro e cartão da cobertura com a trilha de itens. */
 .decision-chip--off { gap: 6px; }
 .decision-chip--off .game-icon { color: var(--ntext-subtle); }
+/* Compra sem análise do modelo: a comparação da revisão (jogadores do mesmo campeão e rota) vem
+   antes do aviso de cobertura, em barras horizontais; a compra da pessoa em roxo. */
+.purchase-compare { display: grid; gap: 12px; margin: 0 0 16px; padding: 20px 24px; }
+.purchase-compare--loading { min-height: 214px; }
+.purchase-compare__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.purchase-compare__head .game-icon { flex: none; color: var(--accent); }
+.purchase-compare__head h3 { flex: 1 1 260px; margin: 0; font: 600 1rem/1.4 var(--font-body); }
+.purchase-compare__mine { margin: 0; color: var(--ntext-muted); font-size: .875rem; }
+.purchase-compare__mine strong { color: var(--ntext); }
+.purchase-compare__bars { list-style: none; display: grid; gap: 6px; margin: 0; padding: 0; }
+.purchase-compare__bar { display: grid; grid-template-columns: 32px minmax(0, 14rem) minmax(60px, 1fr) 3rem; align-items: center; gap: 10px; padding: 4px 8px 4px 4px; border-radius: var(--radius-sm); color: var(--ntext-muted); font-size: .875rem; }
+.purchase-compare__bar.is-mine { background: var(--accent-surface); color: var(--ntext); }
+.purchase-compare__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.purchase-compare__name small { color: var(--accent); font-weight: 600; }
+.purchase-compare__track { height: 6px; border-radius: 3px; background: var(--nline); overflow: hidden; }
+.purchase-compare__track > span { display: block; height: 100%; border-radius: inherit; background: var(--ntext-subtle); }
+.purchase-compare__bar.is-mine .purchase-compare__track > span { background: var(--accent-strong); }
+.purchase-compare__bar b { font-variant-numeric: tabular-nums; text-align: right; }
+.purchase-compare__note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; color: var(--ntext-subtle); font-size: .8125rem; }
+.purchase-compare__note .game-icon { flex: none; }
+.purchase-compare__note .arrow-link { margin-left: auto; }
+@media (max-width: 640px) {
+  .purchase-compare { padding: 16px; }
+  .purchase-compare__bar { grid-template-columns: 32px minmax(0, 1fr) 3rem; }
+  .purchase-compare__track { grid-column: 2 / -1; grid-row: 2; }
+  .purchase-compare__note .arrow-link { margin-left: 0; }
+}
+
 .coverage { margin: 0 0 16px; padding: 20px 24px; }
 .coverage__head { display: flex; align-items: center; gap: 10px; }
 .coverage__head .game-icon { flex: none; color: var(--ntext-subtle); }

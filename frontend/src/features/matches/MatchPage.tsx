@@ -92,7 +92,7 @@ function DecisionsSummary({ decisions }: { decisions: DecisionSummary[] }) {
         {summary.eligible === 0 ? (
           // CC-904: sem beco sem saída; o que a partida ainda oferece.
           <p className="decisions-summary__next">
-            Ainda dá para ver o trajeto de compras e a ordem de habilidades aqui embaixo, e o ouro na aba Ouro.
+            A aba Revisão compara as compras com jogadores do mesmo campeão e rota. Aqui embaixo ficam o trajeto de compras e a ordem de habilidades; o ouro, na aba Ouro.
           </p>
         ) : null}
       </div>

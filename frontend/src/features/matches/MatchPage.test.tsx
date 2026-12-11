@@ -133,7 +133,7 @@ describe("tela da partida", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Compras" }));
     const path = await screen.findByRole("list", { name: "Compras por volta à loja" });
     expect(within(path).getAllByRole("listitem").filter((li) => li.classList.contains("build-path__visit"))).toHaveLength(3);
-    expect(within(path).getByRole("link", { name: /^Decisão em 7:52/ })).toHaveTextContent("Bloqueada");
+    expect(within(path).getByRole("link", { name: /^Decisão em 7:52/ })).toHaveTextContent("Sem análise");
     expect(within(path).getByText(/Vendeu/)).toBeInTheDocument();
     expect(screen.getByText("Maximizou")).toBeInTheDocument();
 
