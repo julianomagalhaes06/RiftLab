@@ -542,6 +542,7 @@ async def test_without_auth_required_routes_stay_open(session_factory):
 PUBLIC_REQUESTS = (
     ("GET", "/api/v1/catalog/current", None),
     ("GET", "/api/v1/champions/patterns", None),
+    ("GET", "/api/v1/champions/builds", None),
     ("POST", "/api/v1/players/lookup", {"gameName": "Alguem", "tagLine": "BR1"}),
     ("POST", "/api/v1/players/lookup-from-match", {"matchId": "BR1_123", "participantId": 1}),
     ("POST", "/api/v1/players/live", {"gameName": "Alguem", "tagLine": "BR1"}),

@@ -1,122 +1,135 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../../app/App";
-import { championPatterns } from "../../test/championPatterns";
+import { championBuilds } from "../../test/championBuilds";
 import { createMockApi, json, problem } from "../../test/mockApi";
+
+const BUILDS = /^\/api\/v1\/champions\/builds$/;
+
+const kayle = (role: "TOP" | "MIDDLE", overrides = {}) => championBuilds({
+  championId: 10, role,
+  build: {
+    role, matches: role === "TOP" ? 140 : 30, skillsN: 132, skillOrders: [{ order: "E>Q>W", count: 69 }],
+    steps: [{ ordinal: 1, itemId: 3115, name: "Nashor's Tooth", count: 103, n: 127, alternatives: [] }],
+  },
+  ...overrides,
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
   window.history.replaceState(null, "", "/");
 });
 
-describe("Campeões com padrões observados", () => {
-  it("mostra denominadores, preserva filtros na URL e abre o contexto sem revelar uma resposta", async () => {
-    window.history.replaceState(null, "", "/campeoes?champion=51&phase=first&patch=16.19");
+function picker() {
+  return screen.getByRole("navigation", { name: "Escolha o campeão" });
+}
+
+describe("Campeões com a build mais comum do elo alto", () => {
+  it("lista todos os campeões, filtra por rota e por busca e mostra a build do escolhido", async () => {
+    window.history.replaceState(null, "", "/campeoes");
     const mock = createMockApi();
-    mock.on("GET", /^\/api\/v1\/champions\/patterns$/, ({ search }) => json(200,
-      championPatterns(search.get("championId") === "222" ? {
-        championId: 222, status: "NO_ELIGIBLE", patterns: [], situations: [],
-        totalParticipations: 0, sampledParticipations: 0, eligibleDecisions: 0,
-        observedDecisions: 0, patternDenominator: 0,
-      } : {})));
+    mock.on("GET", BUILDS, ({ search }) => json(200, search.get("role") === "TOP" ? kayle("TOP") : championBuilds()));
     vi.stubGlobal("fetch", mock.fetch);
     render(<App />);
     expect(await screen.findByText("Infinity Edge")).toBeInTheDocument();
-    expect(screen.getByText("3 de 5")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Abrir contexto" })).toHaveAttribute("href", "/historico/BR1_123?participant=4");
-    expect(screen.getByRole("link", { name: "Praticar decisão" })).toHaveAttribute("href", "/decisions/11111111-1111-4111-8111-111111111111");
-    expect(screen.getByText(/Sem ranking de itens validado/)).toBeInTheDocument();
-    // CC-904: campeão sem partida no filtro sai da lista e aparece numa linha.
-    expect(screen.queryByRole("button", { name: /Miss Fortune/ })).not.toBeInTheDocument();
-    expect(screen.getByText("Sem partidas no patch 16.19: Miss Fortune.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Jinx/ }));
-    expect(await screen.findByText("Ainda não há trajetos elegíveis neste filtro")).toBeInTheDocument();
-    // CC-1206: lista como "Campeões em foco"; só o escolhido tem véu e barra roxos.
-    const jinx = screen.getByRole("button", { name: /Jinx/ });
-    expect(jinx).toHaveAttribute("aria-pressed", "true");
-    expect(jinx.closest("li")).toHaveClass("result-bar", "is-selected");
-    expect(document.querySelectorAll(".champions-roster .is-selected")).toHaveLength(1);
-    expect(screen.queryByText("Infinity Edge")).not.toBeInTheDocument();
-    expect(window.location.search).toContain("champion=222");
-    expect(window.location.search).toContain("phase=first");
-    fireEvent.change(screen.getByLabelText("Patch"), { target: { value: "16.18" } });
-    await waitFor(() => expect(window.location.search).toContain("patch=16.18"));
-    expect(mock.calls.some((call) => call.search.get("patch") === "16.18")).toBe(true);
-  });
-
-  it("abre no patch atual do jogo, mostra as partidas coletadas nele e permite outro patch", async () => {
-    window.history.replaceState(null, "", "/campeoes");
-    const mock = createMockApi();
-    mock.on("GET", /^\/api\/v1\/champions\/patterns$/, ({ search }) => json(200, search.get("patch") === "16.21"
-      ? championPatterns({ patches: ["16.22", "16.21", "16.19", "16.18"], currentPatch: "16.22", patch: "16.21",
-        status: "OUT_OF_SCOPE", patterns: [], situations: [] })
-      : championPatterns({ patches: ["16.22", "16.21", "16.19", "16.18"], currentPatch: "16.22", patch: "16.22",
-        status: "OUT_OF_SCOPE", patterns: [], situations: [], champions: championPatterns().champions.map(
-          (champion) => ({ ...champion, matches: champion.championId === 51 ? 3 : 0 })) })));
-    vi.stubGlobal("fetch", mock.fetch);
-    render(<App />);
-    expect(await screen.findByText("Partidas coletadas no patch 16.22 (atual)")).toBeInTheDocument();
-    const select = screen.getByLabelText("Patch");
-    expect(select).toHaveValue("16.22");
-    expect(screen.getByRole("option", { name: "16.22 (atual)" })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "16.21" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Caitlyn/ })).toHaveTextContent("3 partidas");
-    expect(screen.getByText("Sem partidas no patch 16.22: Jinx, Miss Fortune.")).toBeInTheDocument();
-    expect(screen.getByText(/O patch 16.22 ainda não está na janela de análise \(16.19 e 16.18\)/)).toBeInTheDocument();
-    // O pedido sem patch deixa o servidor escolher o atual.
-    expect(mock.callsTo("GET", /^\/api\/v1\/champions\/patterns$/).map((call) => call.search.get("patch"))).toEqual([null]);
-    // Estado vazio com saída: o botão leva ao patch mais novo da janela de análise.
-    fireEvent.click(screen.getByRole("button", { name: "Ver no patch 16.19" }));
-    await waitFor(() => expect(window.location.search).toContain("patch=16.19"));
-    fireEvent.change(screen.getByLabelText("Patch"), { target: { value: "16.21" } });
-    expect(await screen.findByText("Partidas coletadas no patch 16.21")).toBeInTheDocument();
-    expect(window.location.search).toContain("patch=16.21");
+    expect(document.querySelector(".champions-head")).toHaveTextContent("5.390 partidas de Solo/Duo do Diamante ao Desafiante, patch 16.23, coletadas pelo RiftLab no servidor BR.");
+    // Etapas na ordem, com o percentual sobre quem chegou a cada uma e a alternativa comum.
+    const steps = within(screen.getByRole("list", { name: "Build mais comum de Ashe" })).getAllByRole("listitem")
+      .filter((item) => item.classList.contains("build-step"));
+    expect(steps.map((step) => step.querySelector(".build-step__name")?.textContent)).toEqual(["Infinity Edge", "Phantom Dancer", "Lord Dominik's Regards"]);
+    expect(steps[0]).toHaveTextContent("1º item");
+    expect(steps[0]).toHaveTextContent("64%");
+    expect(steps[0]).toHaveTextContent("219 de 341");
+    expect(within(steps[0]).getByRole("list", { name: "Outras compras comuns no 1º item" })).toHaveTextContent("Kraken Slayer16%");
+    expect(screen.getAllByRole("img", { name: "W, depois Q, depois E" }).length).toBeGreaterThan(0);
+    expect(screen.getByText(/94% evoluem/)).toBeInTheDocument();
+    // Todos os campeões do catálogo, em ordem; o escolhido marcado e quem não tem partida esmaecido.
+    const all = within(picker()).getAllByRole("button").filter((button) => button.classList.contains("champion-pick"));
+    expect(all.map((button) => button.textContent)).toEqual(["Ashe", "Kai'Sa", "Kayle", "Lee Sin", "Zaahen"]);
+    expect(within(picker()).getByRole("button", { name: "Ashe" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(picker()).getByRole("button", { name: "Zaahen" })).toHaveAttribute("data-rare", "true");
+    // Busca sem acento nem pontuação.
+    fireEvent.change(within(picker()).getByRole("searchbox", { name: "Buscar campeão" }), { target: { value: "kaisa" } });
+    expect(within(picker()).getAllByRole("button").filter((button) => button.classList.contains("champion-pick")).map((b) => b.textContent)).toEqual(["Kai'Sa"]);
+    fireEvent.change(within(picker()).getByRole("searchbox", { name: "Buscar campeão" }), { target: { value: "" } });
+    // Rota: a grade fica com quem joga nela e a página abre o mais jogado dela.
+    fireEvent.click(within(picker()).getByRole("button", { name: "Topo" }));
+    await waitFor(() => expect(window.location.search).toBe("?role=TOP"));
+    expect(await screen.findByText("Nashor's Tooth")).toBeInTheDocument();
+    expect(within(picker()).getAllByRole("button").filter((button) => button.classList.contains("champion-pick")).map((b) => b.textContent)).toEqual(["Kayle"]);
+    expect(within(picker()).getByRole("button", { name: "Topo" })).toHaveAttribute("aria-pressed", "true");
+    // Campeão de duas rotas: a troca fica no cabeçalho, com a parcela de cada uma.
+    const roles = screen.getByRole("group", { name: "Rotas de Kayle" });
+    expect(within(roles).getByRole("button", { name: /Topo/ })).toHaveTextContent("82%");
+    expect(within(roles).getByRole("button", { name: /Meio/ })).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(within(roles).getByRole("button", { name: /Meio/ }));
+    await waitFor(() => expect(window.location.search).toBe("?role=MIDDLE&champion=10"));
+    expect(mock.calls.some((call) => call.search.get("role") === "MIDDLE" && call.search.get("championId") === "10")).toBe(true);
   });
 
   it("troca de campeão sem esvaziar a tela enquanto o novo carrega", async () => {
-    window.history.replaceState(null, "", "/campeoes?champion=51&patch=16.19");
+    window.history.replaceState(null, "", "/campeoes");
     const mock = createMockApi();
     let release: () => void = () => undefined;
     const pending = new Promise<void>((resolve) => { release = resolve; });
-    mock.on("GET", /^\/api\/v1\/champions\/patterns$/, async ({ search }) => {
-      if (search.get("championId") !== "222") return json(200, championPatterns());
+    mock.on("GET", BUILDS, async ({ search }) => {
+      if (search.get("championId") !== "10") return json(200, championBuilds());
       await pending;
-      return json(200, championPatterns({ championId: 222, status: "NO_ELIGIBLE", patterns: [], situations: [] }));
+      return json(200, kayle("TOP"));
     });
     vi.stubGlobal("fetch", mock.fetch);
     render(<App />);
     expect(await screen.findByText("Infinity Edge")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Jinx/ }));
-    // Durante a espera: o conteúdo anterior fica (marcado ocupado) e os retratos mantêm a contagem.
-    expect(await screen.findByText("Carregando padrões deste filtro…")).toBeInTheDocument();
+    fireEvent.click(within(picker()).getByRole("button", { name: "Kayle" }));
+    // Durante a espera: a build anterior fica (marcada ocupada) e o retrato já aparece escolhido.
+    await waitFor(() => expect(document.querySelector(".champions-detail")).toHaveAttribute("aria-busy", "true"));
     expect(screen.getByText("Infinity Edge")).toBeInTheDocument();
-    expect(document.querySelector(".champions-content")).toHaveAttribute("aria-busy", "true");
-    expect(screen.queryByText("Carregando…")).not.toBeInTheDocument();
+    expect(within(picker()).getByRole("button", { name: "Kayle" })).toHaveAttribute("aria-pressed", "true");
     release();
-    expect(await screen.findByText("Ainda não há trajetos elegíveis neste filtro")).toBeInTheDocument();
+    expect(await screen.findByText("Nashor's Tooth")).toBeInTheDocument();
     expect(screen.queryByText("Infinity Edge")).not.toBeInTheDocument();
-    expect(document.querySelector(".champions-content")).toHaveAttribute("aria-busy", "false");
-    expect(screen.queryByText("Carregando padrões deste filtro…")).not.toBeInTheDocument();
+    expect(document.querySelector(".champions-detail")).toHaveAttribute("aria-busy", "false");
   });
 
-  it("abstém com amostra pequena e mantém as situações para estudo", async () => {
-    window.history.replaceState(null, "", "/campeoes");
+  it("poucas partidas na rota: explica e leva à outra rota do campeão", async () => {
+    window.history.replaceState(null, "", "/campeoes?role=MIDDLE&champion=10");
     const mock = createMockApi();
-    mock.on("GET", /^\/api\/v1\/champions\/patterns$/, () => json(200,
-      championPatterns({ status: "SMALL_SAMPLE", patterns: [], patternDenominator: 2 })));
+    mock.on("GET", BUILDS, ({ search }) => json(200, search.get("role") === "TOP" ? kayle("TOP")
+      : kayle("MIDDLE", { status: "NO_DATA", build: { role: "MIDDLE", matches: 3, steps: [], skillsN: 3, skillOrders: [] } })));
     vi.stubGlobal("fetch", mock.fetch);
     render(<App />);
-    expect(await screen.findByText("Amostra insuficiente para publicar padrões")).toBeInTheDocument();
-    expect(screen.queryByRole("list", { name: "Trajetos observados" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Abrir contexto" })).toBeInTheDocument();
+    expect(await screen.findByText("Poucas partidas de Kayle no meio")).toBeInTheDocument();
+    expect(screen.getByText(/3 partidas na amostra; a build aparece quando pelo menos 20 jogadores/)).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: /Build mais comum/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Ver build no topo" }));
+    await waitFor(() => expect(window.location.search).toBe("?role=TOP&champion=10"));
+    expect(await screen.findByText("Nashor's Tooth")).toBeInTheDocument();
   });
 
-  it("recupera falha de rede sem mostrar padrões antigos", async () => {
+  it("campeão fora da amostra e servidor sem a amostra instalada", async () => {
+    window.history.replaceState(null, "", "/campeoes?champion=950");
+    const mock = createMockApi();
+    let installed = true;
+    mock.on("GET", BUILDS, () => json(200, installed
+      ? championBuilds({ championId: 950, role: null, status: "NO_DATA", build: null })
+      : championBuilds({ championId: null, role: null, status: "EMPTY", build: null, matches: 0, patch: null })));
+    vi.stubGlobal("fetch", mock.fetch);
+    const { unmount } = render(<App />);
+    expect(await screen.findByText("Zaahen não aparece na amostra")).toBeInTheDocument();
+    expect(screen.getByText("Nenhuma partida entre as 5.390 coletadas do patch 16.23.")).toBeInTheDocument();
+    unmount();
+    installed = false;
+    window.history.replaceState(null, "", "/campeoes");
+    render(<App />);
+    expect(await screen.findByText("Builds indisponíveis no momento")).toBeInTheDocument();
+    expect(within(picker()).getByRole("button", { name: "Ashe" })).toBeInTheDocument();
+  });
+
+  it("recupera falha de rede", async () => {
     window.history.replaceState(null, "", "/campeoes");
     const mock = createMockApi();
     let available = false;
-    mock.on("GET", /^\/api\/v1\/champions\/patterns$/, () => available
-      ? json(200, championPatterns()) : problem(503, "SERVICE_UNAVAILABLE"));
+    mock.on("GET", BUILDS, () => available ? json(200, championBuilds()) : problem(503, "SERVICE_UNAVAILABLE"));
     vi.stubGlobal("fetch", mock.fetch);
     render(<App />);
     expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível carregar");

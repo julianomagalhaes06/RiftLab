@@ -68,6 +68,7 @@ def test_openapi_only_announces_real_routes() -> None:
         "/api/v1/journal/{attempt_id}/revisit",
         "/api/v1/admin/backstage",
         "/api/v1/champions/patterns",
+        "/api/v1/champions/builds",
         "/api/v1/analyses",
         "/api/v1/analyses/{analysis_id}",
         "/api/v1/learning-attempts",

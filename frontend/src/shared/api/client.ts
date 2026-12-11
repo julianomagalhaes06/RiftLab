@@ -25,7 +25,8 @@ export type ReviewPurchase = Schemas["ReviewPurchase"];
 export type TimelineItemEvent = Schemas["TimelineItemEvent"];
 export type TimelineObjective = Schemas["TimelineObjective"];
 export type ChampionAsset = Schemas["ChampionAsset"];
-export type ChampionPatterns = Schemas["ChampionPatterns"];
+export type ChampionBuilds = Schemas["ChampionBuilds"];
+export type BuildRole = NonNullable<ChampionBuilds["role"]>;
 export type MatchPreparation = Schemas["MatchPreparation"];
 export type PreparationStatus = Schemas["PreparationStatus"];
 export type MatchPage = Schemas["CursorPage_MatchSummary_"];
@@ -114,7 +115,7 @@ interface RequestOptions {
 
 export interface ApiClient {
   getDashboard(params: { origin: "REAL" | "DEMO"; window: number; queue?: DashboardQueueParam }, signal?: AbortSignal): Promise<Dashboard>;
-  getChampionPatterns(params: { championId?: number; patch?: string; phase?: "first" | "second" | "sequence" }, signal?: AbortSignal): Promise<ChampionPatterns>;
+  getChampionBuilds(params: { championId?: number; role?: BuildRole }, signal?: AbortSignal): Promise<ChampionBuilds>;
   getRankedMe(signal?: AbortSignal, queue?: RankedQueue): Promise<RankedMe>;
   getHistorySync(signal?: AbortSignal): Promise<HistorySyncStatus>;
   /** Bastidores (só administradores; 404 para as demais contas). */
@@ -305,7 +306,7 @@ export function createApiClient(fetchImpl?: typeof fetch): ApiClient {
   const enc = encodeURIComponent;
 
   return {
-    getChampionPatterns: (params, signal) => request("GET", `/api/v1/champions/patterns${queryString(params)}`, { signal }),
+    getChampionBuilds: (params, signal) => request("GET", `/api/v1/champions/builds${queryString(params)}`, { signal }),
     getDashboard: (params, signal) =>
       request("GET", `/api/v1/dashboard?origin=${params.origin}&window=${params.window}${params.queue ? `&queue=${params.queue}` : ""}`, { signal }),
     getRankedMe: (signal, queue) => request("GET", `/api/v1/ranked/me${queryString({ queue })}`, { signal }),

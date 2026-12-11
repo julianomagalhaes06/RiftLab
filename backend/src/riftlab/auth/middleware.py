@@ -41,6 +41,7 @@ _MATCH = r"[A-Za-z0-9_-]{1,64}"
 PUBLIC_ROUTES: tuple[tuple[frozenset[str], re.Pattern[str]], ...] = (
     (frozenset({"GET"}), re.compile(r"/api/v1/catalog/current")),
     (frozenset({"GET"}), re.compile(r"/api/v1/champions/patterns")),
+    (frozenset({"GET"}), re.compile(r"/api/v1/champions/builds")),
     (
         frozenset({"POST"}),
         re.compile(r"/api/v1/players/(?:lookup|lookup-from-match|live|live/status)"),

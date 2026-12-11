@@ -786,6 +786,169 @@
         "title": "BudgetSource",
         "type": "string"
       },
+      "BuildChampion": {
+        "additionalProperties": false,
+        "properties": {
+          "champion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChampionAsset"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "championId": {
+            "title": "Championid",
+            "type": "integer"
+          },
+          "matches": {
+            "title": "Matches",
+            "type": "integer"
+          },
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/BuildRole"
+            },
+            "title": "Roles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "championId",
+          "champion",
+          "matches",
+          "roles"
+        ],
+        "title": "BuildChampion",
+        "type": "object"
+      },
+      "BuildItemShare": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "itemId": {
+            "title": "Itemid",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "itemId",
+          "count"
+        ],
+        "title": "BuildItemShare",
+        "type": "object"
+      },
+      "BuildRole": {
+        "additionalProperties": false,
+        "properties": {
+          "matches": {
+            "title": "Matches",
+            "type": "integer"
+          },
+          "role": {
+            "enum": [
+              "TOP",
+              "JUNGLE",
+              "MIDDLE",
+              "BOTTOM",
+              "UTILITY"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "matches"
+        ],
+        "title": "BuildRole",
+        "type": "object"
+      },
+      "BuildSkillOrder": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "order": {
+            "pattern": "^[QWE]>[QWE]>[QWE]$",
+            "title": "Order",
+            "type": "string"
+          }
+        },
+        "required": [
+          "order",
+          "count"
+        ],
+        "title": "BuildSkillOrder",
+        "type": "object"
+      },
+      "BuildStepOut": {
+        "additionalProperties": false,
+        "description": "`count` de `n` compras principais nesta etapa foram este item.",
+        "properties": {
+          "alternatives": {
+            "items": {
+              "$ref": "#/components/schemas/BuildItemShare"
+            },
+            "title": "Alternatives",
+            "type": "array"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "itemId": {
+            "title": "Itemid",
+            "type": "integer"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "ordinal": {
+            "title": "Ordinal",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ordinal",
+          "itemId",
+          "count",
+          "n",
+          "alternatives"
+        ],
+        "title": "BuildStepOut",
+        "type": "object"
+      },
       "CaseBreakdown": {
         "additionalProperties": false,
         "description": "Situações parecidas como dado: quantas decisões, qual situação, os itens mais comprados\n(com a fração) e o item em foco, para a tela mostrar barras em vez da frase.",
@@ -921,6 +1084,180 @@
           "imageFile"
         ],
         "title": "ChampionAsset",
+        "type": "object"
+      },
+      "ChampionBuildOut": {
+        "additionalProperties": false,
+        "properties": {
+          "matches": {
+            "title": "Matches",
+            "type": "integer"
+          },
+          "role": {
+            "enum": [
+              "TOP",
+              "JUNGLE",
+              "MIDDLE",
+              "BOTTOM",
+              "UTILITY"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "skillOrders": {
+            "items": {
+              "$ref": "#/components/schemas/BuildSkillOrder"
+            },
+            "title": "Skillorders",
+            "type": "array"
+          },
+          "skillsN": {
+            "title": "Skillsn",
+            "type": "integer"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/BuildStepOut"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "role",
+          "matches",
+          "steps",
+          "skillsN",
+          "skillOrders"
+        ],
+        "title": "ChampionBuildOut",
+        "type": "object"
+      },
+      "ChampionBuilds": {
+        "additionalProperties": false,
+        "description": "Todos os campeões do catálogo com as rotas jogadas na referência, e a build do escolhido.\n\n`matches`: partidas da referência (elo alto, Solo/Duo). `dataDragonVersion`: versão dos\nretratos de item da build. `status`: `EMPTY` sem referência configurada; `NO_DATA` quando o\ncampeão escolhido não tem partida na rota; `AVAILABLE` com a build.",
+        "properties": {
+          "build": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChampionBuildOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "championId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Championid"
+          },
+          "champions": {
+            "items": {
+              "$ref": "#/components/schemas/BuildChampion"
+            },
+            "title": "Champions",
+            "type": "array"
+          },
+          "dataDragonVersion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Datadragonversion"
+          },
+          "matches": {
+            "title": "Matches",
+            "type": "integer"
+          },
+          "minSupport": {
+            "default": 20,
+            "title": "Minsupport",
+            "type": "integer"
+          },
+          "patch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patch"
+          },
+          "queueId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Queueid"
+          },
+          "referenceVersion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Referenceversion"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "TOP",
+                  "JUNGLE",
+                  "MIDDLE",
+                  "BOTTOM",
+                  "UTILITY"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "status": {
+            "enum": [
+              "AVAILABLE",
+              "NO_DATA",
+              "EMPTY"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "referenceVersion",
+          "patch",
+          "queueId",
+          "dataDragonVersion",
+          "matches",
+          "champions",
+          "championId",
+          "role",
+          "status"
+        ],
+        "title": "ChampionBuilds",
         "type": "object"
       },
       "ChampionChoice": {
@@ -9323,6 +9660,80 @@
         "summary": "Patch e versão do Data Dragon mais recentes do catálogo",
         "tags": [
           "catalog"
+        ]
+      }
+    },
+    "/api/v1/champions/builds": {
+      "get": {
+        "description": "Todos os campeões do catálogo, as rotas em que aparecem na referência de elo alto e a\nbuild mais comum do escolhido. Sem campeão no pedido, vale o mais jogado (na rota pedida,\nse houver). Sem a rota pedida nas partidas do campeão, vale a rota principal dele.",
+        "operationId": "get_champion_builds_api_v1_champions_builds_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "championId",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Championid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "TOP",
+                    "JUNGLE",
+                    "MIDDLE",
+                    "BOTTOM",
+                    "UTILITY"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChampionBuilds"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Champion Builds",
+        "tags": [
+          "champions"
         ]
       }
     },

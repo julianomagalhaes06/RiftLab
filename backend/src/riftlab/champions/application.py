@@ -141,6 +141,30 @@ async def champion_assets(
     }
 
 
+async def catalog_champion_assets(
+    session: AsyncSession,
+    mapping: CatalogMapping | None,
+    patch: str,
+    *,
+    locale: str = CHAMPION_LOCALE,
+) -> dict[int, ChampionAsset]:
+    """Só banco: todos os campeões do catálogo fixado do patch ({} sem catálogo sincronizado)."""
+    entry = mapping.resolve(patch) if mapping is not None else None
+    if entry is None or not VERSION_PATTERN.fullmatch(entry.data_dragon_version):
+        return {}
+    catalog_id = await _catalog_id(session, entry.data_dragon_version, locale)
+    if catalog_id is None:
+        return {}
+    rows = await session.scalars(
+        select(ChampionModel).where(ChampionModel.catalog_id == catalog_id)
+    )
+    return {
+        row.champion_key: ChampionAsset(row.name, entry.data_dragon_version, row.image_file)
+        for row in rows
+        if IMAGE_FILE_PATTERN.fullmatch(row.image_file)
+    }
+
+
 def _version_key(version: str) -> tuple[int, ...]:
     return (
         tuple(int(part) for part in version.split("."))

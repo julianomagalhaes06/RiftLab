@@ -28,7 +28,7 @@ for (const width of [1280, 1440, 360, 390]) {
     await page.screenshot({ path: `${evidence}/painel-${width}.png`, fullPage: true });
 
     for (const [label, heading] of [
-      ["Campeões", "Padrões de compra por campeão"],
+      ["Campeões", "Build mais comum por campeão"],
       ["Histórico", "Partidas para estudar"],
     ]) {
       const link = nav.getByRole("link", { name: new RegExp(label) });

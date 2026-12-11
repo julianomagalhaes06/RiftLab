@@ -1,6 +1,6 @@
 import type { Page, Request } from "@playwright/test";
 import { dashboard } from "../../../src/test/dashboard";
-import { championPatterns } from "../../../src/test/championPatterns";
+import { championBuilds } from "../../../src/test/championBuilds";
 
 /**
  * API simulada via `page.route` para os specs que precisam de controle total do
@@ -255,7 +255,7 @@ export function matchReview(overrides: Record<string, unknown> = {}) {
 }
 
 export type RouteKey =
-  | "GET /api/v1/champions/patterns"
+  | "GET /api/v1/champions/builds"
   | "POST /api/v1/imports"
   | "GET /api/v1/imports/:id"
   | "POST /api/v1/imports/:id/retry"
@@ -310,7 +310,7 @@ export type RouteKey =
   | "GET /api/v1/admin/backstage";
 
 const PATTERNS: Array<[RouteKey, string, RegExp]> = [
-  ["GET /api/v1/champions/patterns", "GET", /^\/api\/v1\/champions\/patterns$/],
+  ["GET /api/v1/champions/builds", "GET", /^\/api\/v1\/champions\/builds$/],
   ["POST /api/v1/imports", "POST", /^\/api\/v1\/imports$/],
   ["POST /api/v1/imports/:id/retry", "POST", /^\/api\/v1\/imports\/[^/]+\/retry$/],
   ["GET /api/v1/imports/:id", "GET", /^\/api\/v1\/imports\/[^/]+$/],
@@ -538,7 +538,7 @@ function studyHandlers(): Partial<Record<RouteKey, Handler>> {
 
 /** Fluxo feliz padrão: demonstração importada e pronta, com decisões e detalhe. */
 export const happyPath: Partial<Record<RouteKey, Handler>> = {
-  "GET /api/v1/champions/patterns": () => ok(championPatterns({ champions: [], status: "EMPTY", patterns: [], situations: [] })),
+  "GET /api/v1/champions/builds": () => ok(championBuilds({ champions: [], championId: null, role: null, status: "EMPTY", build: null, matches: 0 })),
   "POST /api/v1/imports": () =>
     ok({ jobId: JOB_ID, status: "QUEUED", statusUrl: `/api/v1/imports/${JOB_ID}` }, 202),
   "GET /api/v1/imports/:id": () =>

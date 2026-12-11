@@ -45,7 +45,7 @@ test("Card de elo do Painel: sem observação e API fora do ar não inventam elo
   await expect(page.locator("body")).not.toContainText(/Elo (Ferro|Bronze|Prata|Ouro)/);
 });
 
-test("Campeões: amostra vazia não inventa padrões e não chama o CDN", async ({ page }) => {
+test("Campeões: sem a amostra instalada não inventa build e não chama o CDN", async ({ page }) => {
   const external: string[] = [];
   await page.route("**/*", (route) => {
     const host = new URL(route.request().url()).hostname;
@@ -57,9 +57,10 @@ test("Campeões: amostra vazia não inventa padrões e não chama o CDN", async 
   });
   await mockApi(page);
   await page.goto("/campeoes");
-  await expect(page.getByRole("heading", { name: "Ainda não há trajetos elegíveis neste filtro" })).toBeVisible();
-  await expect(page.getByText(/Nenhum padrão é preenchido por estimativa/)).toBeVisible();
-  await page.getByRole("link", { name: "Examinar partidas no Histórico" }).click();
+  await expect(page.getByRole("heading", { name: "Builds indisponíveis no momento" })).toBeVisible();
+  await expect(page.locator(".build-step")).toHaveCount(0);
+  await expect(page.getByText(/catálogo de campeões do patch for sincronizado/)).toBeVisible();
+  await page.getByRole("link", { name: "Revisar suas partidas no Histórico" }).click();
   await expect(page.getByRole("heading", { name: "Partidas para estudar" })).toBeVisible();
   expect(external).toEqual([]);
 });

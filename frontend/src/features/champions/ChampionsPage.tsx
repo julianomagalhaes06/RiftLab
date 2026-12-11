@@ -1,38 +1,49 @@
 import { useEffect, useState } from "react";
-import { api, type ChampionPatterns } from "../../shared/api/client";
+import { api, type BuildRole, type ChampionBuilds } from "../../shared/api/client";
 import { isAbortError } from "../../shared/api/errors";
 import { useRouter } from "../../shared/router/context";
 import { Link } from "../../shared/router/Link";
 import { ChampionBadge } from "../matches/ChampionBadge";
+import { ChampionAvatar } from "../history/ChampionAvatar";
 import { ItemNames } from "../../shared/ui/ItemNames";
-import { Select } from "../../shared/ui/Select";
+import { ItemIcon } from "../../shared/ui/ItemIcon";
 import { useItemName } from "../../shared/hooks/useItemName";
 import { useSlowWait } from "../../shared/hooks/useSlowWait";
-import "./champions.css";
+import { SkeletonList } from "../../shared/ui/Skeleton";
+import { GameIcon, type GameIconName } from "../../shared/ui/GameIcon";
 import { count } from "../../shared/text/count";
 import { championName, championSplashUrl } from "../matches/format";
-import { GameIcon } from "../../shared/ui/GameIcon";
+import "./champions.css";
 
-const PHASES = { sequence: "1º → 2º item", first: "Primeiro item", second: "Segundo item" } as const;
+type Build = NonNullable<ChampionBuilds["build"]>;
+type Step = Build["steps"][number];
 
-/** "16.22 (atual)" para o patch atual do jogo; os demais, só o número. */
-function patchLabel(patch: string | null | undefined, current: string | null | undefined): string {
-  if (!patch) return "não detectado";
-  return patch === current ? `${patch} (atual)` : patch;
+const ROLES: ReadonlyArray<{ role: BuildRole; label: string; icon: GameIconName }> = [
+  { role: "TOP", label: "Topo", icon: "lane-top" },
+  { role: "JUNGLE", label: "Selva", icon: "lane-jungle" },
+  { role: "MIDDLE", label: "Meio", icon: "lane-mid" },
+  { role: "BOTTOM", label: "Atirador", icon: "lane-bot" },
+  { role: "UTILITY", label: "Suporte", icon: "lane-support" },
+];
+const ROLE_INFO = new Map(ROLES.map((entry) => [entry.role, entry]));
+const VERSION_PATTERN = /^\d{1,3}\.\d{1,3}\.\d{1,3}$/;
+
+function parseRole(value: string | null): BuildRole | undefined {
+  return ROLES.find((entry) => entry.role === value)?.role;
 }
 
-function ItemPortrait({ item }: { item: NonNullable<ChampionPatterns["patterns"]>[number]["items"][number] }) {
-  return <ItemNames version={item.dataDragonVersion}><LocalizedItemPortrait item={item} /></ItemNames>;
+/** "no topo", "na selva", "no meio", "no atirador", "no suporte". */
+function inRole(role: BuildRole): string {
+  return `${role === "JUNGLE" ? "na" : "no"} ${ROLE_INFO.get(role)?.label.toLowerCase()}`;
 }
 
-function LocalizedItemPortrait({ item }: { item: NonNullable<ChampionPatterns["patterns"]>[number]["items"][number] }) {
-  const name = useItemName();
-  const [failed, setFailed] = useState(false);
-  return <span className="pattern-item">
-    <span className="item-slot">{!failed && <img src={`https://ddragon.leagueoflegends.com/cdn/${item.dataDragonVersion}/img/item/${item.itemId}.png`}
-      alt="" width={52} height={52} loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />}</span>
-    <span>{name(item)}</span>
-  </span>;
+/** Busca sem acento, pontuação nem caixa: "kaisa" acha Kai'Sa e "nunu", Nunu e Willump. */
+function normalize(text: string): string {
+  return text.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/gi, "").toLowerCase();
+}
+
+function percent(part: number, whole: number): string {
+  return `${Math.round((100 * part) / Math.max(whole, 1))}%`;
 }
 
 // `id` único por camada: voltar a um campeão cria outra imagem, que dispara onLoad e entra em fade
@@ -65,15 +76,47 @@ function ChampionSplash({ src }: { src: string | null }) {
       referrerPolicy="no-referrer" onLoad={() => settle(layer.id, "ready")} onError={() => settle(layer.id, "failed")} />)}</>;
 }
 
-/** Anel de frequência do trajeto (decorativo: o número fica no texto ao lado). */
-function ShareRing({ share }: { share: number }) {
-  const radius = 20;
-  const length = 2 * Math.PI * radius;
-  return <svg className="share-ring" viewBox="0 0 52 52" width="52" height="52" aria-hidden="true">
-    <circle cx="26" cy="26" r={radius} className="share-ring__track" />
-    <circle cx="26" cy="26" r={radius} className="share-ring__fill" strokeDasharray={`${share * length} ${length}`} transform="rotate(-90 26 26)" />
-    <text x="26" y="26" dominantBaseline="central" textAnchor="middle">{Math.round(share * 100)}%</text>
-  </svg>;
+/** Retrato do item na moldura dourada de slot da loja; sem imagem, a moldura fica vazia. */
+function ItemSlot({ itemId, version }: { itemId: number; version: string | null | undefined }) {
+  const url = version && VERSION_PATTERN.test(version) && Number.isSafeInteger(itemId) && itemId > 0
+    ? `https://ddragon.leagueoflegends.com/cdn/${version}/img/item/${itemId}.png` : null;
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  return <span className="item-slot" aria-hidden="true">{url && failedUrl !== url ? <img src={url} alt="" width={52} height={52}
+    loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailedUrl(url)} /> : null}</span>;
+}
+
+function BuildStep({ step, version }: { step: Step; version: string | null | undefined }) {
+  const name = useItemName();
+  return <li className={step.ordinal === 1 ? "build-step build-step--first" : "build-step"}>
+    <span className="build-step__order">{step.ordinal}º item</span>
+    <ItemSlot itemId={step.itemId} version={version} />
+    <strong className="build-step__name">{name(step)}</strong>
+    <span className="build-step__share">
+      <b>{percent(step.count, step.n)}</b>
+      <small>{step.count.toLocaleString("pt-BR")} de {step.n.toLocaleString("pt-BR")}</small>
+    </span>
+    {step.alternatives.length ? <div className="build-step__alternatives">
+      <span>Também comum</span>
+      <ul aria-label={`Outras compras comuns no ${step.ordinal}º item`}>
+        {step.alternatives.map((alternative) => <li key={alternative.itemId}>
+          <ItemIcon itemId={alternative.itemId} />
+          <span>{name(alternative)}</span>
+          <small>{percent(alternative.count, step.n)}</small>
+        </li>)}
+      </ul>
+    </div> : null}
+  </li>;
+}
+
+/** Ordem de evolução das habilidades como teclas (Q, W, E), legível como texto pelo leitor. */
+function SkillOrder({ order }: { order: string }) {
+  const keys = order.split(">");
+  return <span className="skill-keys" role="img" aria-label={keys.join(", depois ")}>
+    {keys.map((key, index) => <span key={key} aria-hidden="true">
+      {index > 0 ? <GameIcon name="arrow" size={12} className="skill-keys__sep" /> : null}
+      <kbd>{key}</kbd>
+    </span>)}
+  </span>;
 }
 
 export function ChampionsPage() {
@@ -81,176 +124,155 @@ export function ChampionsPage() {
   const search = new URLSearchParams(href.split("?")[1]);
   const rawChampion = search.get("champion");
   const championId = rawChampion && /^[1-9]\d*$/.test(rawChampion) ? Number(rawChampion) : undefined;
-  const patch = search.get("patch") || undefined;
-  const rawPhase = search.get("phase");
-  const phase = rawPhase === "first" || rawPhase === "second" ? rawPhase : "sequence";
-  const queryKey = `${championId ?? ""}|${patch ?? ""}|${phase}`;
-  const [result, setResult] = useState<{ key: string; data: ChampionPatterns } | null>(null);
+  const role = parseRole(search.get("role"));
+  const queryKey = `${championId ?? ""}|${role ?? ""}`;
+  const [result, setResult] = useState<{ key: string; data: ChampionBuilds } | null>(null);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
+  const [query, setQuery] = useState("");
   useEffect(() => {
     const controller = new AbortController();
-    api.getChampionPatterns({ championId, patch, phase }, controller.signal).then((data) => {
+    api.getChampionBuilds({ championId, role }, controller.signal).then((data) => {
       if (!controller.signal.aborted) setResult({ key: queryKey, data });
     }).catch((error: unknown) => {
       if (!controller.signal.aborted && !isAbortError(error)) setErrorKey(queryKey);
     });
     return () => controller.abort();
-  }, [championId, patch, phase, queryKey, retry]);
-  // Enquanto o filtro novo carrega, o anterior continua na tela: troca direto se a resposta vier
-  // logo; esmaece só se demorar (sem animar o texto, que piscava a cada troca).
+  }, [championId, role, queryKey, retry]);
+  // Enquanto a escolha nova carrega, a anterior continua na tela: troca direto se a resposta vier
+  // logo; esmaece só se demorar.
   const data = result?.data ?? null;
   const loading = result?.key !== queryKey;
   const failed = loading && errorKey === queryKey;
   const slow = useSlowWait(loading, queryKey);
-  const chosen = data?.champions.find((champion) => champion.championId === data.championId);
-  const selected = championId ?? data?.championId;
-  const roster = (data?.champions ?? []).filter((c) => c.matches > 0 || c.championId === selected);
-  const absent = (data?.champions ?? []).filter((c) => c.matches === 0 && c.championId !== selected);
-  function update(name: string, value: string) {
-    const next = new URLSearchParams(href.split("?")[1]);
-    next.set(name, value);
-    navigate(`/campeoes?${next.toString()}`);
+  function go(next: { role?: BuildRole; champion?: number }) {
+    const params = new URLSearchParams();
+    if (next.role) params.set("role", next.role);
+    if (next.champion) params.set("champion", String(next.champion));
+    const suffix = params.toString();
+    navigate(suffix ? `/campeoes?${suffix}` : "/campeoes");
   }
+  const selected = championId ?? data?.championId ?? undefined;
+  const chosen = data?.champions.find((champion) => champion.championId === data.championId);
+  const needle = normalize(query);
+  const visible = (data?.champions ?? []).filter((champion) =>
+    (!role || champion.roles.some((play) => play.role === role)) && (!needle || normalize(championName(champion)).includes(needle)));
   const splash = championSplashUrl(chosen?.champion?.imageFile);
-  const analysisPatches = data?.analysisPatches ?? [];
-  const outsideWindow = data?.status === "OUT_OF_SCOPE" && !!data.patch && !analysisPatches.includes(data.patch);
+  const build = data?.build ?? null;
+  const roleInfo = data?.role ? ROLE_INFO.get(data.role) : undefined;
+  const otherRole = chosen?.roles.find((play) => play.role !== data?.role);
+  const name = chosen ? championName(chosen) : "";
+  const sample = data?.patch ? `Solo/Duo do Diamante ao Desafiante, patch ${data.patch}` : "Solo/Duo";
   return <div className="area-page champions-page">
     <header className="page-head champions-head">
-      <p className="page-head__context">Campeões · estudo pós-partida</p>
-      <h2>Padrões de compra por campeão</h2>
+      <p className="page-head__context">Campeões · builds do elo alto</p>
+      <h2>Build mais comum por campeão</h2>
+      {data?.matches ? <p>{count(data.matches, "partida", "partidas")} de {sample}, coletadas pelo RiftLab no servidor BR.</p> : null}
     </header>
     {failed ? <section className="surface surface--pad" role="alert">
       <h3>Não foi possível carregar os campeões</h3>
       <p>Confira a conexão com o servidor e tente novamente.</p>
       <button type="button" onClick={() => { setErrorKey(null); setRetry(retry + 1); }}>Tentar novamente</button>
-    </section> : !data ? <p role="status">Carregando campeões e amostra local…</p> : <>
-      {/* Seleção como a do jogo: retratos grandes, escolhido com moldura e brilho roxos; campeões
-          sem partida no filtro aparecem bloqueados (não clicáveis), como na seleção de campeões. */}
-      <nav className="champions-roster" aria-labelledby="champions-roster-heading">
-        <div className="champions-roster__head">
-          <h3 id="champions-roster-heading"><GameIcon name="crosshair" /> Escolha o campeão</h3>
-          <p className="champions-roster__patch">Partidas coletadas no patch {patchLabel(data.patch, data.currentPatch)}</p>
+    </section> : !data ? <SkeletonList label="Carregando campeões…" rows={3} variant="panel" /> : <div className="champions-layout">
+      {/* Escolha como no op.gg: rota, busca e a grade de retratos em ordem alfabética. */}
+      <nav className="surface champions-picker" aria-labelledby="champions-picker-heading">
+        <h3 id="champions-picker-heading" className="sr-only">Escolha o campeão</h3>
+        <div className="champions-roles" role="group" aria-label="Rota">
+          <button type="button" aria-pressed={!role} onClick={() => go({})}>
+            <GameIcon name="users" size={20} /><span>Todas</span>
+          </button>
+          {ROLES.map((entry) => <button key={entry.role} type="button" aria-pressed={role === entry.role} onClick={() => go({ role: entry.role })}>
+            <GameIcon name={entry.icon} size={20} /><span>{entry.label}</span>
+          </button>)}
         </div>
-        <ul className="champions-roster__list">
-          {roster.map((champion) => {
-            const pressed = champion.championId === (championId ?? data.championId);
-            return <li key={champion.championId} className={pressed ? "champion-tile result-bar is-selected" : "champion-tile"}>
-              <button type="button" aria-pressed={pressed} onClick={() => {
+        <label className="champions-search">
+          <GameIcon name="search" size={18} />
+          <span className="sr-only">Buscar campeão</span>
+          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar campeão" autoComplete="off" />
+        </label>
+        <ul className="champions-grid" aria-label={role ? `Campeões jogados ${inRole(role)}` : "Todos os campeões"}>
+          {visible.map((champion) => <li key={champion.championId}>
+            <button type="button" className="champion-pick" aria-pressed={champion.championId === selected}
+              data-rare={champion.matches === 0 ? "true" : undefined} onClick={() => {
                 preloadSplash(championSplashUrl(champion.champion?.imageFile));
-                update("champion", String(champion.championId));
+                go({ role, champion: champion.championId });
               }}>
-                <ChampionBadge participant={champion} size={72} />
-                <small>{champion.matches ? count(champion.matches, "partida", "partidas") : "Sem partidas"}</small>
-              </button>
-            </li>;
-          })}
-          {absent.map((champion) => <li key={champion.championId} className="champion-tile champion-tile--locked" aria-hidden="true" title={`${championName(champion)}: sem partidas neste patch`}>
-            <div>
-              <ChampionBadge participant={champion} size={72} />
-              <small><GameIcon name="lock" size={12} /> Sem partidas</small>
-            </div>
+              <ChampionAvatar participant={champion} size={48} />
+              <span className="champion-pick__name">{championName(champion)}</span>
+            </button>
           </li>)}
         </ul>
-        {/* CC-904: campeões sem partida no filtro não são botões; a frase fica para leitores de tela. */}
-        {absent.length ? <p className="sr-only">Sem partidas no patch {data.patch}: {absent.map((c) => championName(c)).join(", ")}.</p> : null}
+        {!data.champions.length ? <p className="champions-grid__empty" role="status">
+          Os retratos aparecem quando o catálogo de campeões do patch for sincronizado.
+        </p> : visible.length === 0 ? <p className="champions-grid__empty" role="status">
+          {needle ? `Nenhum campeão com “${query.trim()}”${role ? ` ${inRole(role)}` : ""}.` : `Nenhum campeão ${role ? `${inRole(role)} ` : ""}na amostra.`}
+        </p> : null}
       </nav>
 
-      <div className="champions-toolbar" aria-label="Filtros dos padrões observados">
-        <label>Patch<Select icon="clock" value={patch ?? data.patch ?? ""} onChange={(event) => update("patch", event.target.value)}>
-          {data.patches.map((value) => <option key={value} value={value}>{patchLabel(value, data.currentPatch)}</option>)}
-          {data.patch && !data.patches.includes(data.patch) && <option value={data.patch}>{patchLabel(data.patch, data.currentPatch)}</option>}
-        </Select></label>
-        <label>Etapa da build<Select icon="route" value={phase} onChange={(event) => update("phase", event.target.value)}>
-          {Object.entries(PHASES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </Select></label>
-        <details className="info-pop">
-          <summary><GameIcon name="info" /> Como ler estes números</summary>
-          <div className="info-pop__body">
-            <p>Partidas reais importadas, até {data.sampleLimit} participações recentes por campeão. O guia cobre hoje os atiradores da rota inferior.</p>
-            <p>Cobertura sobre compras principais reconstruídas na etapa selecionada. Ausência de dados não significa ausência de compras.</p>
-            <p>Frequência descreve o que aconteceu, não uma build ideal nem uma nota para a decisão. Até seis trajetos mais frequentes; as demais sequências seguem no denominador.</p>
-          </div>
-        </details>
-      </div>
-
-      {loading ? <p role="status" className="sr-only">Carregando padrões deste filtro…</p> : null}
-      <div className="champions-content" data-waiting={slow} aria-live="polite" aria-busy={loading}>
-        <section className="champion-overview" data-art={splash ? "splash" : "none"}>
+      <div className="champions-detail" data-waiting={slow} aria-live="polite" aria-busy={loading}>
+        <section className="champion-overview" data-art={splash ? "splash" : "none"} aria-labelledby="champion-overview-name">
           <ChampionSplash src={splash} />
           <div className="champion-overview__inner">
             <p className="champion-overview__meta">
-              <GameIcon name="crosshair" size={16} /> Atirador · rota inferior <span aria-hidden="true">·</span> Patch {patchLabel(data.patch, data.currentPatch)}
+              <GameIcon name={roleInfo?.icon ?? "map"} size={16} /> {roleInfo?.label ?? "Sem rota"} <span aria-hidden="true">·</span> Elo alto, patch {data.patch ?? "não informado"}
             </p>
-            <h3>{chosen ? <ChampionBadge participant={chosen} size={88} /> : "Campeão fora do recorte"}</h3>
+            <h3 id="champion-overview-name">{chosen ? <ChampionBadge participant={chosen} size={72} /> : "Escolha um campeão"}</h3>
+            {chosen && chosen.roles.length > 1 ? <div className="champion-overview__roles" role="group" aria-label={`Rotas de ${name}`}>
+              {chosen.roles.map((play) => <button key={play.role} type="button" aria-pressed={play.role === data.role}
+                onClick={() => go({ role: play.role, champion: chosen.championId })}>
+                <GameIcon name={ROLE_INFO.get(play.role)?.icon ?? "map"} size={16} />
+                {ROLE_INFO.get(play.role)?.label} <small>{percent(play.matches, chosen.matches)}</small>
+              </button>)}
+            </div> : null}
             <dl className="champion-stats">
-              <div><dt className="metric__label"><GameIcon name="users" size={14} /> Participações examinadas</dt><dd>{data.sampledParticipations} de {data.totalParticipations}</dd></div>
-              <div><dt className="metric__label"><GameIcon name="target" size={14} /> Decisões elegíveis na etapa</dt><dd>{data.eligibleDecisions} de {data.observedDecisions}</dd></div>
-              <div><dt className="metric__label"><GameIcon name="route" size={14} /> Trajetos completos na etapa</dt><dd>{data.patternDenominator}</dd></div>
+              <div><dt className="metric__label"><GameIcon name="users" size={14} /> Partidas nesta rota</dt><dd>{(build?.matches ?? 0).toLocaleString("pt-BR")}</dd></div>
+              {build?.skillOrders.length ? <div><dt className="metric__label"><GameIcon name="bolt" size={14} /> Habilidades: evoluir primeiro</dt>
+                <dd><SkillOrder order={build.skillOrders[0].order} /></dd></div> : null}
             </dl>
           </div>
         </section>
-        <div className="champions-columns">
-        <section className="surface surface--pad champion-patterns" aria-labelledby="patterns-heading">
-          <div className="section-head"><h3 id="patterns-heading"><GameIcon name="route" /> Trajeto de itens</h3></div>
-          {data.status === "AVAILABLE" ? <ol className="pattern-list" aria-label="Trajetos observados">
-            {(data.patterns ?? []).map((pattern, index) => {
-              const share = pattern.denominator ? pattern.count / pattern.denominator : 0;
-              return <li key={index} className={index === 0 ? "pattern-list__top" : undefined}>
-                <span className="pattern-rank" aria-hidden="true">{index + 1}º</span>
-                <div className="pattern-sequence">{pattern.items.map((item, itemIndex) => <span key={`${itemIndex}-${item.itemId}-${item.dataDragonVersion}`}>
-                  {itemIndex > 0 && <span className="pattern-arrow" aria-hidden="true"><GameIcon name="arrow" size={16} /></span>}
-                  <ItemPortrait item={item} />
-                </span>)}</div>
-                <div className="pattern-share">
-                  <ShareRing share={share} />
-                  <strong>{pattern.count} de {pattern.denominator} <small className="sr-only">({Math.round(100 * share)}%)</small></strong>
-                </div>
-              </li>;
-            })}
-          </ol> : <div className="champion-empty" role="status">
-            <span className="champion-empty__icon"><GameIcon name={data.status === "OUT_OF_SCOPE" ? "map" : "chart"} size={28} /></span>
+
+        <section className="surface surface--pad champion-build" aria-labelledby="champion-build-heading">
+          <div className="section-head">
+            <h3 id="champion-build-heading"><GameIcon name="route" /> Build mais comum</h3>
+            <details className="info-pop">
+              <summary><GameIcon name="info" /> Como ler</summary>
+              <div className="info-pop__body">
+                <p>Contada em {count(data.matches, "partida", "partidas")} de {sample}, pelo mesmo caminho da revisão das suas partidas.</p>
+                <p>Cada etapa mostra o item principal mais comprado naquela posição, sem repetir item. O percentual é sobre quem chegou à etapa, e a build para quando menos de {data.minSupport} jogadores chegam.</p>
+                <p>É o que mais se comprou, não a build certa: composição, ouro e o andamento da partida mudam a melhor escolha.</p>
+              </div>
+            </details>
+          </div>
+          {data.status === "AVAILABLE" && build ? <ItemNames version={data.dataDragonVersion}>
+            <ol className="build-steps" aria-label={`Build mais comum de ${name}`}>
+              {build.steps.map((step) => <BuildStep key={step.ordinal} step={step} version={data.dataDragonVersion} />)}
+            </ol>
+          </ItemNames> : <div className="champion-empty" role="status">
+            <span className="champion-empty__icon"><GameIcon name={data.status === "EMPTY" ? "alert" : "chart"} size={28} /></span>
             <div>
-              <h4>{data.status === "SMALL_SAMPLE" ? "Amostra insuficiente para publicar padrões" : data.status === "OUT_OF_SCOPE" ? "Seleção fora do recorte validado" : "Ainda não há trajetos elegíveis neste filtro"}</h4>
-              {outsideWindow
-                ? <p>O patch {data.patch} ainda não está na janela de análise{analysisPatches.length ? ` (${analysisPatches.join(" e ")})` : ""}. A contagem de partidas continua visível.</p>
-                : <p>São necessárias pelo menos {data.minimumSample} participações com a etapa completa e elegível. Nenhum padrão é preenchido por estimativa.</p>}
-              {outsideWindow && analysisPatches.length ? <button type="button" className="button" onClick={() => update("patch", analysisPatches[0])}>
-                Ver no patch {analysisPatches[0]}
+              {data.status === "EMPTY" ? <>
+                <h4>Builds indisponíveis no momento</h4>
+                <p>A amostra de partidas do elo alto não está instalada neste servidor.</p>
+                <Link className="arrow-link" to="/historico">Revisar suas partidas no Histórico</Link>
+              </> : !build?.matches ? <>
+                <h4>{name || "Este campeão"} não aparece na amostra</h4>
+                <p>Nenhuma partida entre as {data.matches.toLocaleString("pt-BR")} coletadas do patch {data.patch}.</p>
+              </> : <>
+                <h4>Poucas partidas de {name}{data.role ? ` ${inRole(data.role)}` : ""}</h4>
+                <p>{count(build.matches, "partida", "partidas")} na amostra; a build aparece quando pelo menos {data.minSupport} jogadores chegam ao 1º item.</p>
+              </>}
+              {otherRole && chosen ? <button type="button" className="button" onClick={() => go({ role: otherRole.role, champion: chosen.championId })}>
+                Ver build {inRole(otherRole.role)}
               </button> : null}
             </div>
           </div>}
-          <p className="champion-limit"><GameIcon name="info" size={14} /> Sem ranking de itens validado para este guia. O baseline de popularidade usado no estudo é separado desta amostra local.</p>
+          {build && build.skillOrders.length > 1 ? <p className="skill-alternative">
+            <GameIcon name="bolt" size={14} />
+            <span>Habilidades: {percent(build.skillOrders[0].count, build.skillsN)} evoluem <SkillOrder order={build.skillOrders[0].order} /> e {percent(build.skillOrders[1].count, build.skillsN)}, <SkillOrder order={build.skillOrders[1].order} />.</span>
+          </p> : null}
         </section>
-        <section className="surface surface--pad champion-study" aria-labelledby="champion-study-heading">
-          <div className="section-head"><h3 id="champion-study-heading"><GameIcon name="target" /> Desafios de decisão</h3></div>
-          <p>Volte ao momento da compra: inventário, ouro e adversários antes de revelar a comparação.</p>
-          {(data.situations ?? []).length > 0 ? <ul className="champion-situations" aria-label="Situações para estudar">
-            {(data.situations ?? []).map((situation) => <li key={situation.decisionId}>
-              <div className="champion-situation__head">
-                <span className="champion-situation__minute"><GameIcon name="clock" size={14} />{Math.floor(situation.timestampMs / 60000)}<small>min</small></span>
-                <div><strong>{situation.matchId}</strong><span>Participante {situation.participantId}</span></div>
-              </div>
-              <div className="champion-situation-actions">
-                <Link className="button champion-situation__play" to={`/decisions/${situation.decisionId}`}>Praticar decisão</Link>
-                <Link className="arrow-link" to={`/historico/${situation.matchId}?participant=${situation.participantId}`} from="campeoes">Abrir contexto</Link>
-              </div>
-            </li>)}
-          </ul> : <div className="champion-study__empty">
-            <p>Nenhum desafio com este campeão no filtro ainda.</p>
-            <Link className="arrow-link" to="/historico">Examinar partidas no Histórico</Link>
-          </div>}
-          <details className="champion-questions">
-            <summary>Perguntas para guiar o estudo</summary>
-            <ul>
-              <li>Quais componentes já estavam no inventário e quais alternativas os aproveitam?</li>
-              <li>Que ameaças a composição adversária apresentava naquele momento?</li>
-              <li>O objetivo pede mais dano, sobrevivência ou utilidade? Que informação ainda falta?</li>
-            </ul>
-          </details>
-        </section>
-        </div>
       </div>
-    </>}
+    </div>}
   </div>;
 }

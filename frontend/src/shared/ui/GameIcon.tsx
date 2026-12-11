@@ -33,6 +33,13 @@ const PATHS = {
   pierce: <><path d="M4 20 18 6" /><path d="M12 5h7v7" /></>,
   coin: <><circle cx="12" cy="12" r="8" /><path d="M12 8v8M9.5 10h4a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3h4" /></>,
   boot: <path d="M8 4h4v7l5 2a3 3 0 0 1 3 3v3H8V4Z" />,
+  search: <><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></>,
+  // Rotas, como no mapa: o quadrado é o mapa e o traço forte, a rota.
+  "lane-top": <><rect x="4" y="4" width="16" height="16" rx="2" opacity=".35" /><path d="M4 15V4h11" strokeWidth="2.6" /></>,
+  "lane-mid": <><rect x="4" y="4" width="16" height="16" rx="2" opacity=".35" /><path d="M8 16 16 8" strokeWidth="2.6" /></>,
+  "lane-bot": <><rect x="4" y="4" width="16" height="16" rx="2" opacity=".35" /><path d="M9 20h11V9" strokeWidth="2.6" /></>,
+  "lane-jungle": <><path d="M12 21v-8" /><path d="M12 13c-4.5 0-7-3-7-8 4.5 0 7 3 7 8Z" /><path d="M12 13c4.5 0 7-3 7-8-4.5 0-7 3-7 8Z" /></>,
+  "lane-support": <><path d="M12 4 5 7v4.5c0 4 2.8 7 7 8.5 4.2-1.5 7-4.5 7-8.5V7l-7-3Z" /><path d="M12 9v6M9 12h6" /></>,
 } as const;
 
 export type GameIconName = keyof typeof PATHS;

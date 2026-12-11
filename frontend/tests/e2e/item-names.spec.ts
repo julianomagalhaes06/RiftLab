@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { championPatterns } from "../../src/test/championPatterns";
+import { championBuilds } from "../../src/test/championBuilds";
 import { DECISION_1, comparison, decisionState, mockApi, ok } from "./support/mock-api";
 
 for (const locale of ["pt-BR", "en-US"]) {
@@ -42,7 +42,7 @@ for (const locale of ["pt-BR", "en-US"]) {
         "POST /api/v1/learning-attempts/:id/reveal": () => ok({
           ...attempt, status: "REVEALED", comparison: revealed, historicalItemId: 3031,
         }),
-        "GET /api/v1/champions/patterns": () => ok(championPatterns()),
+        "GET /api/v1/champions/builds": () => ok(championBuilds({ dataDragonVersion: "16.19.1" })),
       });
       await page.goto(`/decisions/${DECISION_1}?mode=practice`);
       await expect(page.getByText("Gume do Infinito", { exact: true })).toBeVisible();
@@ -73,7 +73,7 @@ for (const locale of ["pt-BR", "en-US"]) {
       expect(catalogRequests).toBe(1);
       await page.screenshot({ path: `../.private/validation/item-names/inventario-${locale}.png`, fullPage: true });
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(locale === "pt-BR" ? 1280 : 360);
-      await page.goto("/campeoes?champion=51&patch=16.19");
+      await page.goto("/campeoes");
       await expect(page.getByText("Gume do Infinito", { exact: true })).toBeVisible();
       await expect(page.getByText("Lembranças do Lorde Dominik", { exact: true })).toBeVisible();
     });

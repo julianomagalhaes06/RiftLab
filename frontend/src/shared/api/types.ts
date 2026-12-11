@@ -317,6 +317,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/champions/builds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Champion Builds
+         * @description Todos os campeões do catálogo, as rotas em que aparecem na referência de elo alto e a
+         *     build mais comum do escolhido. Sem campeão no pedido, vale o mais jogado (na rota pedida,
+         *     se houver). Sem a rota pedida nas partidas do campeão, vale a rota principal dele.
+         */
+        get: operations["get_champion_builds_api_v1_champions_builds_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/champions/patterns": {
         parameters: {
             query?: never;
@@ -1391,6 +1413,60 @@ export interface components {
          * @enum {string}
          */
         BudgetSource: "UNKNOWN" | "FRAME_ESTIMATE" | "USER_PROVIDED";
+        /** BuildChampion */
+        BuildChampion: {
+            champion: components["schemas"]["ChampionAsset"] | null;
+            /** Championid */
+            championId: number;
+            /** Matches */
+            matches: number;
+            /** Roles */
+            roles: components["schemas"]["BuildRole"][];
+        };
+        /** BuildItemShare */
+        BuildItemShare: {
+            /** Count */
+            count: number;
+            /** Itemid */
+            itemId: number;
+            /** Name */
+            name?: string | null;
+        };
+        /** BuildRole */
+        BuildRole: {
+            /** Matches */
+            matches: number;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "TOP" | "JUNGLE" | "MIDDLE" | "BOTTOM" | "UTILITY";
+        };
+        /** BuildSkillOrder */
+        BuildSkillOrder: {
+            /** Count */
+            count: number;
+            /** Order */
+            order: string;
+        };
+        /**
+         * BuildStepOut
+         * @description `count` de `n` compras principais nesta etapa foram este item.
+         */
+        BuildStepOut: {
+            /** Alternatives */
+            alternatives: components["schemas"]["BuildItemShare"][];
+            /** Count */
+            count: number;
+            /** Itemid */
+            itemId: number;
+            /** N */
+            n: number;
+            /** Name */
+            name?: string | null;
+            /** Ordinal */
+            ordinal: number;
+        };
         /**
          * CaseBreakdown
          * @description Situações parecidas como dado: quantas decisões, qual situação, os itens mais comprados
@@ -1440,6 +1516,59 @@ export interface components {
             imageFile: string;
             /** Name */
             name: string;
+        };
+        /** ChampionBuildOut */
+        ChampionBuildOut: {
+            /** Matches */
+            matches: number;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "TOP" | "JUNGLE" | "MIDDLE" | "BOTTOM" | "UTILITY";
+            /** Skillorders */
+            skillOrders: components["schemas"]["BuildSkillOrder"][];
+            /** Skillsn */
+            skillsN: number;
+            /** Steps */
+            steps: components["schemas"]["BuildStepOut"][];
+        };
+        /**
+         * ChampionBuilds
+         * @description Todos os campeões do catálogo com as rotas jogadas na referência, e a build do escolhido.
+         *
+         *     `matches`: partidas da referência (elo alto, Solo/Duo). `dataDragonVersion`: versão dos
+         *     retratos de item da build. `status`: `EMPTY` sem referência configurada; `NO_DATA` quando o
+         *     campeão escolhido não tem partida na rota; `AVAILABLE` com a build.
+         */
+        ChampionBuilds: {
+            build?: components["schemas"]["ChampionBuildOut"] | null;
+            /** Championid */
+            championId: number | null;
+            /** Champions */
+            champions: components["schemas"]["BuildChampion"][];
+            /** Datadragonversion */
+            dataDragonVersion: string | null;
+            /** Matches */
+            matches: number;
+            /**
+             * Minsupport
+             * @default 20
+             */
+            minSupport: number;
+            /** Patch */
+            patch: string | null;
+            /** Queueid */
+            queueId: number | null;
+            /** Referenceversion */
+            referenceVersion: string | null;
+            /** Role */
+            role: ("TOP" | "JUNGLE" | "MIDDLE" | "BOTTOM" | "UTILITY") | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "AVAILABLE" | "NO_DATA" | "EMPTY";
         };
         /** ChampionChoice */
         ChampionChoice: {
@@ -4822,6 +4951,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CatalogCurrent"];
+                };
+            };
+        };
+    };
+    get_champion_builds_api_v1_champions_builds_get: {
+        parameters: {
+            query?: {
+                championId?: number | null;
+                role?: ("TOP" | "JUNGLE" | "MIDDLE" | "BOTTOM" | "UTILITY") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChampionBuilds"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

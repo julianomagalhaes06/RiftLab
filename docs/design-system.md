@@ -246,21 +246,27 @@ sempre com contorno `accent` de 3 px.
   progresso quando não), na página Minha evolução e resumidas no card "Estudo" do Histórico; na
   análise da partida, a barra "Partida estudada: x de y decisões analisáveis · +XP" com selo
   "Partida concluída". Tudo recarrega quando a pessoa responde, revela ou reflete.
-- **Campeões** (Arena vivo, 11/11/2026): seleção como a do jogo, em cartões com retrato de 72 px
-  (escolhido com moldura e brilho roxos; sem partida no filtro aparecem bloqueados, em cinza e não
-  clicáveis), patch e etapa numa linha com "Como ler estes números", cabeçalho sobre a splash do
-  campeão com nome grande em caixa alta, linha de função e patch com ícone e
-  os três números em pílulas com ícone; trajetos em linhas com posição, molduras de slot douradas
-  (`.item-slot`), setas e anel de frequência (o 1º em ouro); estado vazio com ícone e ação;
-  situações como "Desafios de decisão" com o minuto num círculo e "Analisar decisão" em botão.
+- **Campeões** (refeita em 11/12/2026, pedido do usuário: "algo parecido com o op.gg"): à
+  esquerda a escolha, numa superfície que acompanha a rolagem no desktop, com as rotas (Todas,
+  Topo, Selva, Meio, Atirador, Suporte; ícones `lane-*` do `GameIcon`), busca sem acento e a grade
+  de retratos de 48 px de todos os campeões do catálogo em ordem alfabética (escolhido com véu e
+  anel roxos; sem partida na amostra, em cinza). Até 1100 px a escolha vira uma faixa em cima com
+  duas fileiras de retratos que rolam de lado, e no celular as rotas ficam três por linha. À
+  direita, o cabeçalho sobre a splash (rota e patch com ícone, nome grande, troca de rota com a
+  parcela de cada uma e dois números em placas de HUD: partidas na rota e a ordem de evolução das
+  habilidades em teclas douradas) e a "Build mais comum": um cartão por etapa (1º ao 5º item) com
+  o slot dourado da loja (`.item-slot`), o nome, o percentual em destaque (o 1º em ouro), "x de y"
+  e até duas alternativas comuns embaixo; metodologia no "Como ler". Estado vazio com ícone e ação
+  (outra rota do campeão ou o Histórico). Os dados vêm da referência de elo alto do patch, não das
+  partidas da conta.
 
 No código: card de elo em `features/ranked/RankCard.tsx` (estilo em `rank-card.css`), elos e
 escada em `features/ranked/tiers.ts`; Painel em `features/dashboard/Dashboard.tsx`; card de elo
 da conta no Painel (Solo/Duo e Flex) em `features/ranked/MyRank.tsx`; página do
 jogador (cabeçalho e um card de elo por fila) em `features/players/PlayerPage.tsx`; Histórico
 (coluna de resumo, filtros `.segmented` encostados e o cartão de partida em `MatchCard.tsx`, que
-a página do jogador também usa) em `features/history/`; Campeões (seletor em retratos,
-cabeçalho com splash e trajetos) em `features/champions/`; partida, decisão e importação em `features/matches/` e
+a página do jogador também usa) em `features/history/`; Campeões (escolha por rota e busca,
+cabeçalho com splash e build) em `features/champions/`; partida, decisão e importação em `features/matches/` e
 `features/imports/`, com `.surface` nos painéis e barra de resultado no `::after` do cabeçalho
 da partida (o `::before` da superfície é o fundo). Os selos antigos `.badge`/`.tag` têm a forma
 do `.chip`; a classe antiga `.section` (borda no topo) só fica como divisória entre blocos dentro

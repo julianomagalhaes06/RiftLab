@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { championPatterns } from "../../src/test/championPatterns";
+import { championBuilds } from "../../src/test/championBuilds";
 import { mockApi, ok } from "./support/mock-api";
 
 /**
@@ -250,8 +250,8 @@ for (const width of [360, 1000, 1280]) {
   test(`campeões em ${width}px: cabeçalho legível sobre splash branca e sem rolagem lateral`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.route("https://ddragon.leagueoflegends.com/**", (route) => route.fulfill({ contentType: "image/png", body: WHITE_PNG }));
-    await mockApi(page, { "GET /api/v1/champions/patterns": () => ok(championPatterns()) });
-    await page.goto("/campeoes?champion=51&patch=16.19");
+    await mockApi(page, { "GET /api/v1/champions/builds": () => ok(championBuilds()) });
+    await page.goto("/campeoes?champion=22");
     await page.locator('.champion-overview__art[data-state="ready"]').waitFor();
     await noHorizontalScroll(page);
     const texts: Array<[string, number]> = [[".champion-overview__meta", 4.5], [".champion-overview h3 .champion__name", 4.5], [".champion-stats dd", 4.5], [".champion-stats dt", 4.5]];

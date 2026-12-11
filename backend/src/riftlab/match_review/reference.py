@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
@@ -89,6 +89,9 @@ class MatchReviewReference:
     data_dragon_version: str
     purchases: Mapping[str, PurchaseCell]
     skills: Mapping[str, tuple[int, tuple[tuple[str, int], ...]]]
+    # Partidas por "campeão:rota" (todas, prontas ou não para a revisão): rotas da tela de Campeões.
+    participations: Mapping[str, int] = field(default_factory=dict)
+    matches: int = 0
 
     def purchase_cell(self, champion_id: int, role: str, ordinal: int) -> PurchaseCell | None:
         return self.purchases.get(f"{champion_id}:{role}:{ordinal}")
@@ -141,6 +144,8 @@ def parse_reference(document: Mapping[str, Any]) -> MatchReviewReference:
         str(document["source"]["dataDragonVersion"]),
         purchases,
         skills,
+        {str(key): int(value) for key, value in (document.get("participations") or {}).items()},
+        int(document["source"].get("matches", 0)),
     )
 
 

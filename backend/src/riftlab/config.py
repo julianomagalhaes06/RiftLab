@@ -91,6 +91,9 @@ class Settings(BaseSettings):
     # agregados e versionados em configs/match-review (ausentes ⇒ a revisão sai sem eles).
     match_review_reference_path: str = "/app/configs/match-review/reference-16.19-solo-v1.json"
     win_probability_model_path: str = "/app/configs/match-review/win-probability-16.19-v1.json"
+    # Tela de Campeões (11/12/2026): build mais comum por campeão e rota, da referência agregada
+    # de elo alto do patch (mesmo formato da revisão; ausente ⇒ a tela fica sem build).
+    champion_builds_reference_path: str = "/app/configs/match-review/reference-16.23-solo-v1.json"
     # CC-1504: modelo CatBoost do late game por patch (arquivo local, fora do Git). O padrão e o
     # gate ficam versionados em configs/late/<patch>/; sem o arquivo, a análise serve o padrão.
     late_artifacts_dir: str = "/app/artifacts/late"
