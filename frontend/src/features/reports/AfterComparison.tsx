@@ -49,9 +49,11 @@ export function Reflection({
   const savedText = useRef<HTMLParagraphElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
-    if (justSaved) {
-      savedText.current?.focus(); // o campo sumiu; o foco vai para a reflexão gravada
-    }
+    // O campo sumiu; o foco vai para a reflexão gravada, mas só com o modal ainda aberto: se a
+    // pessoa já fechou, o foco é do botão que o abriu (o efeito pode rodar depois do fechamento).
+    const saved = savedText.current;
+    const dialog = saved?.closest("dialog");
+    if (justSaved && saved && (!dialog || dialog.open)) saved.focus();
   }, [justSaved]);
   const start = (starter: string) => {
     const next = text.trim() ? `${text.trimEnd()} ${starter}` : starter;
