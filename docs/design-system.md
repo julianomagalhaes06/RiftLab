@@ -485,6 +485,10 @@ Revisão de 06/12/2026 com a skill ui-ux-pro-max (`features/study/StudyPanel.tsx
   encontrada", no fim da importação, nos erros da decisão e depois de apagar uma partida.
 - Os links de ajuda do formulário de conta ("Esqueci minha senha", "Voltar para entrar")
   continuam como texto: são atalhos do formulário, não navegação de página.
+- A origem da partida (Histórico, Painel, Campeões) vai junto nos links para a compra, na faixa de
+  momentos, e volta pelo "Voltar às decisões da partida", que abre a partida na versão do
+  Histórico (`matches/origin.ts`). Assim o Voltar da partida não vira "Voltar ao início" depois de
+  passar por uma compra; só a partida aberta sem origem (importação, link direto) volta ao início.
 
 ## Assistente: a rolagem segue o ponteiro (13/12/2026)
 

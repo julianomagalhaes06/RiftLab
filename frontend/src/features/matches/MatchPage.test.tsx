@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../../app/App";
-import { createMockApi, decisionSummary, json, matchDetail } from "../../test/mockApi";
+import { createMockApi, decisionState, decisionSummary, json, matchDetail } from "../../test/mockApi";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -143,5 +143,44 @@ describe("tela da partida", () => {
     fireEvent.click(screen.getByText("Ver em tabela"));
     expect(screen.getByRole("cell", { name: "+1,1 mil" })).toBeInTheDocument(); // minuto 1: azul 2.700 − vermelho 1.600
     expect(screen.getByText("Remover esta partida do RiftLab")).toBeInTheDocument();
+  });
+});
+
+// 13/12/2026: ir da partida a uma compra e voltar não pode trocar "Voltar ao Histórico" por
+// "Voltar ao início": a origem vai junto para a compra (também ao trocar de momento) e volta.
+describe("voltar da compra para a partida", () => {
+  it.each([
+    [null, "Voltar ao Histórico"],
+    [{ from: "painel" }, "Voltar ao Painel"],
+  ])("origem %j: o Voltar da partida continua %s depois de passar pela compra", async (state, label) => {
+    const DECISION = "0f92d8d8-319c-4fa4-bca3-49157a1f9e00";
+    const LATER = "0f92d8d8-319c-4fa4-bca3-49157a1f9e01";
+    const api = createMockApi();
+    api.on("GET", /^\/api\/v1\/matches\/BR1_1$/, () => json(200, { ...matchDetail(), matchId: "BR1_1", participants, localParticipantId: 2 }));
+    api.on("GET", /^\/api\/v1\/matches\/BR1_1\/timeline$/, () => json(200, timeline));
+    api.on("GET", /^\/api\/v1\/matches\/BR1_1\/decisions$/, () => json(200, { items: [
+      decisionSummary({ decisionId: DECISION, participantId: 2, eligible: false }),
+      decisionSummary({ decisionId: LATER, participantId: 2, eligible: false, timestampMs: 905_000, mainItemOrdinal: 2 }),
+    ], nextCursor: null }));
+    api.on("GET", /^\/api\/v1\/decisions\/[^/]+$/, ({ path }) => json(200, decisionState({
+      decisionId: path.endsWith(LATER) ? LATER : DECISION, matchId: "BR1_1", participantId: 2, eligible: false,
+      ...(path.endsWith(LATER) ? { timestampMs: 905_000, mainItemOrdinal: 2 } : {}),
+    })));
+    vi.stubGlobal("fetch", api.fetch);
+    window.history.replaceState(state, "", "/historico/BR1_1?participant=2&aba=compras");
+    render(<App />);
+    expect(await screen.findByRole("link", { name: label })).toBeInTheDocument();
+
+    fireEvent.click(await screen.findByRole("link", { name: /^Decisão em 7:52/ }));
+    await screen.findByRole("heading", { level: 2, name: /em 7:52/ });
+    // Troca de momento na faixa antes de voltar: a origem segue junto.
+    fireEvent.click(await screen.findByRole("link", { name: "2º item em 15:05, sem análise" }));
+    await screen.findByRole("heading", { level: 2, name: /em 15:05/ });
+    fireEvent.click(screen.getByRole("link", { name: "Voltar às decisões da partida" }));
+
+    expect(await screen.findByRole("link", { name: label })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Voltar ao início" })).not.toBeInTheDocument();
+    expect(window.location.pathname).toBe("/historico/BR1_1");
+    expect(window.location.search).toBe("?participant=2&aba=compras");
   });
 });

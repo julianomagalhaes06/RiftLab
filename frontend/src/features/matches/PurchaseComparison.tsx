@@ -2,12 +2,13 @@ import { useId } from "react";
 import type { MatchParticipant } from "../../shared/api/client";
 import { useItemName } from "../../shared/hooks/useItemName";
 import { Link } from "../../shared/router/Link";
-import { routeToPath } from "../../shared/router/routes";
 import { GameIcon } from "../../shared/ui/GameIcon";
 import { ItemIcon } from "../../shared/ui/ItemIcon";
 import { count } from "../../shared/text/count";
 import { championName, roleLabel } from "./format";
 import { REVIEW_LABEL_TEXT, sharePercent, type MatchReviewLoad } from "./useMatchReview";
+import { matchTabPath } from "./origin";
+import { entryOrigin } from "../../shared/router/intent";
 
 /** Compra sem análise do modelo, mas com a revisão da partida: mostra a comparação com
  * jogadores do mesmo campeão e rota (a mesma da aba Revisão), para a página da compra não ficar
@@ -75,7 +76,8 @@ export function PurchaseComparison({
         <span>Mostra se a escolha é comum entre jogadores parecidos, não se foi certa.</span>
         {state.review ? (
           <Link
-            to={`${routeToPath({ name: "match", matchId: state.review.matchId, participantId: state.review.participantId })}&aba=revisao`}
+            to={matchTabPath(state.review.matchId, state.review.participantId, "revisao", entryOrigin() ?? undefined)}
+            from={entryOrigin() ?? undefined}
             className="arrow-link"
           >
             Ver a revisão da partida

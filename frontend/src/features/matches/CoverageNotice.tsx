@@ -1,11 +1,12 @@
 import { useId } from "react";
 import type { DecisionState, DecisionSummary, MatchParticipant } from "../../shared/api/client";
 import { Link } from "../../shared/router/Link";
-import { routeToPath } from "../../shared/router/routes";
 import { GameIcon, type GameIconName } from "../../shared/ui/GameIcon";
 import { ChampionAvatar } from "../history/ChampionAvatar";
 import { EARLY_ITEM_ONLY, FIRST_ANALYZED, earlyItemOnly, shownReasons, type Reason } from "./coverage";
 import { championName, decisionTimeMs, formatGameTime, reasonText, subReasonText } from "./format";
+import { matchTabPath } from "./origin";
+import { entryOrigin } from "../../shared/router/intent";
 
 /** Uma linha curta por motivo; o recorte vira a regra em linguagem simples, sem códigos. */
 function reasonLine(reason: Reason, patch: string | null): string {
@@ -76,6 +77,7 @@ export function CoverageNotice({
   const next = sorted.find((d) => d.eligible && d.decisionId !== decision.decisionId) ?? null;
   const reachedLate = sorted.some((d) => (d.mainItemOrdinal ?? 0) >= FIRST_ANALYZED);
   const who = own ? "você" : participant ? championName(participant) : "este jogador";
+  const origin = entryOrigin() ?? undefined;
 
   return (
     <div className="surface coverage" role="note" aria-labelledby={titleId}>
@@ -109,7 +111,7 @@ export function CoverageNotice({
       {decisions ? (
         <div className="coverage__foot">
           {next ? (
-            <Link to={{ name: "decision", decisionId: next.decisionId }} className="button coverage__next">
+            <Link to={{ name: "decision", decisionId: next.decisionId }} from={origin} className="button coverage__next">
               {typeof next.mainItemOrdinal === "number" ? `Analisar o ${next.mainItemOrdinal}º item` : "Ir para a compra analisável"}
               {" "}({formatGameTime(decisionTimeMs(next))})
               <GameIcon name="arrow" size={16} />
@@ -122,7 +124,8 @@ export function CoverageNotice({
                   : `Nesta partida, ${who} não chegou ao 3º item.`}
               </p>
               <Link
-                to={`${routeToPath({ name: "match", matchId: decision.matchId, participantId: decision.participantId })}&aba=compras`}
+                to={matchTabPath(decision.matchId, decision.participantId, "compras", origin)}
+                from={origin}
                 className="button button--secondary coverage__next"
               >
                 Ver o trajeto de compras <GameIcon name="arrow" size={16} />

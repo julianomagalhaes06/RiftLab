@@ -6,6 +6,8 @@ import { count } from "../../shared/text/count";
 import { championName, formatGameTime, roleLabel } from "./format";
 import { queueLabel } from "../history/presentation";
 import { REVIEW_LABEL_TEXT, sharePercent, useMatchReview } from "./useMatchReview";
+import { useContext } from "react";
+import { MatchOriginContext } from "./origin";
 
 const SKILL_TEXT = {
   MOST_COMMON: "a mais comum",
@@ -29,6 +31,7 @@ const MOMENT_TEXT: Record<string, string> = {
 
 function PurchaseRow({ purchase }: { purchase: ReviewPurchase }) {
   const itemName = useItemName();
+  const from = useContext(MatchOriginContext);
   const name = itemName({ itemId: purchase.itemId });
   const ready = purchase.status === "READY";
   const tone = ready ? (purchase.label ?? "NO_REFERENCE").toLowerCase() : "not-ready";
@@ -60,7 +63,7 @@ function PurchaseRow({ purchase }: { purchase: ReviewPurchase }) {
           ))}
         </span>
       ) : <span className="review-purchase__top" />}
-      <Link to={{ name: "decision", decisionId: purchase.decisionId }} className="review-purchase__open" aria-label={`Ver a decisão do ${purchase.ordinal}º item (${name})`}>
+      <Link to={{ name: "decision", decisionId: purchase.decisionId }} from={from} className="review-purchase__open" aria-label={`Ver a decisão do ${purchase.ordinal}º item (${name})`}>
         Ver decisão
       </Link>
     </li>

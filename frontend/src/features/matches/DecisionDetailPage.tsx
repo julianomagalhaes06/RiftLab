@@ -26,11 +26,13 @@ import { ItemNames } from "../../shared/ui/ItemNames";
 import { useItemName } from "../../shared/hooks/useItemName";
 import { ItemIcon } from "../../shared/ui/ItemIcon";
 import { useDemoNotice } from "../../app/demoNotice";
-import { isDemoMatchId, routeToPath } from "../../shared/router/routes";
+import { isDemoMatchId } from "../../shared/router/routes";
 import { GameClock } from "./GameClock";
 import { useMatchReview } from "./useMatchReview";
 import { useSlowWait } from "../../shared/hooks/useSlowWait";
 import { BackLink } from "../../shared/ui/BackLink";
+import { matchTabPath } from "./origin";
+import { entryOrigin } from "../../shared/router/intent";
 
 const LEVEL_ABSENT_TEXT: Readonly<Record<string, string>> = {
   NO_PRIOR_FRAME: "não há quadro anterior à decisão",
@@ -310,6 +312,8 @@ export function DecisionDetailPage({ decisionId }: { decisionId: string }) {
   const ordinal = ordinalLabel(decision.mainItemOrdinal);
   const match = context?.match ?? null;
   const participant = match?.participants.find((p) => p.participantId === decision.participantId) ?? null;
+  // De onde se chegou à partida (Histórico, Painel, Campeões), trazido pelo link: o Voltar devolve.
+  const origin = entryOrigin() ?? undefined;
   const heading = participant && match?.localParticipantId === decision.participantId
     ? "Sua decisão em"
     : participant ? `Decisão de ${championName(participant)} em` : "Decisão em";
@@ -319,7 +323,8 @@ export function DecisionDetailPage({ decisionId }: { decisionId: string }) {
       {waiting ? <p role="status" className="sr-only">Carregando a decisão deste momento…</p> : null}
       {/* Volta direto à aba Compras da análise, onde ficam as decisões. */}
       <BackLink
-        to={`${routeToPath({ name: "match", matchId: decision.matchId, participantId: decision.participantId })}&aba=compras`}
+        to={matchTabPath(decision.matchId, decision.participantId, "compras", origin)}
+        from={origin}
         className="match-back"
       >
         Voltar às decisões da partida

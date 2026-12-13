@@ -4,6 +4,8 @@ import { Link } from "../../shared/router/Link";
 import { ItemIcon } from "../../shared/ui/ItemIcon";
 import { formatGameTime, ordinalLabel, reasonText, rulesBlockAnalysis } from "./format";
 import { decisionsInVisit, isCompletedItem, maxOrder, shopVisits, SKILL_KEYS, skillOrder } from "./matchView";
+import { useContext } from "react";
+import { MatchOriginContext } from "./origin";
 
 type ParticipantTimeline = MatchTimeline["participants"][number];
 
@@ -12,9 +14,11 @@ export function DecisionChip({ decision }: { decision: DecisionSummary }) {
   const canAnalyze = decision.eligible && !blocked;
   const ordinal = ordinalLabel(decision.mainItemOrdinal);
   const why = blocked ? "Herança suspensa por divergências de inventário neste patch." : (decision.reasonCodes ?? []).map(reasonText).join(" ");
+  const from = useContext(MatchOriginContext);
   return (
     <Link
       to={{ name: "decision", decisionId: decision.decisionId }}
+      from={from}
       className={`decision-chip decision-chip--${canAnalyze ? "eligible" : "blocked"}`}
       aria-label={`Decisão em ${formatGameTime(decision.timestampMs)}${canAnalyze ? "" : `. ${why || "Não pode analisar."}`}`}
       title={canAnalyze ? undefined : why}

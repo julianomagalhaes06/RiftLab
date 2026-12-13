@@ -5,6 +5,7 @@ import { Link } from "../../shared/router/Link";
 import { decisionMode } from "../../shared/router/routes";
 import { GameIcon } from "../../shared/ui/GameIcon";
 import { decisionTimeMs, formatGameTime } from "./format";
+import { entryOrigin } from "../../shared/router/intent";
 
 /** Nome de cada passo: a ordem do item, o horário e se tem análise. Nunca o item comprado (CC-204). */
 function stepName(d: DecisionSummary): string {
@@ -22,6 +23,8 @@ export function DecisionStrip({ currentId, decisions }: { currentId: string; dec
   // Quem pulou para a análise continua nela ao trocar de momento; o padrão é o desafio.
   const { href } = useRouter();
   const mode = decisionMode(href) === "analysis" ? ("analysis" as const) : undefined;
+  // A origem da partida segue de um momento para outro, para o Voltar continuar certo.
+  const from = entryOrigin() ?? undefined;
   const scroller = useRef<HTMLDivElement>(null);
   const sorted = [...decisions].sort((a, b) => decisionTimeMs(a) - decisionTimeMs(b));
   const index = sorted.findIndex((d) => d.decisionId === currentId);
@@ -44,6 +47,7 @@ export function DecisionStrip({ currentId, decisions }: { currentId: string; dec
       {previous ? (
         <Link
           to={{ name: "decision", decisionId: previous.decisionId, mode }}
+          from={from}
           className="decision-strip__step"
           aria-label={`Compra anterior (${formatGameTime(decisionTimeMs(previous))})`}
         >
@@ -65,6 +69,7 @@ export function DecisionStrip({ currentId, decisions }: { currentId: string; dec
             <li key={d.decisionId}>
               <Link
                 to={{ name: "decision", decisionId: d.decisionId, mode }}
+                from={from}
                 className={`decision-strip__item${d.eligible ? " decision-strip__item--on" : ""}${current ? " decision-strip__item--current" : ""}`}
                 aria-label={`${stepName(d)}${current ? " (atual)" : ""}`}
                 aria-current={current ? "true" : undefined}
@@ -90,6 +95,7 @@ export function DecisionStrip({ currentId, decisions }: { currentId: string; dec
       {next ? (
         <Link
           to={{ name: "decision", decisionId: next.decisionId, mode }}
+          from={from}
           className="decision-strip__step"
           aria-label={`Próxima compra (${formatGameTime(decisionTimeMs(next))})`}
         >

@@ -26,6 +26,7 @@ import { GameIcon } from "../../shared/ui/GameIcon";
 import { useDemoNotice } from "../../app/demoNotice";
 import { isDemoMatchId } from "../../shared/router/routes";
 import { BackLink } from "../../shared/ui/BackLink";
+import { MatchOriginContext, matchOrigin } from "./origin";
 
 /** Preparação em andamento (PENDING/RUNNING) é o único estado não terminal. */
 function preparationSettled(match: MatchDetail): boolean {
@@ -216,6 +217,8 @@ export function MatchPage({
   const { href, navigate } = useRouter();
   // Volta para onde a pessoa estava: Painel, Campeões ou (padrão) Histórico.
   const back = BACK_TO[entryOrigin() ?? "historico"] ?? BACK_TO.historico;
+  // A origem vai junto para a compra (e volta com ela): o Voltar daqui não vira "Voltar ao início".
+  const origin = matchOrigin(fromHistory);
   const newController = useAbortScope();
   const [preparing, setPreparing] = useState(false);
   useDemoNotice(isDemoMatchId(matchId));
@@ -274,6 +277,7 @@ export function MatchPage({
   }
 
   return (
+    <MatchOriginContext value={origin}>
     <section className="area-page match-page" aria-labelledby="match-heading">
       {/* Voltar sempre no topo: à lista de onde se veio ou, sem origem, ao início. */}
       <BackLink to={fromHistory ? back.to : "/"} className="match-back">{fromHistory ? back.label : "Voltar ao início"}</BackLink>
@@ -400,5 +404,6 @@ export function MatchPage({
       ) : null}
 
     </section>
+    </MatchOriginContext>
   );
 }
