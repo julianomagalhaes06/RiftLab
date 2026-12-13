@@ -276,10 +276,9 @@
 .journal-patterns__block h3 { margin: 0; font-size: 1rem; }
 /* Desktop: a taxa geral à esquerda e os destaques ao lado, na mesma faixa. */
 .journal-patterns__top { display: grid; gap: var(--space-4); }
-.journal-patterns__overall { grid-template-rows: auto 1fr; }
 .journal-patterns__compare { max-width: 52rem; }
 @media (min-width: 961px) {
-  .journal-patterns__top { grid-template-columns: minmax(20rem, 24rem) minmax(0, 1fr); }
+  .journal-patterns__top { grid-template-columns: minmax(20rem, 24rem) minmax(0, 1fr); align-items: start; }
 }
 
 /* Taxa geral: anel com o número no meio e o texto ao lado (as ressalvas ficam no "Como ler" do fim). */
@@ -297,23 +296,28 @@
 .journal-patterns__how { margin: 0; }
 .journal-patterns__how ul { display: grid; gap: 2px; margin: 0; padding-left: 1.1rem; color: var(--ntext-muted); font-size: .875rem; line-height: 1.5; }
 
-/* Destaques: um cartão por contexto que se afasta da média, com o número grande e a contagem. */
-/* auto-fill com 1fr: as colunas vazias ficam, e um cartão só não se estica pela faixa toda. */
-.journal-highlights { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr)); gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
-.journal-highlight { --highlight-tone: var(--ntext-muted); --highlight-tint: var(--nline); display: grid; align-content: start; gap: 6px; padding: var(--space-3); border: 1px solid var(--nline); border-radius: var(--radius-sm); background: var(--n1); }
-.journal-highlight--up { --highlight-tone: var(--win); --highlight-tint: var(--win-tint); }
-.journal-highlight--down { --highlight-tone: var(--loss); --highlight-tint: var(--loss-tint); }
+/* Destaques: um título por sentido ("Onde você acerta menos/mais") e um cartão por contexto, com
+   duas barras na mesma escala de 0 a 100%: aqui (na cor do sentido) × sua média (neutra). */
+.journal-patterns__highlights { display: grid; align-content: start; gap: var(--space-3); }
+.journal-highlights__title { display: flex; align-items: center; gap: 8px; }
+.journal-highlights__icon { display: grid; flex: none; place-items: center; width: 1.375rem; height: 1.375rem; border-radius: 999px; }
+.journal-highlights__title--down .journal-highlights__icon { color: var(--loss); background: var(--loss-tint); rotate: 90deg; }
+.journal-highlights__title--up .journal-highlights__icon { color: var(--win); background: var(--win-tint); rotate: -90deg; }
+.journal-highlights { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.journal-highlight { --highlight-tone: var(--accent-strong); display: grid; align-content: start; gap: 10px; padding: var(--space-3); border: 1px solid var(--nline); border-radius: var(--radius-sm); background: var(--n1); }
+.journal-highlight--up { --highlight-tone: var(--win); }
+.journal-highlight--down { --highlight-tone: var(--loss); }
 .journal-highlight p { margin: 0; }
-.journal-highlight__kind { display: flex; align-items: center; gap: 6px; color: var(--highlight-tone); font-size: .8125rem; font-weight: 600; }
-.journal-highlight__icon { display: grid; flex: none; place-items: center; width: 1.375rem; height: 1.375rem; border-radius: 999px; background: var(--highlight-tint); }
-.journal-highlight--up .journal-highlight__icon { rotate: -90deg; }
-.journal-highlight--down .journal-highlight__icon { rotate: 90deg; }
-.journal-highlight__name { display: grid; gap: 2px; margin-top: 2px; }
-.journal-highlight__tag { color: var(--ntext-subtle); font-size: .75rem; }
-.journal-highlight__name strong { color: var(--ntext); font: 600 1.0625rem/1.25 var(--font-display); overflow-wrap: anywhere; }
-.journal-highlight__value { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-1); margin-top: var(--space-1); }
-.journal-highlight__rate { color: var(--ntext); font: 600 1.75rem/1 var(--font-body); font-variant-numeric: tabular-nums; }
-.journal-highlight__delta { color: var(--highlight-tone); font-size: .875rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.journal-highlight__title { color: var(--ntext); font: 600 1rem/1.3 var(--font-display); overflow-wrap: anywhere; }
+.journal-highlight__bars { display: grid; gap: 6px; margin: 0; }
+.journal-highlight__bar { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); align-items: center; gap: var(--space-1); font-size: .8125rem; }
+.journal-highlight__bar dt { color: var(--ntext-muted); }
+.journal-highlight__bar dd { display: grid; grid-template-columns: minmax(0, 1fr) 2.75rem; align-items: center; gap: var(--space-1); margin: 0; }
+.journal-highlight__track { height: .5rem; overflow: hidden; border-radius: 999px; background: var(--nline); }
+.journal-highlight__track > span { display: block; height: 100%; border-radius: inherit; background: var(--highlight-tone); }
+.journal-highlight__bar--avg .journal-highlight__track > span { background: var(--ntext-subtle); }
+.journal-highlight__rate { color: var(--ntext); font-size: .9375rem; font-weight: 600; font-variant-numeric: tabular-nums; text-align: end; }
+.journal-highlight__bar--avg .journal-highlight__rate { color: var(--ntext-muted); font-size: .8125rem; font-weight: 500; }
 .journal-highlight__foot { color: var(--ntext-subtle); font-size: .8125rem; }
 
 /* Comparado com a média: a barra sai da linha da média (centro) para a direita ou a esquerda. */
@@ -374,11 +378,7 @@
   .journal-score__dial { width: 5.5rem; }
   .journal-score__value { font-size: 1.375rem; }
   .journal-score__label { font-size: 1rem; }
-  /* Dois cartões por linha em 360 px. */
-  .journal-highlights { grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); }
-  .journal-highlight { padding: 10px; }
-  .journal-highlight__kind { gap: 4px; }
-  .journal-highlight__rate { font-size: 1.5rem; }
+  .journal-highlight { padding: 12px; }
   .journal-compare { --compare-cols: minmax(0, 1fr) auto; }
   .journal-compare__axis-scale { grid-column: 1 / -1; }
   .journal-compare__row { row-gap: 4px; padding: 6px 0; }

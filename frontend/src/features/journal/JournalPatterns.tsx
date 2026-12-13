@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, type JournalPatterns as Patterns } from "../../shared/api/client";
+import { api, type JournalPatterns as Patterns, type JournalThemeCode } from "../../shared/api/client";
 import { ErrorNotice } from "../../shared/ui/ErrorNotice";
 import { GameIcon } from "../../shared/ui/GameIcon";
 import { SkeletonList } from "../../shared/ui/Skeleton";
@@ -9,12 +9,34 @@ type Group = NonNullable<Patterns["groups"]>[number];
 type Insight = NonNullable<Patterns["insights"]>[number];
 type Dimension = Group["dimension"];
 
-const DIMENSIONS: { value: Dimension; label: string; tag: string }[] = [
-  { value: "THEME", label: "Tema", tag: "Tema do contexto" },
-  { value: "OBJECTIVE", label: "Objetivo", tag: "Objetivo" },
-  { value: "CHAMPION", label: "Campeão", tag: "Campeão" },
+const DIMENSIONS: { value: Dimension; label: string }[] = [
+  { value: "THEME", label: "Tema" },
+  { value: "OBJECTIVE", label: "Objetivo" },
+  { value: "CHAMPION", label: "Campeão" },
 ];
-const TAGS = Object.fromEntries(DIMENSIONS.map((d) => [d.value, d.tag])) as Record<Dimension, string>;
+/** O contexto dito como situação de jogo, para o cartão se ler sozinho ("Jogando de Yuumi"). */
+const THEME_CONTEXT: Record<JournalThemeCode, string> = {
+  MAGIC_DAMAGE: "Contra muito dano mágico",
+  PHYSICAL_DAMAGE: "Contra muito dano físico",
+  HEALING: "Contra bastante cura",
+  TANKS: "Contra tanques",
+  HARD_CC: "Contra muito controle",
+  ASSASSINS: "Contra assassinos",
+  LOW_GOLD: "Com pouco ouro",
+  LATE_GAME: "No fim de jogo (30+ min)",
+};
+const OBJECTIVE_CONTEXT: Record<string, string> = {
+  BALANCED: "Com objetivo equilibrado",
+  SURVIVAL: "Com objetivo de sobrevivência",
+  DAMAGE: "Com objetivo de dano",
+  UTILITY: "Com objetivo de utilidade",
+};
+
+function contextTitle(group: Group): string {
+  if (group.dimension === "CHAMPION") return `Jogando de ${group.label}`;
+  if (group.dimension === "OBJECTIVE") return OBJECTIVE_CONTEXT[group.key] ?? `Com o objetivo ${group.label}`;
+  return THEME_CONTEXT[group.key as JournalThemeCode] ?? group.label;
+}
 
 const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 /** Até 4 pontos da média conta como "na média": a barra vira só um traço neutro. */
@@ -34,10 +56,6 @@ function monthLabel(key: string): string {
 /** Diferença em pontos entre os percentuais mostrados (a conta bate com o que a pessoa lê). */
 function gapOf(rate: number, overall: number): number {
   return pct(rate) - pct(overall);
-}
-
-function signed(points: number): string {
-  return points > 0 ? `+${points}` : points < 0 ? `−${-points}` : "0";
 }
 
 function gapPhrase(points: number): string {
@@ -66,31 +84,47 @@ function ScoreRing({ rate }: { rate: number }) {
   );
 }
 
+/** Cartão do destaque: a situação, duas barras (aqui × sua média) e a contagem por extenso. */
 function Highlight({ insight, group, overall }: { insight: Insight; group: Group | undefined; overall: number }) {
-  const stronger = insight.kind === "STRONGER";
+  const tone = insight.kind === "STRONGER" ? "up" : "down";
   // Sem o grupo (não deveria acontecer), fica a frase do servidor.
-  if (!group) {
-    return <li className={`journal-highlight journal-highlight--${stronger ? "up" : "down"}`}><p>{insight.text}</p></li>;
-  }
-  const points = gapOf(group.rate, overall);
+  if (!group) return <li className={`journal-highlight journal-highlight--${tone}`}><p>{insight.text}</p></li>;
   return (
-    <li className={`journal-highlight journal-highlight--${stronger ? "up" : "down"}`}>
-      <p className="journal-highlight__kind">
-        <span className="journal-highlight__icon" aria-hidden="true"><GameIcon name="arrow" size={14} /></span>
-        {stronger ? "Acima da média" : "Abaixo da média"}
-      </p>
-      <p className="journal-highlight__name">
-        <span className="journal-highlight__tag">{TAGS[group.dimension]}</span>
-        <strong>{group.label}</strong>
-      </p>
-      <p className="journal-highlight__value">
-        <span className="journal-highlight__rate">{pct(group.rate)}%</span>
-        <span className="journal-highlight__delta">
-          {signed(points)} pts<span className="sr-only"> em relação à sua média de {pct(overall)}%</span>
-        </span>
-      </p>
-      <p className="journal-highlight__foot">{group.best} de {group.count} desafios</p>
+    <li className={`journal-highlight journal-highlight--${tone}`}>
+      <p className="journal-highlight__title">{contextTitle(group)}</p>
+      <dl className="journal-highlight__bars">
+        <div className="journal-highlight__bar journal-highlight__bar--here">
+          <dt>Aqui</dt>
+          <dd>
+            <span className="journal-highlight__track" aria-hidden="true"><span style={{ width: `${pct(group.rate)}%` }} /></span>
+            <span className="journal-highlight__rate">{pct(group.rate)}%</span>
+          </dd>
+        </div>
+        <div className="journal-highlight__bar journal-highlight__bar--avg">
+          <dt>Sua média</dt>
+          <dd>
+            <span className="journal-highlight__track" aria-hidden="true"><span style={{ width: `${pct(overall)}%` }} /></span>
+            <span className="journal-highlight__rate">{pct(overall)}%</span>
+          </dd>
+        </div>
+      </dl>
+      <p className="journal-highlight__foot">Acertou {group.best} de {group.count} desafios</p>
     </li>
+  );
+}
+
+function HighlightList({ items, groups, overall }: { items: Insight[]; groups: Group[]; overall: number }) {
+  return (
+    <ul className="journal-highlights">
+      {items.map((insight) => (
+        <Highlight
+          key={`${insight.dimension}-${insight.key}`}
+          insight={insight}
+          group={groups.find((g) => g.dimension === insight.dimension && g.key === insight.key)}
+          overall={overall}
+        />
+      ))}
+    </ul>
   );
 }
 
@@ -157,6 +191,8 @@ export function JournalPatterns() {
   const overall = patterns.rate ?? 0;
   const groups = patterns.groups ?? [];
   const insights = patterns.insights ?? [];
+  const weaker = insights.filter((i) => i.kind === "WEAKER");
+  const stronger = insights.filter((i) => i.kind === "STRONGER");
   const available = DIMENSIONS.filter((d) => groups.some((g) => g.dimension === d.value));
   const current = available.find((d) => d.value === dimension) ?? available[0];
   const rows = groups.filter((g) => g.dimension === current?.value).sort((a, b) => b.rate - a.rate || b.count - a.count);
@@ -171,8 +207,8 @@ export function JournalPatterns() {
   return (
     <div className="journal-patterns">
       <div className="journal-patterns__top">
-        <section className="journal-patterns__block journal-patterns__overall" aria-labelledby="journal-overall-title">
-          <h3 id="journal-overall-title">No geral</h3>
+        <section className="journal-patterns__block" aria-labelledby="journal-overall-title">
+          <h3 id="journal-overall-title">Sua média</h3>
           <div className="journal-score surface surface--pad">
             <div className="journal-score__dial">
               <ScoreRing rate={overall} />
@@ -185,23 +221,32 @@ export function JournalPatterns() {
           </div>
         </section>
 
-        <section className="journal-patterns__block" aria-labelledby="journal-insights-title">
-          <h3 id="journal-insights-title">Destaques</h3>
-          {insights.length ? (
-            <ul className="journal-highlights">
-              {insights.map((insight) => (
-                <Highlight
-                  key={`${insight.dimension}-${insight.key}`}
-                  insight={insight}
-                  group={groups.find((g) => g.dimension === insight.dimension && g.key === insight.key)}
-                  overall={overall}
-                />
-              ))}
-            </ul>
-          ) : (
-            <p className="muted">Nenhum contexto fica {GAP} pontos longe da sua média. Por enquanto, seu acerto é parecido em todos.</p>
-          )}
-        </section>
+        <div className="journal-patterns__highlights">
+          {weaker.length ? (
+            <section className="journal-patterns__block" aria-labelledby="journal-weaker-title">
+              <h3 id="journal-weaker-title" className="journal-highlights__title journal-highlights__title--down">
+                <span className="journal-highlights__icon" aria-hidden="true"><GameIcon name="arrow" size={14} /></span>
+                Onde você acerta menos
+              </h3>
+              <HighlightList items={weaker} groups={groups} overall={overall} />
+            </section>
+          ) : null}
+          {stronger.length ? (
+            <section className="journal-patterns__block" aria-labelledby="journal-stronger-title">
+              <h3 id="journal-stronger-title" className="journal-highlights__title journal-highlights__title--up">
+                <span className="journal-highlights__icon" aria-hidden="true"><GameIcon name="arrow" size={14} /></span>
+                Onde você acerta mais
+              </h3>
+              <HighlightList items={stronger} groups={groups} overall={overall} />
+            </section>
+          ) : null}
+          {!insights.length ? (
+            <section className="journal-patterns__block" aria-labelledby="journal-insights-title">
+              <h3 id="journal-insights-title">Onde você acerta mais e menos</h3>
+              <p className="muted">Nenhum contexto fica {GAP} pontos longe da sua média. Por enquanto, seu acerto é parecido em todos.</p>
+            </section>
+          ) : null}
+        </div>
       </div>
 
       {current ? (
@@ -221,9 +266,9 @@ export function JournalPatterns() {
           <div className="journal-compare">
             <p className="journal-compare__axis" aria-hidden="true">
               <span className="journal-compare__axis-scale">
-                <span>abaixo</span>
-                <span className="journal-compare__axis-mid">média {pct(overall)}%</span>
-                <span>acima</span>
+                <span>← acerta menos</span>
+                <span className="journal-compare__axis-mid">sua média {pct(overall)}%</span>
+                <span>acerta mais →</span>
               </span>
             </p>
             <ul className="journal-compare__rows" aria-label={`Por ${current.label.toLowerCase()}`}>

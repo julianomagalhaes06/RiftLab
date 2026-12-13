@@ -567,16 +567,24 @@ Revisão de 06/12/2026 com a skill ui-ux-pro-max (`features/study/StudyPanel.tsx
   - o selo "+5 XP" usa a tinta do próprio botão;
   - sem nada vencido, leva às Entradas.
 - Padrões (refeita em 13/12/2026, menos texto e mais gráfico):
-  - faixa de cima: "No geral" com um anel (arco `--accent-strong` sobre `--nline`) e o percentual
-    no meio, ao lado de "Achou a melhor opção · em N de M desafios"; ao lado, os destaques em
-    cartões (lado a lado acima de 960 px, empilhados abaixo);
-  - cada destaque: "Acima/Abaixo da média" com a seta do `GameIcon` num círculo tingido
-    (`--win-tint`/`--loss-tint`), a dimensão, o nome, a taxa grande, a diferença em pontos e a
-    contagem. A frase longa do servidor só aparece se o grupo do destaque faltar;
+  - faixa de cima: "Sua média" com um anel (arco `--accent-strong` sobre `--nline`) e o percentual
+    no meio, ao lado de "Achou a melhor opção · em N de M desafios". "Sua média" é o nome usado
+    em toda a aba (cartões e gráfico). Ao lado ficam os destaques (lado a lado acima de 960 px,
+    empilhados abaixo);
+  - destaques sob um título por sentido, com a seta do `GameIcon` num círculo tingido
+    (`--loss-tint`/`--win-tint`): "Onde você acerta menos" e "Onde você acerta mais";
+  - cada cartão se lê sozinho:
+    - o contexto como situação de jogo ("Jogando de Yuumi", "Contra muito controle", "No fim de
+      jogo (30+ min)", "Com objetivo de sobrevivência");
+    - duas barras na mesma escala de 0 a 100%: "Aqui" na cor do sentido e "Sua média" neutra;
+    - "Acertou N de M desafios";
+    - sem "pts" nem rótulo de dimensão (testado: confundia). A frase longa do servidor só
+      aparece se o grupo do destaque faltar;
   - "Comparado com a sua média": uma dimensão por vez (`.segmented` Tema, Objetivo, Campeão), da
     maior taxa para a menor. A barra sai da linha da média para a direita (verde) ou a esquerda
-    (vermelho). Até 4 pontos da média vira um ponto neutro. A mesma escala vale para as três
-    dimensões (mínimo de 20 pontos). Até 52rem de largura;
+    (vermelho), com o eixo "← acerta menos · sua média N% · acerta mais →". Até 4 pontos da
+    média vira um ponto neutro. A mesma escala vale para as três dimensões (mínimo de 20
+    pontos). Até 52rem de largura;
   - "Por mês" só aparece com pelo menos dois meses com desafio e começa no primeiro deles;
   - as ressalvas (não é nota nem estimativa de habilidade, comparação com a média, corte de 15
     pontos, mínimo por grupo) ficam em "Como ler estes números", no fim da aba;
