@@ -3,7 +3,6 @@ import { api, type DecisionSummary, type MatchDetail, type MatchParticipant, typ
 import { isAbortError, isApiError } from "../../shared/api/errors";
 import { useAbortScope } from "../../shared/hooks/useAbortScope";
 import { usePolling } from "../../shared/hooks/usePolling";
-import { Link } from "../../shared/router/Link";
 import { entryOrigin } from "../../shared/router/intent";
 import { useRouter } from "../../shared/router/context";
 import { useAuth } from "../auth/authContext";
@@ -26,6 +25,7 @@ import "./match.css";
 import { GameIcon } from "../../shared/ui/GameIcon";
 import { useDemoNotice } from "../../app/demoNotice";
 import { isDemoMatchId } from "../../shared/router/routes";
+import { BackLink } from "../../shared/ui/BackLink";
 
 /** Preparação em andamento (PENDING/RUNNING) é o único estado não terminal. */
 function preparationSettled(match: MatchDetail): boolean {
@@ -275,7 +275,8 @@ export function MatchPage({
 
   return (
     <section className="area-page match-page" aria-labelledby="match-heading">
-      {fromHistory ? <Link to={back.to} className="match-back">{back.label}</Link> : null}
+      {/* Voltar sempre no topo: à lista de onde se veio ou, sem origem, ao início. */}
+      <BackLink to={fromHistory ? back.to : "/"} className="match-back">{fromHistory ? back.label : "Voltar ao início"}</BackLink>
       {match === null ? <h2 id="match-heading">Partida {matchId}</h2> : null}
 
       {match === null && polling.phase === "polling" ? (
@@ -398,7 +399,6 @@ export function MatchPage({
         </ItemNames>
       ) : null}
 
-      {!fromHistory ? <p><Link to="/">Voltar ao início</Link></p> : null}
     </section>
   );
 }

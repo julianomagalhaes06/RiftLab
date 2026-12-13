@@ -8,8 +8,8 @@ import { isAbortError, isApiError } from "../../shared/api/errors";
 import { useAbortScope } from "../../shared/hooks/useAbortScope";
 import { usePolling } from "../../shared/hooks/usePolling";
 import { useRouter } from "../../shared/router/context";
-import { Link } from "../../shared/router/Link";
 import { ErrorNotice } from "../../shared/ui/ErrorNotice";
+import { BackLink } from "../../shared/ui/BackLink";
 
 const STATE_LABEL: Readonly<Record<ImportJobState, string>> = {
   QUEUED: "Na fila para importar…",
@@ -133,7 +133,7 @@ export function ImportProgressPage({ jobId }: { jobId: string }) {
       ) : null}
 
       <p>
-        <Link to="/">Voltar ao início</Link>
+        <BackLink to="/">Voltar ao início</BackLink>
       </p>
     </section>
   );

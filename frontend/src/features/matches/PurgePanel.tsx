@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, type PurgePreview } from "../../shared/api/client";
 import { ApiError, isAbortError } from "../../shared/api/errors";
 import { ErrorNotice } from "../../shared/ui/ErrorNotice";
-import { Link } from "../../shared/router/Link";
+import { BackLink } from "../../shared/ui/BackLink";
 
 /**
  * Remover a partida e tudo que deriva dela (CC-603, UC05). A prévia mostra o que sai e o
@@ -93,7 +93,7 @@ export function PurgePanel({ matchId }: { matchId: string }) {
           Partida removida. Os dados derivados foram apagados, e modelos treinados com ela saíram de
           ativo.
         </p>
-        <Link to="/historico">Voltar ao Histórico</Link>
+        <BackLink to="/historico">Voltar ao Histórico</BackLink>
       </div>
     );
   }

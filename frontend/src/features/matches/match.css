@@ -2,8 +2,8 @@
    loja, ordem de habilidades, gráfico de ouro e contexto da decisão. Cores de time,
    grade do gráfico e habilidades em design/tokens.css. */
 
-.match-back { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
-.match-back::before { content: "← " / ""; margin-right: 6px; }
+/* Voltar no topo da partida e da decisão: o BackLink, com respiro até o cabeçalho. */
+.match-back { margin-bottom: 12px; }
 .team-key { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
 .team-key--blue { background: var(--team-blue); }
 .team-key--red { background: var(--team-red); }

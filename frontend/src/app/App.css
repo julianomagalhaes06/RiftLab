@@ -271,6 +271,30 @@ body {
   border-color: var(--accent);
 }
 
+/* Voltar (13/12/2026, BackLink): o secundário em versão discreta, igual em todas as telas. Seta à
+   esquerda com 2 px a menos de respiro desse lado (ajuste óptico); o texto clareia no hover e a
+   seta recua 2 px, só com ponteiro que tem hover e movimento liberado. */
+.button--back,
+.app a.button--back {
+  gap: 8px;
+  padding: 0 1rem 0 calc(1rem - 2px);
+  color: var(--ntext-muted);
+  font-size: .875rem;
+}
+.button--back .game-icon {
+  flex: none;
+  rotate: 180deg;
+  transition-property: translate;
+  transition-duration: 150ms;
+  transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+@media (hover: hover) {
+  .app a.button--back:hover { color: var(--ntext); }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .button--back:hover .game-icon { translate: -2px 0; }
+}
+
 /* CC-902: botão com cara de link nunca herda o fundo do botão primário. */
 .button--link,
 .app a.button--link {

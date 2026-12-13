@@ -475,6 +475,17 @@ Revisão de 06/12/2026 com a skill ui-ux-pro-max (`features/study/StudyPanel.tsx
   - No desktop os itens ficam lado a lado; no celular, um por linha, sem moldura dupla, para
     caberem dois chips por linha em 360 px.
 
+## Botão Voltar (13/12/2026)
+
+- Todo "Voltar" do site usa `BackLink` (`shared/ui/BackLink.tsx`), no lugar do link sublinhado com
+  "←": o botão secundário em versão discreta (`.button--back`), com a seta à esquerda, texto de
+  .875rem em cinza que clareia no hover e a seta recuando 2 px (só com ponteiro que tem hover e
+  movimento liberado). Usado no topo da partida (Voltar ao Histórico, ao Painel, a Campeões ou,
+  sem origem, ao início), no topo da compra (Voltar às decisões da partida), em "Página não
+  encontrada", no fim da importação, nos erros da decisão e depois de apagar uma partida.
+- Os links de ajuda do formulário de conta ("Esqueci minha senha", "Voltar para entrar")
+  continuam como texto: são atalhos do formulário, não navegação de página.
+
 ## Troca de momento na página da compra (13/12/2026)
 
 - Ao trocar de compra pela faixa, a decisão anterior fica na tela até a nova chegar. Então o

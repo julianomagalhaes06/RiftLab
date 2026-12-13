@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { api, type Backstage, type RiotCallRow } from "../../shared/api/client";
 import { ApiError, isAbortError } from "../../shared/api/errors";
-import { Link } from "../../shared/router/Link";
 import "./backstage.css";
+import { BackLink } from "../../shared/ui/BackLink";
 
 /**
  * Bastidores (só administradores): o que o RiftLab está fazendo agora. Chamadas à API da Riot
@@ -148,7 +148,7 @@ export function BackstagePage() {
       <section className="area-page" aria-labelledby="backstage-missing">
         <h2 id="backstage-missing">Página não encontrada</h2>
         <p className="muted">O endereço não corresponde a nenhuma tela do RiftLab.</p>
-        <p><Link to="/">Voltar ao início</Link></p>
+        <p><BackLink to="/">Voltar ao início</BackLink></p>
       </section>
     );
   }

@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api, type DecisionState, type DecisionSummary, type MatchDetail, type MatchParticipant } from "../../shared/api/client";
-import { Link } from "../../shared/router/Link";
 import { AccountGate } from "../auth/AccountGate";
 import { useAuth } from "../auth/authContext";
 import { ErrorNotice } from "../../shared/ui/ErrorNotice";
@@ -31,6 +30,7 @@ import { isDemoMatchId, routeToPath } from "../../shared/router/routes";
 import { GameClock } from "./GameClock";
 import { useMatchReview } from "./useMatchReview";
 import { useSlowWait } from "../../shared/hooks/useSlowWait";
+import { BackLink } from "../../shared/ui/BackLink";
 
 const LEVEL_ABSENT_TEXT: Readonly<Record<string, string>> = {
   NO_PRIOR_FRAME: "não há quadro anterior à decisão",
@@ -293,7 +293,7 @@ export function DecisionDetailPage({ decisionId }: { decisionId: string }) {
         <h2 id="decision-heading">Decisão</h2>
         <ErrorNotice error={load.error} onRetry={load.reload} retryLabel="Tentar novamente" />
         <p>
-          <Link to="/">Voltar ao início</Link>
+          <BackLink to="/">Voltar ao início</BackLink>
         </p>
       </section>
     );
@@ -318,12 +318,12 @@ export function DecisionDetailPage({ decisionId }: { decisionId: string }) {
     <section className="area-page decision-page" aria-labelledby="decision-heading" aria-busy={waiting} data-waiting={slow}>
       {waiting ? <p role="status" className="sr-only">Carregando a decisão deste momento…</p> : null}
       {/* Volta direto à aba Compras da análise, onde ficam as decisões. */}
-      <Link
+      <BackLink
         to={`${routeToPath({ name: "match", matchId: decision.matchId, participantId: decision.participantId })}&aba=compras`}
         className="match-back"
       >
         Voltar às decisões da partida
-      </Link>
+      </BackLink>
       <header className="decision-hero surface">
         {participant ? <ChampionAvatar participant={participant} size={64} className="portrait decision-hero__portrait" /> : null}
         <div className="decision-hero__title">

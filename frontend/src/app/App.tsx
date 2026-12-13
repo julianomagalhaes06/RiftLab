@@ -37,6 +37,7 @@ import { HomePage } from "../features/home/HomePage";
 import { BrandMark } from "../shared/ui/BrandMark";
 import "./App.css";
 import "../design/concept-c.css";
+import { BackLink } from "../shared/ui/BackLink";
 
 const TITLES: Record<Route["name"], string> = {
   home: "RiftLab — revisão de partidas de League of Legends",
@@ -138,7 +139,7 @@ function renderPage(route: Route): ReactNode {
           <h2 id="not-found-heading">Página não encontrada</h2>
           <p className="muted">O endereço não corresponde a nenhuma tela do RiftLab.</p>
           <p>
-            <Link to="/">Voltar ao início</Link>
+            <BackLink to="/">Voltar ao início</BackLink>
           </p>
         </section>
       );
