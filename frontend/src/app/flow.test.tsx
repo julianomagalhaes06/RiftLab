@@ -261,7 +261,12 @@ describe("importar partida: formulário de partida real", () => {
 });
 
 describe("decisão reconstruída com regras herdadas", () => {
-  it("avisa de onde vieram as regras, sem bloco de detalhes técnicos", async () => {
+  // 13/12/2026: herança sem bloqueio não gera aviso (era leitura a mais); só o bloqueio se explica.
+  it.each([
+    ["sem amostra", "UNVERIFIED", 420],
+    ["sem amostra no Flex", "UNVERIFIED", 440],
+    ["conferida", "OK", 420],
+  ] as const)("regras herdadas %s não geram aviso na decisão", async (_label, health, queue) => {
     setup(`/decisions/${DECISION_1}`, (mock) => {
       mock.on("GET", /^\/api\/v1\/decisions\/.+$/, () =>
         json(
@@ -269,43 +274,20 @@ describe("decisão reconstruída com regras herdadas", () => {
           decisionState({
             versions: {
               ...decisionState().versions,
-              reconstructionVersion: 10,
               reconstructionRules: "INHERITED",
               reconstructionRulesPatch: "16.19",
+              reconstructionRulesHealth: health,
             },
           }),
         ),
       );
-      mock.on("GET", /^\/api\/v1\/matches\/DEMO-0008$/, () => json(200, matchDetail({ patch: "16.20" })));
+      mock.on("GET", /^\/api\/v1\/matches\/DEMO-0008$/, () => json(200, matchDetail({ patch: "16.20", queue })));
       mock.on("GET", /^\/api\/v1\/matches\/DEMO-0008\/decisions$/, () => json(200, { items: [], nextCursor: null }));
     });
-
-    const note = await screen.findByText(/regras confirmadas no patch 16\.19, aplicadas por herança/);
-    await waitFor(() => expect(note).toHaveTextContent("ao patch 16.20"));
-    // Versões e identificadores internos saíram da tela (05/12/2026): o aviso acima já diz a origem.
+    await screen.findByRole("heading", { name: /^Decisão em 7:52/ });
+    await screen.findByRole("heading", { name: "Inventário antes da decisão" });
+    expect(screen.queryByText(/herdadas|aplicadas por herança/)).not.toBeInTheDocument();
     expect(screen.queryByText("Detalhes técnicos")).not.toBeInTheDocument();
-  });
-
-  it("decisão Flex com regras herdadas avisa que foram medidas em Solo/Duo", async () => {
-    setup(`/decisions/${DECISION_1}`, (mock) => {
-      mock.on("GET", /^\/api\/v1\/decisions\/.+$/, () =>
-        json(
-          200,
-          decisionState({
-            versions: {
-              ...decisionState().versions,
-              reconstructionRules: "INHERITED",
-              reconstructionRulesPatch: "16.19",
-              reconstructionRulesHealth: "UNVERIFIED",
-            },
-          }),
-        ),
-      );
-      mock.on("GET", /^\/api\/v1\/matches\/DEMO-0008$/, () => json(200, matchDetail({ patch: "16.20", queue: 440 })));
-      mock.on("GET", /^\/api\/v1\/matches\/DEMO-0008\/decisions$/, () => json(200, { items: [], nextCursor: null }));
-    });
-    const note = await screen.findByText(/regras confirmadas no patch 16\.19, aplicadas por herança/);
-    await waitFor(() => expect(note).toHaveTextContent("medidas em Solo/Duo; o Flex ainda não tem amostra suficiente"));
   });
 
   it("regras confirmadas no próprio patch não geram aviso nem bloco técnico", async () => {
@@ -386,5 +368,34 @@ describe("troca de momento na decisão", () => {
     expect([...fresh].map((slot) => slot.getAttribute("title"))).toEqual(["Lâmina Sintética"]);
     // Realce único da faixa no segundo passo (15:05).
     expect(document.querySelector<HTMLElement>(".decision-strip__marker")?.style.getPropertyValue("--at")).toBe("1");
+  });
+
+  it("compras sem análise: a comparação da revisão vem uma vez e não pisca ao trocar de compra", async () => {
+    const second = { decisionId: DECISION_2, timestampMs: 905_000, mainItemOrdinal: 2, eligible: false };
+    const purchase = (decisionId: string, ordinal: number, itemId: number, timestampMs: number) => ({
+      decisionId, ordinal, itemId, timestampMs, status: "READY", label: "COMMON", share: 0.6, rank: 1, support: 200,
+      referenceTop: [{ itemId, share: 0.6 }, { itemId: 999, share: 0.2 }],
+    });
+    setup(`/decisions/${DECISION_1}`, (mock) => {
+      mock.on("GET", /^\/api\/v1\/decisions\/[^/]+$/, ({ path }) =>
+        json(200, path.endsWith(DECISION_2) ? decisionState(second) : decisionState({ eligible: false })));
+      mock.on("GET", /^\/api\/v1\/matches\/DEMO-0008$/, () => json(200, matchDetail()));
+      mock.on("GET", /^\/api\/v1\/matches\/DEMO-0008\/decisions$/, () =>
+        json(200, { items: [decisionSummary({ eligible: false }), decisionSummary(second)], nextCursor: null }));
+      mock.on("GET", /^\/api\/v1\/matches\/DEMO-0008\/review$/, () => json(200, {
+        matchId: "DEMO-0008", participantId: 1, championId: 9001, role: "BOTTOM", patch: "16.23", queue: 420,
+        referenceVersion: "16.23-solo-v1", referenceInherited: false,
+        purchases: [purchase(DECISION_1, 1, 3115, 472_000), purchase(DECISION_2, 2, 3089, 905_000)],
+        skills: null, lane: null, winProbability: null, winProbabilityUnavailable: null,
+        counts: { purchases: 2, ready: 2, common: 2, alternative: 0, uncommon: 0, noReference: 0 },
+      }));
+    });
+    expect(await screen.findByRole("region", { name: /compraram o 1º item/ })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("link", { name: "2º item em 15:05, sem análise" }));
+    expect(await screen.findByRole("region", { name: /compraram o 2º item/ })).toBeInTheDocument();
+    expect(document.querySelector(".purchase-compare--loading")).toBeNull();
+    // O título já diz o horário novo para leitores de tela, enquanto o número visível conta até ele.
+    expect(screen.getByRole("heading", { level: 2, name: /em 15:05$/ })).toBeInTheDocument();
+    expect(api.callsTo("GET", /\/matches\/DEMO-0008\/review$/)).toHaveLength(1);
   });
 });

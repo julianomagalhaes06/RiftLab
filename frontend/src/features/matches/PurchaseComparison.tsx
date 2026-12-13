@@ -7,21 +7,20 @@ import { GameIcon } from "../../shared/ui/GameIcon";
 import { ItemIcon } from "../../shared/ui/ItemIcon";
 import { count } from "../../shared/text/count";
 import { championName, roleLabel } from "./format";
-import { REVIEW_LABEL_TEXT, sharePercent, useMatchReview } from "./useMatchReview";
+import { REVIEW_LABEL_TEXT, sharePercent, type MatchReviewLoad } from "./useMatchReview";
 
 /** Compra sem análise do modelo, mas com a revisão da partida: mostra a comparação com
  * jogadores do mesmo campeão e rota (a mesma da aba Revisão), para a página da compra não ficar
  * só no aviso de cobertura. Popularidade, não avaliação. Sem comparação pronta, não aparece. */
 export function PurchaseComparison({
-  matchId,
-  participantId,
+  review: state,
   decisionId,
   ordinal,
   timestampMs,
   participant,
 }: {
-  matchId: string;
-  participantId: number;
+  /** Revisão da partida (useMatchReview), buscada uma vez pela página e mantida ao trocar de compra. */
+  review: MatchReviewLoad | null;
   decisionId: string;
   /** Reserva para link antigo (extração anterior): a mesma compra pela etapa e pelo instante. */
   ordinal?: number | null;
@@ -30,7 +29,6 @@ export function PurchaseComparison({
 }) {
   const titleId = useId();
   const itemName = useItemName();
-  const state = useMatchReview(matchId, participantId);
   if (state === null) {
     // Mesma altura do cartão pronto: o aviso de cobertura logo abaixo não pula quando ele chega.
     return <div className="surface purchase-compare purchase-compare--loading" aria-busy="true" role="status">
@@ -75,7 +73,14 @@ export function PurchaseComparison({
       <p className="purchase-compare__note">
         <GameIcon name="info" size={14} />
         <span>Mostra se a escolha é comum entre jogadores parecidos, não se foi certa.</span>
-        <Link to={`${routeToPath({ name: "match", matchId, participantId })}&aba=revisao`} className="arrow-link">Ver a revisão da partida</Link>
+        {state.review ? (
+          <Link
+            to={`${routeToPath({ name: "match", matchId: state.review.matchId, participantId: state.review.participantId })}&aba=revisao`}
+            className="arrow-link"
+          >
+            Ver a revisão da partida
+          </Link>
+        ) : null}
       </p>
     </section>
   );

@@ -77,34 +77,29 @@ test.describe("saúde das regras herdadas", () => {
     expect(calls.count("POST /api/v1/analyses")).toBe(0);
   });
 
-  test("suspensa só fora dos itens principais: aviso de uma linha e análise disponível", async ({ page }) => {
+  // 13/12/2026: herança que não bloqueia não gera aviso; a análise segue disponível.
+  test("suspensa só fora dos itens principais: sem aviso e análise disponível", async ({ page }) => {
     const calls = await openDecision(page, "SUSPENDED", false, true);
     await skipToAnalysis(page);
-    const notice = page.getByTestId("rules-main-items-confirmed");
-    await expect(notice.locator("summary")).toHaveText("Regras de itens herdadas do patch 16.19, conferidas nos itens principais.");
-    await expect(notice).not.toHaveAttribute("open");
     await expect(page.getByRole("heading", { name: "Análise da decisão" })).toBeVisible();
     await expect.poll(() => calls.count("POST /api/v1/analyses")).toBe(1);
-    await notice.locator("summary").click();
-    await expect(notice.getByText(/8 divergências em 35 participantes limpos/)).toBeVisible();
+    await expect(page.locator(".decision-inherited")).toHaveCount(0);
   });
 
   test("NO_SAMPLE com itens principais conferidos não diz bloqueada e mantém a análise", async ({ page }) => {
     const calls = await openDecision(page, "SUSPENDED", true, true);
     await skipToAnalysis(page);
-    const notice = page.getByTestId("rules-main-items-confirmed");
-    await expect(notice.locator("summary")).toHaveText("Regras de itens herdadas do patch 16.19, conferidas nos itens principais.");
-    await expect(page.getByText(/Análise bloqueada/)).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Análise da decisão" })).toBeVisible();
+    await expect(page.getByText(/Análise bloqueada/)).toHaveCount(0);
     await expect.poll(() => calls.count("POST /api/v1/analyses")).toBe(1);
-    await notice.locator("summary").click();
-    await expect(notice.getByText(/precisa de recontagem/)).toBeVisible();
+    await expect(page.locator(".decision-inherited")).toHaveCount(0);
   });
 
   test("UNVERIFIED mantém o fluxo disponível em viewport móvel sem rolagem horizontal", async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
     const calls = await openDecision(page, "UNVERIFIED");
-    await expect(page.getByText(/Ainda sem amostra para conferir/)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Inventário antes da decisão" })).toBeVisible();
+    await expect(page.locator(".decision-inherited")).toHaveCount(0);
     // Abre no desafio; a análise continua disponível pelo atalho.
     await expect(page.getByRole("heading", { name: "Desafio desta decisão" })).toBeVisible();
     await skipToAnalysis(page);

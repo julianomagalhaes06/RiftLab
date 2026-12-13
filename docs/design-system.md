@@ -190,8 +190,6 @@ sempre com contorno `accent` de 3 px.
     pontuação e versões ficam no "Como ler esta comparação".
   - No celular (≤ 480 px), a posição sai da vista: a ordem dos cartões já a mostra, e o leitor de
     tela lê "1º".
-  - Em "Da Riot até esta análise", o título e a frase de abertura ficam à vista e os passos (com o
-    evento bruto em JSON) ficam em "Ver o caminho do dado, passo a passo".
 - **Assistente da decisão** (`features/assistant/AssistantDock.tsx`, 05/12/2026): bolinha fixa
   que acompanha a rolagem (canto inferior direito; no computador com a palavra "Assistente", no
   celular só o círculo de 56 px acima das abas). Abre um chat não modal (Esc fecha e o foco volta
@@ -476,6 +474,21 @@ Revisão de 06/12/2026 com a skill ui-ux-pro-max (`features/study/StudyPanel.tsx
     com o nome ao lado.
   - No desktop os itens ficam lado a lado; no celular, um por linha, sem moldura dupla, para
     caberem dois chips por linha em 360 px.
+
+## Troca de momento na página da compra (13/12/2026)
+
+- Ao trocar de compra pela faixa, a decisão anterior fica na tela até a nova chegar. Então o
+  horário do título e do quadro "Momento" conta até o novo em 600 ms (`GameClock.tsx`): sobe ao
+  avançar na partida e desce ao voltar, com números tabulares. O nome acessível do título já traz
+  o horário final.
+- O conteúdo abaixo da faixa (`.decision-stage`) entra deslizando 12 px no sentido do tempo, com
+  fade e 4 px de blur, em 300 ms com `cubic-bezier(0.2, 0, 0, 1)`, sem remontar nada. Com
+  movimento reduzido, o relógio troca direto e o conteúdo só aparece em fade de 200 ms.
+- A comparação da revisão é buscada uma vez por partida e participante e serve a todas as compras,
+  então não pisca ao trocar.
+- Saíram da página: o rastro "Da Riot até esta análise" e as notas de regras herdadas que não
+  bloqueiam a análise. Só fica a nota curta de "Análise bloqueada" quando as regras herdadas
+  impedem a análise.
 
 ## Compra sem análise (11/12/2026)
 

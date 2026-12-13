@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api, type DecisionState, type DecisionSummary, type MatchDetail, type MatchParticipant } from "../../shared/api/client";
 import { Link } from "../../shared/router/Link";
 import { AccountGate } from "../auth/AccountGate";
@@ -28,7 +28,8 @@ import { useItemName } from "../../shared/hooks/useItemName";
 import { ItemIcon } from "../../shared/ui/ItemIcon";
 import { useDemoNotice } from "../../app/demoNotice";
 import { isDemoMatchId, routeToPath } from "../../shared/router/routes";
-import { DecisionTrace } from "./DecisionTrace";
+import { GameClock } from "./GameClock";
+import { useMatchReview } from "./useMatchReview";
 import { useSlowWait } from "../../shared/hooks/useSlowWait";
 
 const LEVEL_ABSENT_TEXT: Readonly<Record<string, string>> = {
@@ -149,27 +150,17 @@ function Level({ decision }: { decision: DecisionState }) {
   );
 }
 
-/** Regras de reconstrução herdadas: a análise é possível, mas com regras confirmadas em
- * outro patch. Mostrado sempre que a reconstrução usou herança, elegível ou não. */
-function InheritedRules({ decision, patch, queue }: { decision: DecisionState; patch: string | null; queue?: number | null }) {
-  if (decision.versions.reconstructionRules !== "INHERITED") return null;
-  const source = decision.versions.reconstructionRulesPatch ?? "anterior";
-  const { reconstructionRulesHealth: health, reconstructionRulesCleanParticipants: n, reconstructionRulesFailures: failures } = decision.versions;
-  // Suspensões: uma linha curta visível; números e justificativa ficam recolhidos (como no CC-904).
-  // Itens principais conferidos liberam a análise (rulesBlockAnalysis, CC-1504) mesmo com a amostra
-  // do inventário completo pendente de recontagem; por isso este caso vem antes do NO_SAMPLE.
-  if (health === "SUSPENDED" && decision.versions.reconstructionRulesMainVerdict === "ACCEPT") return (
-    <details className="decision-inherited" role="note" data-testid="rules-main-items-confirmed">
-      <summary>Regras de itens herdadas do patch {source}, conferidas nos itens principais.</summary>
-      <p>
-        {decision.versions.reconstructionRulesVerdict === "NO_SAMPLE"
-          ? `A amostra do inventário completo foi invalidada e precisa de recontagem; a conferência anterior achou ${failures} divergências em ${n} participantes limpos.`
-          : `A conferência completa achou ${failures} divergências em ${n} participantes limpos, quase sempre em botas, sentinelas e etapas do item de suporte.`}{" "}
-        Elas não entram na análise, que usa só itens principais e componentes.
-      </p>
-    </details>
-  );
-  if (health === "SUSPENDED" && decision.versions.reconstructionRulesVerdict === "NO_SAMPLE") return (
+/** Regras de itens herdadas que BLOQUEIAM a análise: uma linha curta visível e os números
+ * recolhidos. Herança sem bloqueio (sem amostra, conferida, ou conferida só nos itens principais)
+ * não aparece mais (13/12/2026): era leitura a mais sem mudar o que a pessoa pode fazer. */
+function BlockedRules({ decision }: { decision: DecisionState }) {
+  const { versions } = decision;
+  if (versions.reconstructionRules !== "INHERITED" || !rulesBlockAnalysis(versions.reconstructionRulesHealth, versions.reconstructionRulesMainVerdict)) {
+    return null;
+  }
+  const source = versions.reconstructionRulesPatch ?? "anterior";
+  const { reconstructionRulesCleanParticipants: n, reconstructionRulesFailures: failures } = versions;
+  if (versions.reconstructionRulesVerdict === "NO_SAMPLE") return (
     <details className="decision-inherited" role="note">
       <summary>Análise bloqueada: as regras de itens do patch {source} precisam ser recontadas.</summary>
       <p>
@@ -178,7 +169,7 @@ function InheritedRules({ decision, patch, queue }: { decision: DecisionState; p
       </p>
     </details>
   );
-  if (health === "SUSPENDED") return (
+  return (
     <details className="decision-inherited" role="note">
       <summary>Análise bloqueada: as regras de itens herdadas do patch {source} não conferem com este patch.</summary>
       <p>
@@ -186,40 +177,6 @@ function InheritedRules({ decision, patch, queue }: { decision: DecisionState; p
         da decisão continua visível abaixo.
       </p>
     </details>
-  );
-  const flexUnmeasured = queue === 440 && health !== "OK" && decision.versions.reconstructionRulesQueue !== 440;
-  // CC-904: uma linha curta visível; a explicação completa fica recolhida.
-  return (
-    <details className="decision-inherited" role="note">
-      <summary>
-        Inventário com regras herdadas do patch {source}.{" "}
-        {health === "OK" ? `Conferido em ${n} participantes deste patch.` : "Ainda sem amostra para conferir."}
-        {flexUnmeasured ? " Medidas em Solo/Duo." : null}
-      </summary>
-      <p>
-        O inventário foi reconstruído com as regras confirmadas no patch {source}, aplicadas por herança
-        {patch ? ` ao patch ${patch}` : ""}, sem confirmação própria nesta fila. Mudanças de itens ou de
-        mecânica neste patch podem não estar refletidas.
-        {health === "OK" ? " A conferência não substitui confirmação própria." : null}
-        {flexUnmeasured ? " Essas regras foram medidas em Solo/Duo; o Flex ainda não tem amostra suficiente para conferi-las." : null}
-      </p>
-    </details>
-  );
-}
-
-function ObservedRuleHealth({ decision }: { decision: DecisionState }) {
-  const versions = decision.versions;
-  if (
-    versions.reconstructionRules === "INHERITED" ||
-    versions.reconstructionRulesVerdict !== "REJECT"
-  ) return null;
-  const upper = versions.reconstructionRulesWilsonUpper;
-  return (
-    <p className="decision-inherited" role="note">
-      A conferência observacional das regras confirmadas neste patch resultou em REJECT:
-      limite superior de Wilson {upper == null ? "indisponível" : `${(upper * 100).toFixed(1)}%`}.
-      Isso não suspende regras confirmadas.
-    </p>
   );
 }
 
@@ -288,6 +245,29 @@ export function DecisionDetailPage({ decisionId }: { decisionId: string }) {
   const waiting = load.status === "loading" && shown !== null;
   const slow = useSlowWait(waiting, decisionId);
   const context = useDecisionContext(shown?.matchId ?? null, shown?.participantId ?? null);
+  // A comparação da revisão é da partida e do participante: busca uma vez e serve a todas as compras,
+  // então trocar de momento não a recarrega (era o cartão que piscava ao voltar para o 1º item).
+  const review = useMatchReview(shown?.matchId ?? null, shown?.participantId ?? null);
+  const stage = useRef<HTMLDivElement>(null);
+  const lastMoment = useRef<{ id: string; at: number } | null>(null);
+  // Troca de momento: o conteúdo entra deslizando no sentido do tempo (da direita ao avançar, da
+  // esquerda ao voltar), sem remontar nada; com movimento reduzido, só aparece em fade.
+  useLayoutEffect(() => {
+    if (shown === null) return;
+    const at = decisionTimeMs(shown);
+    const last = lastMoment.current;
+    lastMoment.current = { id: shown.decisionId, at };
+    const el = stage.current;
+    if (last === null || last.id === shown.decisionId || !el || typeof el.animate !== "function") return;
+    const move = window.matchMedia?.("(prefers-reduced-motion: no-preference)").matches;
+    const dx = at >= last.at ? 12 : -12;
+    el.animate(
+      move
+        ? [{ opacity: 0, transform: `translateX(${dx}px)`, filter: "blur(4px)" }, { opacity: 1, transform: "none", filter: "none" }]
+        : [{ opacity: 0 }, { opacity: 1 }],
+      { duration: move ? 300 : 200, easing: "cubic-bezier(0.2, 0, 0, 1)" },
+    );
+  }, [shown]);
   useDemoNotice(shown !== null && isDemoMatchId(shown.matchId));
   // De que momento se veio: o inventário mostra o que mudou em relação a ele (mesmo participante).
   const [viewed, setViewed] = useState<{ current: DecisionState | null; before: DecisionState | null }>({ current: shown, before: null });
@@ -330,6 +310,10 @@ export function DecisionDetailPage({ decisionId }: { decisionId: string }) {
   const ordinal = ordinalLabel(decision.mainItemOrdinal);
   const match = context?.match ?? null;
   const participant = match?.participants.find((p) => p.participantId === decision.participantId) ?? null;
+  const heading = participant && match?.localParticipantId === decision.participantId
+    ? "Sua decisão em"
+    : participant ? `Decisão de ${championName(participant)} em` : "Decisão em";
+  const headingTail = participant ? "" : ` — participante ${decision.participantId}`;
   return (
     <section className="area-page decision-page" aria-labelledby="decision-heading" aria-busy={waiting} data-waiting={slow}>
       {waiting ? <p role="status" className="sr-only">Carregando a decisão deste momento…</p> : null}
@@ -343,12 +327,9 @@ export function DecisionDetailPage({ decisionId }: { decisionId: string }) {
       <header className="decision-hero surface">
         {participant ? <ChampionAvatar participant={participant} size={64} className="portrait decision-hero__portrait" /> : null}
         <div className="decision-hero__title">
-          <h2 id="decision-heading">
-            {participant && match?.localParticipantId === decision.participantId
-              ? `Sua decisão em ${formatGameTime(decidedAt)}`
-              : participant
-                ? `Decisão de ${championName(participant)} em ${formatGameTime(decidedAt)}`
-                : `Decisão em ${formatGameTime(decidedAt)} — participante ${decision.participantId}`}
+          {/* O horário conta até o do momento novo; o nome acessível já traz o valor final. */}
+          <h2 id="decision-heading" aria-label={`${heading} ${formatGameTime(decidedAt)}${headingTail}`}>
+            {heading} <GameClock ms={decidedAt} />{headingTail}
           </h2>
           <p className="decision-hero__meta">
             {participant ? <strong>{championName(participant)}</strong> : null}
@@ -369,7 +350,8 @@ export function DecisionDetailPage({ decisionId }: { decisionId: string }) {
         <div className="decision-hud">
           <div className="decision-hud__stat">
             <h3>Momento</h3>
-            <p className="decision-stat__value">{formatGameTime(decidedAt)}</p>
+            <p className="decision-stat__value" aria-hidden="true"><GameClock ms={decidedAt} /></p>
+            <p className="sr-only">{formatGameTime(decidedAt)}</p>
             {decidedAt !== decision.timestampMs ? (
               <p className="decision-stat__line" data-testid="completed-at">
                 item pronto em {formatGameTime(decision.timestampMs)}
@@ -381,53 +363,42 @@ export function DecisionDetailPage({ decisionId }: { decisionId: string }) {
         </div>
       </header>
       <DecisionStrip currentId={decisionId} decisions={context?.decisions ?? []} />
-      {!decision.eligible ? (
-        <ItemNames version={decision.versions.dataDragonVersion}>
-          <PurchaseComparison
-            matchId={decision.matchId}
-            participantId={decision.participantId}
-            decisionId={decisionId}
-            ordinal={decision.mainItemOrdinal ?? null}
-            timestampMs={decision.timestampMs}
-            participant={participant}
-          />
-        </ItemNames>
-      ) : null}
-      {!decision.eligible ? (
-        <CoverageNotice
-          decision={decision}
-          decisions={context ? context.decisions : null}
-          participant={participant}
-          patch={match?.patch ?? null}
-          own={Boolean(participant && match?.localParticipantId === decision.participantId)}
-        />
-      ) : null}
-
-      {/* Regras de reconstrução só importam para quem tem análise. */}
-      {decision.eligible ? (
-        <>
-          <InheritedRules decision={decision} patch={match?.patch ?? null} queue={match?.queue ?? null} />
-          <ObservedRuleHealth decision={decision} />
-        </>
-      ) : null}
-
       <ItemNames version={decision.versions.dataDragonVersion}>
-        {/* Situação no momento da compra: o que você tinha e contra quem. */}
-        <div className="decision-grid">
-          <Inventory decision={decision} before={before} />
-          {match ? <TeamContext match={match} participantId={decision.participantId} /> : null}
+        <div ref={stage} className="decision-stage">
+          {!decision.eligible ? (
+            <>
+              <PurchaseComparison
+                review={review}
+                decisionId={decision.decisionId}
+                ordinal={decision.mainItemOrdinal ?? null}
+                timestampMs={decision.timestampMs}
+                participant={participant}
+              />
+              <CoverageNotice
+                decision={decision}
+                decisions={context ? context.decisions : null}
+                participant={participant}
+                patch={match?.patch ?? null}
+                own={Boolean(participant && match?.localParticipantId === decision.participantId)}
+              />
+            </>
+          ) : (
+            <BlockedRules decision={decision} />
+          )}
+          {/* Situação no momento da compra: o que você tinha e contra quem. */}
+          <div className="decision-grid">
+            <Inventory decision={decision} before={before} />
+            {match ? <TeamContext match={match} participantId={decision.participantId} /> : null}
+          </div>
+          {decision.eligible && !blocked ? (
+            hasAccount ? <DecisionExperience decisionId={decision.decisionId} /> : (
+              <AccountGate
+                title="Analise esta compra"
+                lead="Compare o item comprado com até três alternativas, escolha antes de ver a resposta e guarde suas reflexões."
+              />
+            )
+          ) : null}
         </div>
-        {/* De onde vêm os dados: a linha do tempo oficial da Riot até esta decisão. */}
-        {/* Id da URL: o rastro (só leitura, vale para qualquer decisão) carrega junto com a decisão. */}
-        <DecisionTrace decisionId={decisionId} />
-        {decision.eligible && !blocked ? (
-          hasAccount ? <DecisionExperience decisionId={decision.decisionId} /> : (
-            <AccountGate
-              title="Analise esta compra"
-              lead="Compare o item comprado com até três alternativas, escolha antes de ver a resposta e guarde suas reflexões."
-            />
-          )
-        ) : null}
       </ItemNames>
     </section>
   );

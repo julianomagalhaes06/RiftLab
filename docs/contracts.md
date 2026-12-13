@@ -443,4 +443,4 @@ A sincronização da conta vinculada leva o Riot ID dela na execução só enqua
 
 - **Modo Estudo:** nada revela a compra. O evento da decisão vem sem `itemId`/`beforeId`/`afterId`/`goldGain` (os campos retirados ficam em `hidden`), e só entram eventos de antes do instante da compra: os componentes consumidos no mesmo instante denunciariam o item comprado. Os eventos trazem só campos do próprio jogador; nenhum PUUID ou Riot ID.
 - **Acesso:** leitura pública, como o detalhe da decisão (`PUBLIC_ROUTES`); decisão DEMO com os dados de demonstração desligados responde 404.
-- **Interface:** a tela da decisão mostra "Da Riot até esta análise" abaixo do inventário e da composição: a linha do tempo oficial, o evento bruto (com o item marcado como oculto até a resposta), os eventos anteriores com nome e ícone do item, o quadro de ouro e nível e o inventário refeito. Se a rota falhar, a seção não aparece e o resto da decisão segue igual.
+- **Interface:** desde 13/12/2026 nenhuma tela usa a rota; a seção "Da Riot até esta análise" saiu da página da decisão. A rota continua disponível, só leitura.

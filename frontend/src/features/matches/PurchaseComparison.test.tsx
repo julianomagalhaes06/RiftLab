@@ -4,6 +4,13 @@ import type { MatchParticipant, MatchReview } from "../../shared/api/client";
 import { createMockApi, json } from "../../test/mockApi";
 import { RouterProvider } from "../../shared/router/RouterProvider";
 import { PurchaseComparison } from "./PurchaseComparison";
+import { useMatchReview } from "./useMatchReview";
+
+/** Como a página: busca a revisão da partida e entrega ao cartão. */
+function Card(props: { decisionId: string; ordinal?: number; timestampMs?: number }) {
+  const review = useMatchReview("BR1_9", 3);
+  return <PurchaseComparison review={review} participant={kayle} {...props} />;
+}
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -36,7 +43,7 @@ function renderFor(decisionId: string) {
   const api = createMockApi();
   api.on("GET", /^\/api\/v1\/matches\/BR1_9\/review$/, () => json(200, review()));
   vi.stubGlobal("fetch", api.fetch);
-  return render(<RouterProvider><PurchaseComparison matchId="BR1_9" participantId={3} decisionId={decisionId} participant={kayle} /></RouterProvider>);
+  return render(<RouterProvider><Card decisionId={decisionId} /></RouterProvider>);
 }
 
 describe("comparação da compra sem análise", () => {
@@ -66,8 +73,7 @@ describe("comparação da compra sem análise", () => {
     const api = createMockApi();
     api.on("GET", /^\/api\/v1\/matches\/BR1_9\/review$/, () => json(200, review()));
     vi.stubGlobal("fetch", api.fetch);
-    render(<RouterProvider><PurchaseComparison matchId="BR1_9" participantId={3} decisionId="99999999-0000-4000-8000-000000000001"
-      ordinal={2} timestampMs={900_000} participant={kayle} /></RouterProvider>);
+    render(<RouterProvider><Card decisionId="99999999-0000-4000-8000-000000000001" ordinal={2} timestampMs={900_000} /></RouterProvider>);
     expect(await screen.findByRole("region", { name: /compraram o 2º item/ })).toHaveTextContent("Incomum");
   });
 

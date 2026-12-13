@@ -14,11 +14,14 @@ export function sharePercent(value: number | null | undefined): string {
   return value == null ? "–" : `${Math.round(value * 100)}%`;
 }
 
-/** Revisão da partida para um participante; null enquanto carrega. */
-export function useMatchReview(matchId: string, participantId: number) {
-  const [state, setState] = useState<{ key: string; review: MatchReview | null; failed: boolean } | null>(null);
-  const key = `${matchId}#${participantId}`;
+export type MatchReviewLoad = { key: string; review: MatchReview | null; failed: boolean };
+
+/** Revisão da partida para um participante; null enquanto carrega (ou sem partida ainda). */
+export function useMatchReview(matchId: string | null, participantId: number | null): MatchReviewLoad | null {
+  const [state, setState] = useState<MatchReviewLoad | null>(null);
+  const key = matchId !== null && participantId !== null ? `${matchId}#${participantId}` : null;
   useEffect(() => {
+    if (key === null || matchId === null || participantId === null) return undefined;
     const controller = new AbortController();
     api
       .getMatchReview(matchId, participantId, controller.signal)
@@ -28,5 +31,5 @@ export function useMatchReview(matchId: string, participantId: number) {
       });
     return () => controller.abort();
   }, [matchId, participantId, key]);
-  return state?.key === key ? state : null;
+  return key !== null && state?.key === key ? state : null;
 }
