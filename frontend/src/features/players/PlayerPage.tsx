@@ -23,6 +23,7 @@ import { rememberPlayer } from "./recentPlayers";
 import { RiotConfirm } from "./RiotConfirm";
 import "../history/history.css";
 import "./players.css";
+import { playerOrigin } from "../matches/origin";
 
 const PAGE_SIZE = 20;
 
@@ -167,7 +168,7 @@ function PlayerMatches({ profile, onRefresh, onBanner }: { profile: PlayerProfil
                 <p>Ajuste a busca ou carregue mais páginas.</p>
               </div>
             ) : null}
-            {visible.length ? <DayGroups matches={visible} highlights={highlights} /> : null}
+            {visible.length ? <DayGroups matches={visible} highlights={highlights} from={playerOrigin(profile.gameName, profile.tagLine)} /> : null}
             {list.nextCursor !== null ? (
               <button type="button" className="button button--secondary history-more" onClick={list.loadMore} disabled={list.loadingMore}>
                 {list.loadingMore ? "Carregando…" : "Carregar mais partidas"}

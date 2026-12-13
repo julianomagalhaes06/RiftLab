@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../../app/App";
-import { createMockApi, json, matchSummary } from "../../test/mockApi";
+import { createMockApi, json, matchDetail, matchSummary } from "../../test/mockApi";
 import { IN_APP_STATE } from "../../shared/router/intent";
 import { readRecentPlayers, rememberPlayer } from "./recentPlayers";
 
@@ -218,4 +218,37 @@ describe("perfil de jogador por Riot ID", () => {
     expect(screen.getByRole("link", { name: "Contexto da partida BR1_71" })).toBeInTheDocument();
     expect(screen.queryByText(/Trazendo 2 partidas novas/)).not.toBeInTheDocument();
   }, 20000);
+});
+
+// 13/12/2026: partida aberta pelo perfil de outra pessoa, sem login. O Voltar dela levava a
+// /historico (o Histórico da conta), que manda ao login; agora volta ao perfil de onde se veio.
+describe("partida aberta pelo perfil de outro jogador", () => {
+  it("o Voltar leva de volta ao perfil, sem passar pelo login, e o menu não marca o Histórico", async () => {
+    const profilePath = "/jogador/P%C3%A3o%20de%20Queijo-BR1";
+    setup(profilePath, (mock) => {
+      mock.on("GET", /^\/api\/v1\/auth\/session$/, () => json(200, { authRequired: true, user: null, demoEnabled: true }));
+      mock.on("POST", /^\/api\/v1\/players\/lookup$/, () => json(200, profile()));
+      mock.on("POST", /\/players\/.+\/sync$/, () => json(202, { state: "QUEUED" }));
+      mock.on("GET", /\/players\/.+\/sync$/, () => json(200, { state: "SUCCEEDED", newEnqueued: 0, finishedAt: "2026-10-19T15:00:00Z" }));
+      mock.on("GET", /^\/api\/v1\/matches$/, (call) =>
+        json(200, call.search.get("player") ? { items: [matchSummary({ matchId: "BR1_42", localParticipantId: 1 })], nextCursor: null } : { items: [], nextCursor: null }),
+      );
+      mock.on("GET", /^\/api\/v1\/matches\/BR1_42$/, () => json(200, matchDetail({ matchId: "BR1_42", localParticipantId: 1 })));
+      mock.on("GET", /^\/api\/v1\/matches\/BR1_42\/timeline$/, () => json(200, { matchId: "BR1_42", dataDragonVersion: null, participants: [], kills: [], objectives: [] }));
+      mock.on("GET", /^\/api\/v1\/matches\/BR1_42\/decisions$/, () => json(200, { items: [], nextCursor: null }));
+    });
+
+    fireEvent.click(await screen.findByRole("link", { name: "Contexto da partida BR1_42" }));
+    const back = await screen.findByRole("link", { name: "Voltar ao perfil de Pão de Queijo" });
+    expect(back).toHaveAttribute("href", profilePath);
+    expect(screen.queryByRole("link", { name: "Voltar ao Histórico" })).not.toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "Áreas principais" });
+    expect(within(nav).queryByRole("link", { current: "page" })).not.toBeInTheDocument();
+
+    fireEvent.click(back);
+    // O cabeçalho do perfil aparece primeiro só com o Riot ID e é trocado pelo carregado.
+    expect(await screen.findByText(/Nível 321/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Pão de Queijo #BR1/ })).toBeInTheDocument();
+    expect(window.location.pathname).toBe(profilePath);
+  });
 });

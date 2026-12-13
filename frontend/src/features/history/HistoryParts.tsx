@@ -148,7 +148,9 @@ export function LoadedSummary({ matches, subject = "account" }: { matches: Match
   );
 }
 
-export function DayGroups({ matches, highlights = {} }: { matches: MatchSummary[]; highlights?: Record<string, HighlightKind[]> }) {
+/** `from`: de onde a partida foi aberta, para o Voltar dela (o Histórico da conta, por padrão;
+ * no perfil de outro jogador, o perfil). */
+export function DayGroups({ matches, highlights = {}, from }: { matches: MatchSummary[]; highlights?: Record<string, HighlightKind[]>; from?: string }) {
   const now = new Date();
   const groups: { key: string; label: string; items: MatchSummary[] }[] = [];
   for (const match of matches) {
@@ -175,7 +177,7 @@ export function DayGroups({ matches, highlights = {} }: { matches: MatchSummary[
               {dayKda !== null ? <small className="history-day__kda">KDA médio {decimal(dayKda, 2)}</small> : null}
             </h4>
             <ul className="history-list" aria-label={`Partidas de ${group.label}`}>
-              {group.items.map((match) => <MatchCard key={match.matchId} match={match} now={now} highlights={highlights[match.matchId]} />)}
+              {group.items.map((match) => <MatchCard key={match.matchId} match={match} now={now} highlights={highlights[match.matchId]} from={from} />)}
             </ul>
           </section>
         );

@@ -1,6 +1,8 @@
 import { useAuth } from "../features/auth/authContext";
 import { Link } from "../shared/router/Link";
 import type { Route } from "../shared/router/routes";
+import { cameFromPlayer } from "../features/matches/origin";
+import { entryOrigin } from "../shared/router/intent";
 
 // `account`: área da conta própria; sem conta, sai do menu (o início explica o que ela oferece).
 // `admin`: só para contas administradoras (Bastidores).
@@ -28,7 +30,7 @@ function NavIcon({ kind }: { kind: typeof entries[number]["icon"] }) {
 export function MainNav({ route }: { route: Route }) {
   const { hasAccount, user } = useAuth();
   const admin = Boolean(user?.isAdmin);
-  const active = route.name === "historyMatch" ? "history" : route.name;
+  const active = route.name === "historyMatch" ? (cameFromPlayer(entryOrigin()) ? "player" : "history") : route.name;
   return (
     <nav className="main-nav" aria-label="Áreas principais">
       {entries.filter((entry) => (hasAccount || !entry.account) && (admin || !entry.admin)).map((entry) => {

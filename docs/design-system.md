@@ -489,6 +489,8 @@ Revisão de 06/12/2026 com a skill ui-ux-pro-max (`features/study/StudyPanel.tsx
   momentos, e volta pelo "Voltar às decisões da partida", que abre a partida na versão do
   Histórico (`matches/origin.ts`). Assim o Voltar da partida não vira "Voltar ao início" depois de
   passar por uma compra; só a partida aberta sem origem (importação, link direto) volta ao início.
+- Partida aberta pelo perfil de outro jogador volta a esse perfil ("Voltar ao perfil de Nome"),
+  nunca ao Histórico da conta (que pede login), e o menu não marca o Histórico nela.
 
 ## Assistente: a rolagem segue o ponteiro (13/12/2026)
 

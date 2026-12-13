@@ -173,7 +173,7 @@ function Best({ kind, on, children }: { kind: HighlightKind; on: boolean; childr
   );
 }
 
-export function MatchCard({ match, now, highlights = [] }: { match: MatchSummary; now?: Date; highlights?: HighlightKind[] }) {
+export function MatchCard({ match, now, highlights = [], from = "historico" }: { match: MatchSummary; now?: Date; highlights?: HighlightKind[]; from?: string }) {
   const performance = localPerformance(match);
   const local = performance?.participant ?? null;
   const tone = performance?.result === "WIN" ? "win" : performance?.result === "LOSS" ? "loss" : "neutral";
@@ -246,7 +246,7 @@ export function MatchCard({ match, now, highlights = [] }: { match: MatchSummary
         <div className="match-card__actions">
           <Link
             to={{ name: "historyMatch", matchId: match.matchId, participantId: local?.participantId ?? null }}
-            from="historico"
+            from={from}
             className="match-card__open"
             aria-label={`Contexto da partida ${match.matchId}`}
             title={match.matchId}

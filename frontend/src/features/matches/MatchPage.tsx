@@ -26,7 +26,7 @@ import { GameIcon } from "../../shared/ui/GameIcon";
 import { useDemoNotice } from "../../app/demoNotice";
 import { isDemoMatchId } from "../../shared/router/routes";
 import { BackLink } from "../../shared/ui/BackLink";
-import { MatchOriginContext, matchOrigin } from "./origin";
+import { backTarget, MatchOriginContext, matchOrigin } from "./origin";
 
 /** Preparação em andamento (PENDING/RUNNING) é o único estado não terminal. */
 function preparationSettled(match: MatchDetail): boolean {
@@ -53,12 +53,6 @@ function useMatchTimeline(matchId: string, readyKey: string) {
 
 /** Quantas compras o modelo analisa nesta partida e, quando não analisa, por quê, em linguagem
  * simples. Mesmo cartão dos avisos (`.notice`): não é erro, é o limite atual do modelo. */
-const BACK_TO: Readonly<Record<string, { to: string; label: string }>> = {
-  historico: { to: "/historico", label: "Voltar ao Histórico" },
-  painel: { to: "/painel", label: "Voltar ao Painel" },
-  campeoes: { to: "/campeoes", label: "Voltar a Campeões" },
-};
-
 function DecisionsSummary({ decisions }: { decisions: DecisionSummary[] }) {
   const summary = summarizeDecisions(decisions);
   if (!summary.total) return null;
@@ -215,8 +209,8 @@ export function MatchPage({
 }) {
   const { hasAccount } = useAuth();
   const { href, navigate } = useRouter();
-  // Volta para onde a pessoa estava: Painel, Campeões ou (padrão) Histórico.
-  const back = BACK_TO[entryOrigin() ?? "historico"] ?? BACK_TO.historico;
+  // Volta para onde a pessoa estava: Painel, Campeões, o perfil do jogador ou (padrão) Histórico.
+  const back = backTarget(entryOrigin());
   // A origem vai junto para a compra (e volta com ela): o Voltar daqui não vira "Voltar ao início".
   const origin = matchOrigin(fromHistory);
   const newController = useAbortScope();
