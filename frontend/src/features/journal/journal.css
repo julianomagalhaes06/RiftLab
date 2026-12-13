@@ -156,7 +156,11 @@
 .journal-choice__text strong { color: var(--ntext); font-size: .9375rem; }
 .journal-choice__best .journal-choice__text strong { color: var(--ntext-muted); }
 .journal-choice__arrow { flex: none; color: var(--ntext-subtle); }
-.journal-grade { display: inline-flex; align-items: center; gap: 4px; font-size: .8125rem; font-weight: 600; white-space: nowrap; }
+/* Nome e nota alinhados pela base do texto; o ícone desce 2 px para ficar no meio das minúsculas.
+   Em nome longo, a nota quebra inteira para a linha de baixo, sem recuo. */
+.journal-choice__name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px .625rem; line-height: 1.35; }
+.journal-grade { font-size: .8125rem; font-weight: 600; white-space: nowrap; }
+.journal-grade > .game-icon { margin-right: 4px; vertical-align: -2px; }
 .journal-grade--best { color: var(--win); }
 .journal-grade--good { color: var(--accent); }
 .journal-grade--weak { color: var(--gold-text); }

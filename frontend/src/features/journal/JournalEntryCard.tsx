@@ -61,8 +61,7 @@ export function EntrySnapshot({ entry, headingId, as: Heading = "h3" }: { entry:
 function GradeTag({ grade }: { grade: JournalGrade }) {
   return (
     <span className={`journal-grade journal-grade--${grade.toLowerCase()}`}>
-      <GameIcon name={GRADE_ICON[grade]} size={14} />
-      {GRADE_LABELS[grade]}
+      <GameIcon name={GRADE_ICON[grade]} size={14} />{GRADE_LABELS[grade]}
     </span>
   );
 }
@@ -89,9 +88,13 @@ export function EntryChoice({ entry }: { entry: JournalEntry }) {
           )}
           <p className="journal-choice__text">
             <span className="journal-choice__label">Sua escolha</span>
-            <strong>{skipped ? "Não sei" : name({ itemId: entry.selectedItemId as number, name: entry.selectedName })}</strong>
+            {/* A nota vai na linha do nome, alinhada pela base do texto (não pelo meio do bloco). */}
+            <span className="journal-choice__name">
+              <strong>{skipped ? "Não sei" : name({ itemId: entry.selectedItemId as number, name: entry.selectedName })}</strong>
+              {/* "Não sei" já é o nome da escolha: a nota igual ao lado só repetiria. */}
+              {grade && !(skipped && grade === "SKIPPED") ? <GradeTag grade={grade} /> : null}
+            </span>
           </p>
-          {grade ? <GradeTag grade={grade} /> : null}
         </div>
         {best !== null ? (
           <div className="journal-choice__best">

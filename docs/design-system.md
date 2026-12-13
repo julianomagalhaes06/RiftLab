@@ -552,7 +552,8 @@ Revisão de 06/12/2026 com a skill ui-ux-pro-max (`features/study/StudyPanel.tsx
   - retrato, campeão e minuto, data e objetivo, e "contra" seguido dos inimigos;
   - a faixa do veredito em `n0`, com ícones de 40 px: sua escolha → melhor opção;
   - a nota como texto com ícone e cor, sem pílula com borda (Melhor em verde, Boa em roxo,
-    Serve menos em ouro, Não sei neutro);
+    Serve menos em ouro, Não sei neutro), na linha do nome do item e alinhada pela base do texto;
+    em nome longo, quebra inteira para baixo, sem recuo. Escolha "Não sei" não repete a nota;
   - o contexto numa linha neutra;
   - antes e depois lado a lado; texto acima de 280 caracteres aparece em 4 linhas com "Ler tudo";
   - só a nota mais recente à vista, com "Ver as N notas" para o resto;
