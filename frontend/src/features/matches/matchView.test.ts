@@ -78,4 +78,16 @@ describe("matchView", () => {
     expect(summary.eligible).toBe(1);
     expect(summary.reasons).toEqual([["INHERITED_RULES_SUSPENDED", 1]]);
   });
+
+  // 13/12/2026 (Varus 16.24): herança suspensa pelo inventário completo, mas com os itens
+  // principais aprovados, não pausa a análise; o aviso não pode dar isso como motivo.
+  it("herança suspensa com itens principais aprovados não é motivo nem tira a compra das analisáveis", () => {
+    const summary = summarizeDecisions([
+      { eligible: false, reconstructionRulesHealth: "SUSPENDED", reconstructionRulesMainVerdict: "ACCEPT", reasonCodes: ["OUT_OF_SCOPE"] },
+      { eligible: true, reconstructionRulesHealth: "SUSPENDED", reconstructionRulesMainVerdict: "ACCEPT", reasonCodes: [] },
+      { eligible: true, reconstructionRulesHealth: "SUSPENDED", reconstructionRulesMainVerdict: "NO_SAMPLE", reasonCodes: [] },
+    ] as unknown as DecisionSummary[]);
+    expect(summary.eligible).toBe(1);
+    expect(summary.reasons).toEqual([["OUT_OF_SCOPE", 1], ["INHERITED_RULES_SUSPENDED", 1]]);
+  });
 });

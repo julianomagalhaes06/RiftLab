@@ -5,6 +5,7 @@ import type {
   TimelineItemEvent,
   TimelineObjective,
 } from "../../shared/api/client";
+import { rulesBlockAnalysis } from "./format";
 
 export const BLUE = 100;
 export const RED = 200;
@@ -138,8 +139,12 @@ export interface ReasonSummary {
 
 export function summarizeDecisions(decisions: DecisionSummary[]): ReasonSummary {
   const counts = new Map<string, number>();
+  // A herança suspensa só pausa a análise quando a conferência dos itens principais não a aprova
+  // (CC-1504, igual ao backend e ao chip da compra); com ela aprovada, não é motivo (13/12/2026).
+  const paused = (decision: DecisionSummary) =>
+    rulesBlockAnalysis(decision.reconstructionRulesHealth, decision.reconstructionRulesMainVerdict);
   for (const decision of decisions) {
-    const suspended = decision.reconstructionRulesHealth === "SUSPENDED";
+    const suspended = paused(decision);
     if (decision.eligible && !suspended) continue;
     const codes = new Set(decision.reasonCodes ?? []);
     if (suspended) codes.add("INHERITED_RULES_SUSPENDED");
@@ -147,7 +152,7 @@ export function summarizeDecisions(decisions: DecisionSummary[]): ReasonSummary 
   }
   return {
     total: decisions.length,
-    eligible: decisions.filter((decision) => decision.eligible && decision.reconstructionRulesHealth !== "SUSPENDED").length,
+    eligible: decisions.filter((decision) => decision.eligible && !paused(decision)).length,
     reasons: [...counts.entries()].sort((a, b) => b[1] - a[1]),
   };
 }
