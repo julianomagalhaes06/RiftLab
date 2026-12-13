@@ -103,6 +103,63 @@ export function AssistantDock({ questionAnalysisId, objective, onObjective }: As
     const element = log.current;
     if (element) element.scrollTop = element.scrollHeight;
   }, [messages, busy]);
+  // Rolagem segue o ponteiro (13/12/2026). O navegador prende o gesto da roda (sobretudo o do
+  // touchpad, com inércia) ao primeiro elemento que rolou: começar na página e entrar no painel
+  // seguia rolando a página, e o inverso também. Aqui, a roda sobre o painel sempre rola a conversa
+  // por este código (o navegador nunca começa a rolá-la, então não prende o gesto nela) e a página
+  // fica parada enquanto o mouse estiver em cima; fora do painel, a página rola normalmente.
+  useEffect(() => {
+    const box = panel.current;
+    const list = log.current;
+    if (!open || !box || !list) return undefined;
+    const root = document.documentElement;
+    let target = list.scrollTop;
+    let frame = 0;
+    const glide = () => {
+      const left = target - list.scrollTop;
+      if (Math.abs(left) < 1) {
+        list.scrollTo({ top: target, behavior: "instant" });
+        frame = 0;
+        return;
+      }
+      list.scrollTo({ top: list.scrollTop + left * 0.35, behavior: "instant" });
+      frame = requestAnimationFrame(glide);
+    };
+    const onWheel = (event: WheelEvent) => {
+      if (event.ctrlKey) return; // zoom da página
+      // Caixa de texto com rolagem própria (mensagem longa): rola ela, como de costume.
+      const area = event.target instanceof Element ? event.target.closest("textarea") : null;
+      if (area && area.scrollHeight > area.clientHeight) return;
+      if (event.cancelable) event.preventDefault();
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? list.clientHeight : 1;
+      const dy = event.deltaY * unit;
+      if (!frame) target = list.scrollTop;
+      target = Math.max(0, Math.min(list.scrollHeight - list.clientHeight, target + dy));
+      // Touchpad (passos pequenos) e movimento reduzido: direto. Roda do mouse: desliza até o alvo.
+      const glides = Math.abs(dy) >= 40 && window.matchMedia?.("(prefers-reduced-motion: no-preference)").matches;
+      if (!glides) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+        list.scrollTo({ top: target, behavior: "instant" });
+      } else if (!frame) {
+        frame = requestAnimationFrame(glide);
+      }
+    };
+    const hold = (event: PointerEvent) => {
+      if (event.pointerType === "mouse") root.classList.add("scroll-held");
+    };
+    const release = () => root.classList.remove("scroll-held");
+    box.addEventListener("wheel", onWheel, { passive: false });
+    box.addEventListener("pointerenter", hold);
+    box.addEventListener("pointerleave", release);
+    return () => {
+      box.removeEventListener("wheel", onWheel);
+      box.removeEventListener("pointerenter", hold);
+      box.removeEventListener("pointerleave", release);
+      cancelAnimationFrame(frame);
+      release();
+    };
+  }, [open]);
 
   if (!canAsk && !canObjective) return null;
 

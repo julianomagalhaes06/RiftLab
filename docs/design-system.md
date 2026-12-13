@@ -486,6 +486,14 @@ Revisão de 06/12/2026 com a skill ui-ux-pro-max (`features/study/StudyPanel.tsx
 - Os links de ajuda do formulário de conta ("Esqueci minha senha", "Voltar para entrar")
   continuam como texto: são atalhos do formulário, não navegação de página.
 
+## Assistente: a rolagem segue o ponteiro (13/12/2026)
+
+- Com o mouse sobre o assistente, a roda rola a conversa (por código, para o navegador não prender
+  o gesto nela) e a página fica parada (`html.scroll-held`); fora dele, a página rola normalmente.
+  Antes, um gesto começado na página seguia rolando a página ao entrar no painel, e o inverso.
+  Roda do mouse desliza até o alvo; touchpad e movimento reduzido rolam direto; Ctrl+roda segue
+  sendo zoom.
+
 ## Troca de momento na página da compra (13/12/2026)
 
 - Ao trocar de compra pela faixa, a decisão anterior fica na tela até a nova chegar. Então o

@@ -118,6 +118,10 @@
   outline-offset: -3px;
 }
 
+/* Mouse sobre o assistente: a página não rola (AssistantDock); o espaço da barra continua
+   reservado (scrollbar-gutter no html), então nada muda de largura. */
+html.scroll-held { overflow: hidden; }
+
 .assistant-panel__log {
   max-height: none;
   min-height: 120px;

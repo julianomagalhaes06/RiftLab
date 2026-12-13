@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMockApi, json, type MockApi } from "../../test/mockApi";
 import { AssistantDock } from "./AssistantDock";
@@ -21,6 +21,57 @@ function openWith(text: string) {
 }
 
 describe("Assistente da decisão", () => {
+  // 13/12/2026: o gesto da roda não fica preso à página ao entrar no painel (nem à conversa ao sair).
+  describe("rolagem segue o ponteiro", () => {
+    function openPanel() {
+      render(<AssistantDock questionAnalysisId={ANALYSIS} onObjective={async () => "ok"} />);
+      fireEvent.click(screen.getByRole("button", { name: "Abrir assistente" }));
+      const panel = screen.getByRole("dialog", { name: "Assistente" });
+      const log = screen.getByRole("list", { name: "Conversa com o assistente" });
+      Object.defineProperty(log, "scrollHeight", { configurable: true, value: 1000 });
+      Object.defineProperty(log, "clientHeight", { configurable: true, value: 200 });
+      log.scrollTo = ((options: ScrollToOptions) => { log.scrollTop = options.top ?? 0; }) as typeof log.scrollTo;
+      log.scrollTop = 0;
+      return { panel, log };
+    }
+
+    afterEach(() => document.documentElement.classList.remove("scroll-held"));
+
+    it("a roda sobre o painel rola a conversa, nunca a página, e para no fim", () => {
+      const { panel, log } = openPanel();
+      const wheel = (deltaY: number) => {
+        const event = new WheelEvent("wheel", { deltaY, bubbles: true, cancelable: true });
+        panel.dispatchEvent(event);
+        return event;
+      };
+      expect(wheel(30).defaultPrevented).toBe(true);
+      expect(log.scrollTop).toBe(30);
+      for (let i = 0; i < 40; i++) wheel(30);
+      expect(log.scrollTop).toBe(800);
+      wheel(-25);
+      expect(log.scrollTop).toBe(775);
+      // Ctrl+roda é zoom do navegador: não é interceptado.
+      const zoom = new WheelEvent("wheel", { deltaY: 30, ctrlKey: true, bubbles: true, cancelable: true });
+      panel.dispatchEvent(zoom);
+      expect(zoom.defaultPrevented).toBe(false);
+      expect(log.scrollTop).toBe(775);
+    });
+
+    it("com o mouse em cima do painel a página fica parada; ao sair ou fechar, volta a rolar", () => {
+      const { panel } = openPanel();
+      const root = document.documentElement;
+      fireEvent.pointerEnter(panel, { pointerType: "touch" });
+      expect(root).not.toHaveClass("scroll-held");
+      fireEvent.pointerEnter(panel, { pointerType: "mouse" });
+      expect(root).toHaveClass("scroll-held");
+      fireEvent.pointerLeave(panel, { pointerType: "mouse" });
+      expect(root).not.toHaveClass("scroll-held");
+      fireEvent.pointerEnter(panel, { pointerType: "mouse" });
+      fireEvent.click(within(panel).getByRole("button", { name: "Fechar assistente" }));
+      expect(root).not.toHaveClass("scroll-held");
+    });
+  });
+
   it("separa pergunta de objetivo pelo jeito da frase", () => {
     expect(looksLikeQuestion("Por que não armadura?")).toBe(true);
     expect(looksLikeQuestion("vale fazer Zhonya aqui")).toBe(true);
