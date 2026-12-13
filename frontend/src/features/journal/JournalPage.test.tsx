@@ -335,12 +335,12 @@ describe("Diário: padrões", () => {
     expect(within(score).getByText("em 6 de 12 desafios")).toBeInTheDocument();
     expect(screen.getByText("Como ler estes números").closest("details")).toHaveTextContent(/não é nota nem estimativa de habilidade/);
 
-    // Destaque em cartão, sob o título do sentido: a situação, aqui × sua média e a contagem por extenso.
+    // Destaque em cartão, sob o título do sentido: a situação, o contexto × sua média e a contagem por extenso.
     expect(screen.getByRole("heading", { name: "Sua média" })).toBeInTheDocument();
     const weaker = screen.getByRole("heading", { name: "Onde você acerta menos" }).parentElement as HTMLElement;
     const card = within(weaker).getByRole("listitem");
-    expect(card).toHaveTextContent("Contra muito dano mágicoAqui17%Sua média50%Acertou 1 de 6 desafios");
-    expect(within(card).getAllByRole("term").map((term) => term.textContent)).toEqual(["Aqui", "Sua média"]);
+    expect(card).toHaveTextContent("Contra muito dano mágicoDano mágico17%Sua média50%Acertou 1 de 6 desafios");
+    expect(within(card).getAllByRole("term").map((term) => term.textContent)).toEqual(["Dano mágico", "Sua média"]);
     expect(screen.queryByRole("heading", { name: "Onde você acerta mais" })).not.toBeInTheDocument();
     expect(screen.queryByText(/menos vezes quando o time inimigo/)).not.toBeInTheDocument();
 

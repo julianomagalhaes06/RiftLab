@@ -84,7 +84,7 @@ function ScoreRing({ rate }: { rate: number }) {
   );
 }
 
-/** Cartão do destaque: a situação, duas barras (aqui × sua média) e a contagem por extenso. */
+/** Cartão do destaque: a situação, duas barras (o próprio contexto × sua média) e a contagem por extenso. */
 function Highlight({ insight, group, overall }: { insight: Insight; group: Group | undefined; overall: number }) {
   const tone = insight.kind === "STRONGER" ? "up" : "down";
   // Sem o grupo (não deveria acontecer), fica a frase do servidor.
@@ -94,7 +94,7 @@ function Highlight({ insight, group, overall }: { insight: Insight; group: Group
       <p className="journal-highlight__title">{contextTitle(group)}</p>
       <dl className="journal-highlight__bars">
         <div className="journal-highlight__bar journal-highlight__bar--here">
-          <dt>Aqui</dt>
+          <dt>{group.label}</dt>
           <dd>
             <span className="journal-highlight__track" aria-hidden="true"><span style={{ width: `${pct(group.rate)}%` }} /></span>
             <span className="journal-highlight__rate">{pct(group.rate)}%</span>

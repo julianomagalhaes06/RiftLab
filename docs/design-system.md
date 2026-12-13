@@ -576,7 +576,9 @@ Revisão de 06/12/2026 com a skill ui-ux-pro-max (`features/study/StudyPanel.tsx
   - cada cartão se lê sozinho:
     - o contexto como situação de jogo ("Jogando de Yuumi", "Contra muito controle", "No fim de
       jogo (30+ min)", "Com objetivo de sobrevivência");
-    - duas barras na mesma escala de 0 a 100%: "Aqui" na cor do sentido e "Sua média" neutra;
+    - duas barras na mesma escala de 0 a 100%: o nome do contexto ("Yuumi", "Muito controle")
+      na cor do sentido e "Sua média" neutra. Os rótulos dividem a coluna (subgrid), então as
+      barras começam juntas. "Aqui" foi testado e não se entendia;
     - "Acertou N de M desafios";
     - sem "pts" nem rótulo de dimensão (testado: confundia). A frase longa do servidor só
       aparece se o grupo do destaque faltar;

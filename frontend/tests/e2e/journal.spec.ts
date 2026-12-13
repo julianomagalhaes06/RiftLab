@@ -138,9 +138,9 @@ for (const width of [1440, 1280, 360]) {
 
     await page.getByRole("tab", { name: /Padrões/ }).click();
     await expect(page.getByRole("heading", { name: "Onde você acerta menos" })).toBeVisible();
-    await expect(page.locator(".journal-highlight--down")).toContainText("Contra muito dano mágicoAqui17%Sua média50%");
+    await expect(page.locator(".journal-highlight--down")).toContainText("Contra muito dano mágicoDano mágico17%Sua média50%");
     await expect(page.getByRole("heading", { name: "Onde você acerta mais" })).toBeVisible();
-    await expect(page.locator(".journal-highlight--up")).toContainText("No fim de jogo (30+ min)Aqui80%Sua média50%");
+    await expect(page.locator(".journal-highlight--up")).toContainText("No fim de jogo (30+ min)Fim de jogo80%Sua média50%");
     // O rótulo da média fica em cima da linha da média, em todas as larguras.
     const mid = await page.locator(".journal-compare__axis-mid").boundingBox();
     const track = await page.locator(".journal-compare__track").first().boundingBox();
