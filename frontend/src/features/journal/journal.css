@@ -272,36 +272,73 @@
 
 /* Padrões */
 .journal-patterns { display: grid; gap: var(--space-4); }
-.journal-patterns__summary { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3) 2rem; }
-.journal-patterns__summary .metric { flex: 0 1 20rem; }
-.journal-patterns__summary .metric__bar > span { background: var(--accent-strong); }
-.journal-patterns__caveat { flex: 1 1 16rem; margin: 0; color: var(--ntext-subtle); font-size: .875rem; }
 .journal-patterns__block { display: grid; gap: var(--space-2); }
 .journal-patterns__block h3 { margin: 0; font-size: 1rem; }
-.journal-patterns__note { margin: calc(-1 * var(--space-2)) 0 0; font-size: .8125rem; }
-.journal-insights { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
-.journal-insight {
-  display: flex;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--nline);
-  border-radius: var(--radius-sm);
-  background: var(--n1);
-  line-height: 1.5;
+/* Desktop: a taxa geral à esquerda e os destaques ao lado, na mesma faixa. */
+.journal-patterns__top { display: grid; gap: var(--space-4); }
+.journal-patterns__overall { grid-template-rows: auto 1fr; }
+.journal-patterns__compare { max-width: 52rem; }
+@media (min-width: 961px) {
+  .journal-patterns__top { grid-template-columns: minmax(20rem, 24rem) minmax(0, 1fr); }
 }
-.journal-insight__icon { display: grid; flex: none; place-items: center; height: 1.5em; }
-.journal-insight--stronger .journal-insight__icon { color: var(--win); rotate: -90deg; }
-.journal-insight--weaker .journal-insight__icon { color: var(--loss); rotate: 90deg; }
-.journal-bars { display: grid; gap: var(--space-1); max-width: 46rem; margin: 0; padding: 0; list-style: none; }
-.journal-bar { display: grid; grid-template-columns: minmax(6rem, 10rem) 1fr auto; align-items: center; gap: var(--space-2); font-size: .875rem; }
-.journal-bar__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.journal-bar__track { position: relative; height: .6rem; border-radius: 999px; background: var(--nline); }
-.journal-bar__fill { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--accent-strong); }
-.journal-bar__mark { position: absolute; top: -.2rem; bottom: -.2rem; width: 2px; background: var(--ntext); transform: translateX(-1px); }
-.journal-bar__value { color: var(--ntext-muted); font-size: .8125rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* Taxa geral: anel com o número no meio e o texto ao lado (as ressalvas ficam no "Como ler" do fim). */
+.journal-score { display: flex; align-items: center; gap: var(--space-3); }
+.journal-score__dial { display: grid; flex: none; place-items: center; width: 6.5rem; aspect-ratio: 1; }
+.journal-score__dial > * { grid-area: 1 / 1; }
+.journal-score__ring { width: 100%; height: 100%; }
+.journal-score__track, .journal-score__arc { fill: none; stroke-width: 9; }
+.journal-score__track { stroke: var(--nline); }
+.journal-score__arc { stroke: var(--accent-strong); stroke-linecap: round; }
+.journal-score__value { margin: 0; color: var(--ntext); font: 600 1.625rem/1 var(--font-body); font-variant-numeric: tabular-nums; }
+.journal-score__text { display: grid; flex: 1 1 0; gap: 2px; min-width: 0; }
+.journal-score__label { margin: 0; color: var(--ntext); font: 600 1.125rem/1.3 var(--font-display); }
+.journal-score__foot { margin: 0; color: var(--ntext-muted); font-size: .875rem; }
+.journal-patterns__how { margin: 0; }
+.journal-patterns__how ul { display: grid; gap: 2px; margin: 0; padding-left: 1.1rem; color: var(--ntext-muted); font-size: .875rem; line-height: 1.5; }
+
+/* Destaques: um cartão por contexto que se afasta da média, com o número grande e a contagem. */
+/* auto-fill com 1fr: as colunas vazias ficam, e um cartão só não se estica pela faixa toda. */
+.journal-highlights { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr)); gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.journal-highlight { --highlight-tone: var(--ntext-muted); --highlight-tint: var(--nline); display: grid; align-content: start; gap: 6px; padding: var(--space-3); border: 1px solid var(--nline); border-radius: var(--radius-sm); background: var(--n1); }
+.journal-highlight--up { --highlight-tone: var(--win); --highlight-tint: var(--win-tint); }
+.journal-highlight--down { --highlight-tone: var(--loss); --highlight-tint: var(--loss-tint); }
+.journal-highlight p { margin: 0; }
+.journal-highlight__kind { display: flex; align-items: center; gap: 6px; color: var(--highlight-tone); font-size: .8125rem; font-weight: 600; }
+.journal-highlight__icon { display: grid; flex: none; place-items: center; width: 1.375rem; height: 1.375rem; border-radius: 999px; background: var(--highlight-tint); }
+.journal-highlight--up .journal-highlight__icon { rotate: -90deg; }
+.journal-highlight--down .journal-highlight__icon { rotate: 90deg; }
+.journal-highlight__name { display: grid; gap: 2px; margin-top: 2px; }
+.journal-highlight__tag { color: var(--ntext-subtle); font-size: .75rem; }
+.journal-highlight__name strong { color: var(--ntext); font: 600 1.0625rem/1.25 var(--font-display); overflow-wrap: anywhere; }
+.journal-highlight__value { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-1); margin-top: var(--space-1); }
+.journal-highlight__rate { color: var(--ntext); font: 600 1.75rem/1 var(--font-body); font-variant-numeric: tabular-nums; }
+.journal-highlight__delta { color: var(--highlight-tone); font-size: .875rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.journal-highlight__foot { color: var(--ntext-subtle); font-size: .8125rem; }
+
+/* Comparado com a média: a barra sai da linha da média (centro) para a direita ou a esquerda. */
+.journal-compare__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.journal-compare { --compare-cols: minmax(6rem, 10rem) minmax(0, 1fr) 5.5rem; display: grid; gap: var(--space-1); max-width: 52rem; }
+.journal-compare__axis { display: grid; grid-template-columns: var(--compare-cols); gap: var(--space-2); margin: 0; color: var(--ntext-subtle); font-size: .75rem; }
+/* Três colunas (1fr auto 1fr): o rótulo da média fica no centro exato, sobre a linha. */
+.journal-compare__axis-scale { display: grid; grid-column: 2; grid-template-columns: 1fr auto 1fr; }
+.journal-compare__axis-scale > :last-child { text-align: end; }
+.journal-compare__axis-mid { color: var(--ntext-muted); font-weight: 600; }
+.journal-compare__rows { display: grid; margin: 0; padding: 0; list-style: none; }
+.journal-compare__row { display: grid; grid-template-columns: var(--compare-cols); align-items: center; gap: var(--space-2); min-height: 2.25rem; font-size: .875rem; }
+.journal-compare__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.journal-compare__track { position: relative; height: 1.5rem; border-radius: var(--radius-sm); background: var(--n1); }
+/* A linha da média atravessa as linhas sem falha (a faixa tem 1,5rem numa linha de 2,25rem). */
+.journal-compare__track::before { content: ""; position: absolute; top: -.375rem; bottom: -.375rem; left: 50%; z-index: 1; width: 2px; background: var(--nline-strong); transform: translateX(-1px); }
+.journal-compare__bar { position: absolute; top: .25rem; bottom: .25rem; min-width: 2px; }
+.journal-compare__row--up .journal-compare__bar { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; background: var(--win); }
+.journal-compare__row--down .journal-compare__bar { border-radius: var(--radius-sm) 0 0 var(--radius-sm); background: var(--loss); }
+.journal-compare__row--even .journal-compare__bar { top: calc(50% - 5px); bottom: auto; left: calc(50% - 5px); z-index: 2; width: 10px; height: 10px; border-radius: 999px; background: var(--ntext-muted); }
+.journal-compare__value { display: flex; align-items: baseline; justify-content: flex-end; gap: 6px; color: var(--ntext); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.journal-compare__count { color: var(--ntext-subtle); font-size: .75rem; font-weight: 500; }
 .journal-progress { width: min(100%, 22rem); height: .6rem; overflow: hidden; border-radius: 999px; background: var(--nline); }
 .journal-progress span { display: block; height: 100%; border-radius: inherit; background: var(--accent-strong); }
-.journal-months { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-1); max-width: 46rem; margin: 0; padding: 0; list-style: none; }
+.journal-months { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-1); max-width: 30rem; margin: 0; padding: 0; list-style: none; }
 .journal-month { display: grid; justify-items: center; gap: .25rem; font-size: .75rem; color: var(--ntext-muted); }
 .journal-month__col { display: flex; align-items: flex-end; width: 100%; max-width: 3rem; height: 6rem; }
 .journal-month__all { position: relative; display: flex; align-items: flex-end; width: 100%; min-height: 2px; border-radius: var(--radius-sm) var(--radius-sm) 0 0; background: var(--nline2); }
@@ -334,8 +371,19 @@
   .journal-entry__actions { width: 100%; }
   .journal-entry__actions .journal-action { flex: 1 1 auto; }
   .journal-revisit__card { padding: 14px; }
-  .journal-bar { grid-template-columns: 1fr auto; }
-  .journal-bar__track { grid-column: 1 / -1; grid-row: 2; }
+  .journal-score__dial { width: 5.5rem; }
+  .journal-score__value { font-size: 1.375rem; }
+  .journal-score__label { font-size: 1rem; }
+  /* Dois cartões por linha em 360 px. */
+  .journal-highlights { grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); }
+  .journal-highlight { padding: 10px; }
+  .journal-highlight__kind { gap: 4px; }
+  .journal-highlight__rate { font-size: 1.5rem; }
+  .journal-compare { --compare-cols: minmax(0, 1fr) auto; }
+  .journal-compare__axis-scale { grid-column: 1 / -1; }
+  .journal-compare__row { row-gap: 4px; padding: 6px 0; }
+  .journal-compare__track { grid-column: 1 / -1; grid-row: 2; }
+  .journal-compare__track::before { top: -3px; bottom: -3px; }
 }
 
 /* Impressão / PDF: só a lista de entradas, em papel claro, com todo o texto e todas as notas. */

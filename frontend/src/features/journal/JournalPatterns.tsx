@@ -5,16 +5,25 @@ import { GameIcon } from "../../shared/ui/GameIcon";
 import { SkeletonList } from "../../shared/ui/Skeleton";
 import { Link } from "../../shared/router/Link";
 
-const DIMENSIONS = [
-  { value: "THEME", label: "Por tema do contexto" },
-  { value: "OBJECTIVE", label: "Por objetivo" },
-  { value: "CHAMPION", label: "Por campeão" },
-] as const;
+type Group = NonNullable<Patterns["groups"]>[number];
+type Insight = NonNullable<Patterns["insights"]>[number];
+type Dimension = Group["dimension"];
+
+const DIMENSIONS: { value: Dimension; label: string; tag: string }[] = [
+  { value: "THEME", label: "Tema", tag: "Tema do contexto" },
+  { value: "OBJECTIVE", label: "Objetivo", tag: "Objetivo" },
+  { value: "CHAMPION", label: "Campeão", tag: "Campeão" },
+];
+const TAGS = Object.fromEntries(DIMENSIONS.map((d) => [d.value, d.tag])) as Record<Dimension, string>;
 
 const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+/** Até 4 pontos da média conta como "na média": a barra vira só um traço neutro. */
+const EVEN = 4;
+/** Destaque a partir de 15 pontos (PATTERN_GAP no backend). */
+const GAP = 15;
 
-function percent(value: number): string {
-  return `${Math.round(value * 100)}%`;
+function pct(value: number): number {
+  return Math.round(value * 100);
 }
 
 function monthLabel(key: string): string {
@@ -22,11 +31,96 @@ function monthLabel(key: string): string {
   return `${MONTHS[(month ?? 1) - 1]}/${String(year).slice(2)}`;
 }
 
+/** Diferença em pontos entre os percentuais mostrados (a conta bate com o que a pessoa lê). */
+function gapOf(rate: number, overall: number): number {
+  return pct(rate) - pct(overall);
+}
+
+function signed(points: number): string {
+  return points > 0 ? `+${points}` : points < 0 ? `−${-points}` : "0";
+}
+
+function gapPhrase(points: number): string {
+  if (Math.abs(points) <= EVEN) return "na sua média";
+  return `${Math.abs(points)} pontos ${points > 0 ? "acima" : "abaixo"} da sua média`;
+}
+
+/** Anel da taxa geral: o arco é a fração de desafios em que achou a melhor opção. */
+function ScoreRing({ rate }: { rate: number }) {
+  const radius = 42;
+  const length = 2 * Math.PI * radius;
+  return (
+    <svg className="journal-score__ring" viewBox="0 0 100 100" aria-hidden="true">
+      <circle className="journal-score__track" cx="50" cy="50" r={radius} />
+      {rate > 0 ? (
+        <circle
+          className="journal-score__arc"
+          cx="50"
+          cy="50"
+          r={radius}
+          strokeDasharray={`${length * rate} ${length}`}
+          transform="rotate(-90 50 50)"
+        />
+      ) : null}
+    </svg>
+  );
+}
+
+function Highlight({ insight, group, overall }: { insight: Insight; group: Group | undefined; overall: number }) {
+  const stronger = insight.kind === "STRONGER";
+  // Sem o grupo (não deveria acontecer), fica a frase do servidor.
+  if (!group) {
+    return <li className={`journal-highlight journal-highlight--${stronger ? "up" : "down"}`}><p>{insight.text}</p></li>;
+  }
+  const points = gapOf(group.rate, overall);
+  return (
+    <li className={`journal-highlight journal-highlight--${stronger ? "up" : "down"}`}>
+      <p className="journal-highlight__kind">
+        <span className="journal-highlight__icon" aria-hidden="true"><GameIcon name="arrow" size={14} /></span>
+        {stronger ? "Acima da média" : "Abaixo da média"}
+      </p>
+      <p className="journal-highlight__name">
+        <span className="journal-highlight__tag">{TAGS[group.dimension]}</span>
+        <strong>{group.label}</strong>
+      </p>
+      <p className="journal-highlight__value">
+        <span className="journal-highlight__rate">{pct(group.rate)}%</span>
+        <span className="journal-highlight__delta">
+          {signed(points)} pts<span className="sr-only"> em relação à sua média de {pct(overall)}%</span>
+        </span>
+      </p>
+      <p className="journal-highlight__foot">{group.best} de {group.count} desafios</p>
+    </li>
+  );
+}
+
+/** Uma linha por grupo: a barra sai da linha da média para a direita (acima) ou a esquerda (abaixo). */
+function CompareRow({ group, overall, scale }: { group: Group; overall: number; scale: number }) {
+  const points = gapOf(group.rate, overall);
+  const tone = Math.abs(points) <= EVEN ? "even" : points > 0 ? "up" : "down";
+  const width = tone === "even" ? undefined : `${(50 * Math.min(Math.abs(points), scale)) / scale}%`;
+  const style = tone === "up" ? { left: "50%", width } : tone === "down" ? { right: "50%", width } : undefined;
+  return (
+    <li className={`journal-compare__row journal-compare__row--${tone}`}>
+      <span className="journal-compare__label">{group.label}</span>
+      <span className="journal-compare__track" aria-hidden="true">
+        <span className="journal-compare__bar" style={style} />
+      </span>
+      <span className="journal-compare__value">
+        {pct(group.rate)}%
+        <span className="journal-compare__count" aria-hidden="true">{group.best}/{group.count}</span>
+        <span className="sr-only">, {group.best} de {group.count} desafios, {gapPhrase(points)}</span>
+      </span>
+    </li>
+  );
+}
+
 /** Padrões das próprias respostas com nota. Só com amostra mínima; cada número traz a contagem. */
 export function JournalPatterns() {
   const [patterns, setPatterns] = useState<Patterns | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [reload, setReload] = useState(0);
+  const [dimension, setDimension] = useState<Dimension | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -60,69 +154,93 @@ export function JournalPatterns() {
     );
   }
 
+  const overall = patterns.rate ?? 0;
+  const groups = patterns.groups ?? [];
   const insights = patterns.insights ?? [];
+  const available = DIMENSIONS.filter((d) => groups.some((g) => g.dimension === d.value));
+  const current = available.find((d) => d.value === dimension) ?? available[0];
+  const rows = groups.filter((g) => g.dimension === current?.value).sort((a, b) => b.rate - a.rate || b.count - a.count);
+  // Mesma escala em todas as dimensões (trocar a aba não muda o tamanho das barras); mínimo de 20 pontos.
+  const scale = Math.max(20, Math.ceil(Math.max(0, ...groups.map((g) => Math.abs(gapOf(g.rate, overall)))) / 10) * 10);
+  // Meses: a partir do primeiro com desafio; com um mês só ainda não há evolução para mostrar.
+  const first = patterns.months.findIndex((m) => m.count > 0);
+  const months = first < 0 ? [] : patterns.months.slice(first);
+  const showMonths = months.filter((m) => m.count > 0).length >= 2;
+  const peak = Math.max(1, ...months.map((m) => m.count));
+
   return (
     <div className="journal-patterns">
-      <div className="journal-patterns__summary surface surface--pad">
-        <div className="metric">
-          <p className="metric__label">Achou a melhor opção</p>
-          <p className="metric__value">{percent(patterns.rate ?? 0)}</p>
-          <p className="metric__foot">{patterns.best} de {patterns.graded} desafios</p>
-          <div className="metric__bar" aria-hidden="true"><span style={{ width: percent(patterns.rate ?? 0) }} /></div>
-        </div>
-        <p className="journal-patterns__caveat">São só as suas respostas: não é nota nem estimativa de habilidade.</p>
-      </div>
+      <div className="journal-patterns__top">
+        <section className="journal-patterns__block journal-patterns__overall" aria-labelledby="journal-overall-title">
+          <h3 id="journal-overall-title">No geral</h3>
+          <div className="journal-score surface surface--pad">
+            <div className="journal-score__dial">
+              <ScoreRing rate={overall} />
+              <p className="journal-score__value">{pct(overall)}%</p>
+            </div>
+            <div className="journal-score__text">
+              <p className="journal-score__label">Achou a melhor opção</p>
+              <p className="journal-score__foot">em {patterns.best} de {patterns.graded} desafios</p>
+            </div>
+          </div>
+        </section>
 
-      <section className="journal-patterns__block" aria-labelledby="journal-insights-title">
-        <h3 id="journal-insights-title">O que se destaca</h3>
-        {insights.length ? (
-          <ul className="journal-insights">
-            {insights.map((insight) => (
-              <li key={`${insight.dimension}-${insight.key}`} className={`journal-insight journal-insight--${insight.kind.toLowerCase()}`}>
-                <span className="journal-insight__icon" aria-hidden="true"><GameIcon name="arrow" size={16} /></span>
-                <span>{insight.text}</span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="muted">Nenhum grupo se afasta da sua média em 15 pontos ou mais. Por enquanto, seu acerto é parecido em todos os contextos.</p>
-        )}
-      </section>
-
-      {DIMENSIONS.map((dimension) => {
-        const groups = (patterns.groups ?? []).filter((g) => g.dimension === dimension.value);
-        if (!groups.length) return null;
-        return (
-          <section key={dimension.value} className="journal-patterns__block" aria-labelledby={`journal-dim-${dimension.value}`}>
-            <h3 id={`journal-dim-${dimension.value}`}>{dimension.label}</h3>
-            <ul className="journal-bars">
-              {groups.map((group) => (
-                <li key={group.key} className="journal-bar">
-                  <span className="journal-bar__label">{group.label}</span>
-                  <span className="journal-bar__track" aria-hidden="true">
-                    <span className="journal-bar__fill" style={{ width: percent(group.rate) }} />
-                    <span className="journal-bar__mark" style={{ left: percent(patterns.rate ?? 0) }} />
-                  </span>
-                  <span className="journal-bar__value">{group.best} de {group.count} · {percent(group.rate)}</span>
-                </li>
+        <section className="journal-patterns__block" aria-labelledby="journal-insights-title">
+          <h3 id="journal-insights-title">Destaques</h3>
+          {insights.length ? (
+            <ul className="journal-highlights">
+              {insights.map((insight) => (
+                <Highlight
+                  key={`${insight.dimension}-${insight.key}`}
+                  insight={insight}
+                  group={groups.find((g) => g.dimension === insight.dimension && g.key === insight.key)}
+                  overall={overall}
+                />
               ))}
             </ul>
-          </section>
-        );
-      })}
-      <p className="journal-patterns__note muted">
-        A marca na barra é a sua média geral. Grupos com menos de {patterns.minGroup} desafios ficam de fora.
-      </p>
+          ) : (
+            <p className="muted">Nenhum contexto fica {GAP} pontos longe da sua média. Por enquanto, seu acerto é parecido em todos.</p>
+          )}
+        </section>
+      </div>
 
-      <section className="journal-patterns__block" aria-labelledby="journal-months-title">
-        <h3 id="journal-months-title">Ao longo dos meses</h3>
-        <ol className="journal-months">
-          {patterns.months.map((month) => {
-            const max = Math.max(1, ...patterns.months.map((m) => m.count));
-            return (
+      {current ? (
+        <section className="journal-patterns__block journal-patterns__compare" aria-labelledby="journal-compare-title">
+          <div className="journal-compare__head">
+            <h3 id="journal-compare-title">Comparado com a sua média</h3>
+            {available.length > 1 ? (
+              <div className="segmented journal-compare__dims" role="group" aria-label="Agrupar por">
+                {available.map((d) => (
+                  <button key={d.value} type="button" aria-pressed={d.value === current.value} onClick={() => setDimension(d.value)}>
+                    {d.label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
+          <div className="journal-compare">
+            <p className="journal-compare__axis" aria-hidden="true">
+              <span className="journal-compare__axis-scale">
+                <span>abaixo</span>
+                <span className="journal-compare__axis-mid">média {pct(overall)}%</span>
+                <span>acima</span>
+              </span>
+            </p>
+            <ul className="journal-compare__rows" aria-label={`Por ${current.label.toLowerCase()}`}>
+              {rows.map((group) => <CompareRow key={group.key} group={group} overall={overall} scale={scale} />)}
+            </ul>
+          </div>
+        </section>
+      ) : null}
+
+      {showMonths ? (
+        <section className="journal-patterns__block" aria-labelledby="journal-months-title">
+          <h3 id="journal-months-title">Por mês</h3>
+          <ol className="journal-months" style={{ gridTemplateColumns: `repeat(${months.length}, minmax(0, 1fr))` }}>
+            {months.map((month) => (
               <li key={month.month} className="journal-month">
                 <span className="journal-month__col" aria-hidden="true">
-                  <span className="journal-month__all" style={{ height: `${(100 * month.count) / max}%` }}>
+                  <span className="journal-month__all" style={{ height: `${(100 * month.count) / peak}%` }}>
                     <span className="journal-month__best" style={{ height: month.count ? `${(100 * month.best) / month.count}%` : 0 }} />
                   </span>
                 </span>
@@ -130,14 +248,24 @@ export function JournalPatterns() {
                 <span className="sr-only">: {month.count} desafios, {month.best} com a melhor opção</span>
                 <span className="journal-month__value" aria-hidden="true">{month.count ? `${month.best}/${month.count}` : "—"}</span>
               </li>
-            );
-          })}
-        </ol>
-        <p className="journal-legend">
-          <span className="journal-legend__swatch journal-legend__swatch--all" aria-hidden="true" /> desafios
-          <span className="journal-legend__swatch journal-legend__swatch--best" aria-hidden="true" /> com a melhor opção
-        </p>
-      </section>
+            ))}
+          </ol>
+          <p className="journal-legend">
+            <span className="journal-legend__swatch journal-legend__swatch--all" aria-hidden="true" /> desafios
+            <span className="journal-legend__swatch journal-legend__swatch--best" aria-hidden="true" /> com a melhor opção
+          </p>
+        </section>
+      ) : null}
+
+      <details className="how-to-read journal-patterns__how">
+        <summary>Como ler estes números</summary>
+        <ul>
+          <li>São só as suas respostas: não é nota nem estimativa de habilidade.</li>
+          <li>Cada contexto é comparado com a sua média geral ({pct(overall)}%).</li>
+          <li>Destaque é o contexto que fica {GAP} pontos ou mais longe da média.</li>
+          <li>Contextos com menos de {patterns.minGroup} desafios ficam de fora.</li>
+        </ul>
+      </details>
     </div>
   );
 }

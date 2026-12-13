@@ -301,7 +301,7 @@ describe("Diário: padrões", () => {
     expect(screen.getByRole("link", { name: "Estudar uma decisão" })).toHaveAttribute("href", "/historico");
   });
 
-  it("com amostra: taxa geral, destaques com contagem e barras por grupo", async () => {
+  it("com amostra: anel da taxa geral, destaques em cartões, comparação por dimensão e meses só com evolução", async () => {
     const api = at("/diario?aba=padroes");
     api.on("GET", /^\/api\/v1\/journal\/patterns$/, () =>
       json(200, {
@@ -311,7 +311,12 @@ describe("Diário: padrões", () => {
         needed: 10,
         minGroup: 5,
         rate: 0.5,
-        groups: [{ dimension: "THEME", key: "MAGIC_DAMAGE", label: "Dano mágico", count: 6, best: 1, rate: 0.167 }],
+        groups: [
+          { dimension: "THEME", key: "MAGIC_DAMAGE", label: "Dano mágico", count: 6, best: 1, rate: 0.167 },
+          { dimension: "THEME", key: "LATE_GAME", label: "Fim de jogo", count: 5, best: 3, rate: 0.6 },
+          { dimension: "THEME", key: "TANKS", label: "Tanques", count: 8, best: 4, rate: 0.5 },
+          { dimension: "CHAMPION", key: "82", label: "Mordekaiser", count: 12, best: 6, rate: 0.5 },
+        ],
         insights: [
           {
             kind: "WEAKER",
@@ -320,15 +325,57 @@ describe("Diário: padrões", () => {
             text: "Você acha a melhor opção menos vezes quando o time inimigo tem muito dano mágico: 1 de 6 (17%), contra 50% no geral.",
           },
         ],
-        months: [{ month: "2026-12", count: 12, best: 6 }],
+        months: [{ month: "2026-11", count: 0, best: 0 }, { month: "2026-12", count: 12, best: 6 }],
       }),
     );
     render(<App />);
-    expect(await screen.findByText("50%")).toBeInTheDocument();
-    expect(screen.getByText(/6 de 12/)).toBeInTheDocument();
-    expect(screen.getByText(/menos vezes quando o time inimigo tem muito dano mágico: 1 de 6/)).toBeInTheDocument();
-    const bars = screen.getByRole("heading", { name: "Por tema do contexto" }).parentElement as HTMLElement;
-    expect(within(bars).getByText("1 de 6 · 17%")).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByText("dez/26")).toBeInTheDocument());
+    expect(await screen.findByText("Achou a melhor opção")).toBeInTheDocument();
+    const score = screen.getByText("Achou a melhor opção").closest(".journal-score") as HTMLElement;
+    expect(within(score).getByText("50%")).toBeInTheDocument();
+    expect(within(score).getByText("em 6 de 12 desafios")).toBeInTheDocument();
+    expect(screen.getByText("Como ler estes números").closest("details")).toHaveTextContent(/não é nota nem estimativa de habilidade/);
+
+    // Destaque em cartão: rótulo, taxa, diferença em pontos e contagem, sem a frase longa.
+    const highlights = screen.getByRole("heading", { name: "Destaques" }).parentElement as HTMLElement;
+    const card = within(highlights).getByRole("listitem");
+    expect(card).toHaveTextContent("Abaixo da média");
+    expect(card).toHaveTextContent("Tema do contextoDano mágico");
+    expect(card).toHaveTextContent("17%−33 pts em relação à sua média de 50%");
+    expect(card).toHaveTextContent("1 de 6 desafios");
+    expect(screen.queryByText(/menos vezes quando o time inimigo/)).not.toBeInTheDocument();
+
+    // Comparação: uma dimensão por vez, da maior taxa para a menor, com a contagem no nome acessível.
+    const rows = screen.getByRole("list", { name: "Por tema" });
+    expect(within(rows).getAllByRole("listitem").map((row) => row.textContent)).toEqual([
+      "Fim de jogo60%3/5, 3 de 5 desafios, 10 pontos acima da sua média",
+      "Tanques50%4/8, 4 de 8 desafios, na sua média",
+      "Dano mágico17%1/6, 1 de 6 desafios, 33 pontos abaixo da sua média",
+    ]);
+    const dims = screen.getByRole("group", { name: "Agrupar por" });
+    expect(within(dims).getAllByRole("button").map((b) => b.textContent)).toEqual(["Tema", "Campeão"]);
+    fireEvent.click(within(dims).getByRole("button", { name: "Campeão" }));
+    expect(within(dims).getByRole("button", { name: "Campeão" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(screen.getByRole("list", { name: "Por campeão" })).getByText("Mordekaiser")).toBeInTheDocument();
+
+    // Um mês só com desafios: ainda não há evolução para desenhar.
+    expect(screen.queryByRole("heading", { name: "Por mês" })).not.toBeInTheDocument();
+  });
+
+  it("meses a partir do primeiro com desafio, quando há pelo menos dois", async () => {
+    const api = at("/diario?aba=padroes");
+    api.on("GET", /^\/api\/v1\/journal\/patterns$/, () =>
+      json(200, {
+        status: "READY", graded: 10, best: 5, needed: 10, minGroup: 5, rate: 0.5, groups: [], insights: [],
+        months: [
+          { month: "2026-09", count: 0, best: 0 }, { month: "2026-10", count: 4, best: 2 },
+          { month: "2026-11", count: 0, best: 0 }, { month: "2026-12", count: 6, best: 3 },
+        ],
+      }),
+    );
+    render(<App />);
+    const months = (await screen.findByRole("heading", { name: "Por mês" })).parentElement as HTMLElement;
+    expect(within(months).getAllByRole("listitem").map((m) => m.querySelector(".journal-month__label")?.textContent)).toEqual(["out/26", "nov/26", "dez/26"]);
+    expect(screen.getByText(/Nenhum contexto fica 15 pontos longe da sua média/)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Comparado com a sua média" })).not.toBeInTheDocument();
   });
 });

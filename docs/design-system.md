@@ -566,10 +566,20 @@ Revisão de 06/12/2026 com a skill ui-ux-pro-max (`features/study/StudyPanel.tsx
     transição de cor;
   - o selo "+5 XP" usa a tinta do próprio botão;
   - sem nada vencido, leva às Entradas.
-- Padrões:
-  - a taxa geral em `.metric`;
-  - os destaques com a seta do `GameIcon` (verde para cima, vermelho para baixo) e a contagem;
-  - barras por grupo com a marca da média, até 46rem de largura, e colunas por mês;
+- Padrões (refeita em 13/12/2026, menos texto e mais gráfico):
+  - faixa de cima: "No geral" com um anel (arco `--accent-strong` sobre `--nline`) e o percentual
+    no meio, ao lado de "Achou a melhor opção · em N de M desafios"; ao lado, os destaques em
+    cartões (lado a lado acima de 960 px, empilhados abaixo);
+  - cada destaque: "Acima/Abaixo da média" com a seta do `GameIcon` num círculo tingido
+    (`--win-tint`/`--loss-tint`), a dimensão, o nome, a taxa grande, a diferença em pontos e a
+    contagem. A frase longa do servidor só aparece se o grupo do destaque faltar;
+  - "Comparado com a sua média": uma dimensão por vez (`.segmented` Tema, Objetivo, Campeão), da
+    maior taxa para a menor. A barra sai da linha da média para a direita (verde) ou a esquerda
+    (vermelho). Até 4 pontos da média vira um ponto neutro. A mesma escala vale para as três
+    dimensões (mínimo de 20 pontos). Até 52rem de largura;
+  - "Por mês" só aparece com pelo menos dois meses com desafio e começa no primeiro deles;
+  - as ressalvas (não é nota nem estimativa de habilidade, comparação com a média, corte de 15
+    pontos, mínimo por grupo) ficam em "Como ler estes números", no fim da aba;
   - abaixo do mínimo, um botão leva ao Histórico.
 - Apagar pede confirmação num `<dialog>` com o foco no Cancelar e diz que o XP fica.
 - Impressão: só as entradas, com o texto inteiro e todas as notas, em tinta e papel dos tokens

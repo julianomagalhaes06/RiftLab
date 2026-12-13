@@ -137,7 +137,13 @@ for (const width of [1440, 1280, 360]) {
     await expect(page.getByRole("heading", { name: "Revisitas em dia" })).toBeVisible();
 
     await page.getByRole("tab", { name: /Padrões/ }).click();
-    await expect(page.getByText(/menos vezes quando o time inimigo tem muito dano mágico/)).toBeVisible();
+    await expect(page.locator(".journal-highlight--down")).toContainText("Dano mágico17%−33 pts");
+    await expect(page.locator(".journal-highlight--up")).toContainText("Fim de jogo80%+30 pts");
+    // O rótulo da média fica em cima da linha da média, em todas as larguras.
+    const mid = await page.locator(".journal-compare__axis-mid").boundingBox();
+    const track = await page.locator(".journal-compare__track").first().boundingBox();
+    expect(Math.abs(mid!.x + mid!.width / 2 - (track!.x + track!.width / 2))).toBeLessThanOrEqual(2);
+    await expect(page.getByRole("heading", { name: "Por mês" })).toBeVisible();
     await noHorizontalScroll(page);
     await page.screenshot({ path: `${evidence}/padroes-${width}.png`, fullPage: true, animations: "disabled" });
 
