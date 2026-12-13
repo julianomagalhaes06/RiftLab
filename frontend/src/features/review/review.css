@@ -1220,10 +1220,10 @@ fieldset legend {
   font-size: .9375rem;
   text-align: left;
   cursor: pointer;
-  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  /* Cor muda na hora; só a escala do clique anima (App.css), como no resto do app. */
 }
 .learn-tabs__tab svg { flex: none; }
-.learn-tabs__tab:hover { color: var(--ntext); background: var(--n2); }
+@media (hover: hover) { .learn-tabs__tab:hover { color: var(--ntext); background: var(--n2); } }
 .learn-tabs__tab.is-selected { border-color: var(--accent-strong); background: var(--accent-surface); color: var(--ntext); }
 .learn-tabs__tab.is-selected > svg { color: var(--accent); }
 .learn-tabs__tab:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }

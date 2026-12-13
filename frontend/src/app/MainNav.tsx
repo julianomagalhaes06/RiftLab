@@ -30,7 +30,9 @@ function NavIcon({ kind }: { kind: typeof entries[number]["icon"] }) {
 export function MainNav({ route }: { route: Route }) {
   const { hasAccount, user } = useAuth();
   const admin = Boolean(user?.isAdmin);
-  const active = route.name === "historyMatch" ? (cameFromPlayer(entryOrigin()) ? "player" : "history") : route.name;
+  // Partida aberta pelo perfil de outro jogador não marca nada; aberta pelo Diário, marca o Diário.
+  const origin = entryOrigin();
+  const active = route.name === "historyMatch" ? (cameFromPlayer(origin) ? "player" : origin === "diario" ? "journal" : "history") : route.name;
   return (
     <nav className="main-nav" aria-label="Áreas principais">
       {entries.filter((entry) => (hasAccount || !entry.account) && (admin || !entry.admin)).map((entry) => {

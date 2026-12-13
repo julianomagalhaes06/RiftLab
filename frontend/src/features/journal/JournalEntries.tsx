@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   api,
   journalExportUrl,
@@ -14,9 +14,11 @@ import { ErrorNotice } from "../../shared/ui/ErrorNotice";
 import { Select } from "../../shared/ui/Select";
 import { GameIcon } from "../../shared/ui/GameIcon";
 import { ConfirmDialog } from "../../shared/ui/ConfirmDialog";
+import { Menu } from "../../shared/ui/Menu";
+import { SkeletonList } from "../../shared/ui/Skeleton";
+import { localDayKey, mondayOf, relativeWeekLabel } from "../study/evolution";
 import { EntryCard } from "./JournalEntryCard";
 import { PERIODS } from "./journalText";
-import { SkeletonList } from "../../shared/ui/Skeleton";
 
 const PAGE_SIZE = 20;
 const EMPTY: JournalFilters = {};
@@ -25,9 +27,28 @@ function activeCount(filters: JournalFilters): number {
   return [filters.champion, filters.objective, filters.grade, filters.theme, filters.days, filters.q?.trim()].filter(Boolean).length;
 }
 
-/** Busca, filtros (pelas facetas do diário inteiro), lista e ações de exportar e apagar. */
-export function JournalEntries({ onEntries }: { onEntries?: (count: number) => void }) {
+function moreCount(filters: JournalFilters): number {
+  return [filters.champion, filters.objective, filters.theme, filters.days].filter(Boolean).length;
+}
+
+/** Entradas agrupadas pela semana em que a decisão foi estudada (a lista já vem da mais nova). */
+function byWeek(items: JournalEntry[]): Array<{ key: string; label: string; items: JournalEntry[] }> {
+  const groups: Array<{ key: string; label: string; items: JournalEntry[] }> = [];
+  for (const entry of items) {
+    const key = localDayKey(mondayOf(new Date(entry.createdAt)));
+    const last = groups.at(-1);
+    if (last?.key === key) last.items.push(entry);
+    else groups.push({ key, label: relativeWeekLabel(key), items: [entry] });
+  }
+  return groups;
+}
+
+/** Busca, filtros (pelas facetas do diário inteiro), lista por semana e ações de exportar e
+ * apagar (13/12/2026: nota como seletor sempre à vista; o resto em "Mais filtros"; exportar num
+ * menu; apagar o diário no fim da página, longe das ações do dia a dia). */
+export function JournalEntries({ onEntries, revision = 0 }: { onEntries?: (count: number) => void; revision?: number }) {
   const searchId = useId();
+  const moreId = useId();
   const [filters, setFilters] = useState<JournalFilters>(EMPTY);
   const [query, setQuery] = useState("");
   const [page, setPage] = useState<JournalPage | null>(null);
@@ -39,9 +60,9 @@ export function JournalEntries({ onEntries }: { onEntries?: (count: number) => v
   const [erasing, setErasing] = useState<JournalEntry | "all" | null>(null);
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
-  const [showFilters, setShowFilters] = useState(false);
+  const [showMore, setShowMore] = useState(false);
   const listHeading = useRef<HTMLHeadingElement>(null);
-  const key = `${JSON.stringify(filters)}#${reload}`;
+  const key = `${JSON.stringify(filters)}#${reload}#${revision}`;
   const loading = loadingMore || loadedKey !== key;
 
   // A busca espera a pessoa parar de digitar.
@@ -99,14 +120,31 @@ export function JournalEntries({ onEntries }: { onEntries?: (count: number) => v
     }
   }
 
-  function set<K extends keyof JournalFilters>(key: K, value: JournalFilters[K]) {
-    setFilters((current) => ({ ...current, [key]: value || null }));
+  function set<K extends keyof JournalFilters>(name: K, value: JournalFilters[K]) {
+    setFilters((current) => ({ ...current, [name]: value || null }));
   }
 
   const facets = page?.facets;
   const count = activeCount({ ...filters, q: query });
+  const extra = moreCount(filters);
   const total = page?.total ?? 0;
   const diaryEmpty = page !== null && page.entries === 0;
+  const groups = useMemo(() => byWeek(items), [items]);
+
+  // Filtros ativos de "Mais filtros", em fichas que se removem com um toque.
+  const chips: Array<{ key: keyof JournalFilters; label: string }> = [];
+  if (filters.champion != null) {
+    chips.push({ key: "champion", label: `Campeão: ${facets?.champions.find((c) => c.championId === filters.champion)?.name ?? filters.champion}` });
+  }
+  if (filters.objective != null) {
+    chips.push({ key: "objective", label: `Objetivo: ${facets?.objectives.find((o) => o.value === filters.objective)?.label ?? filters.objective}` });
+  }
+  if (filters.theme != null) {
+    chips.push({ key: "theme", label: `Tema: ${facets?.themes.find((t) => t.value === filters.theme)?.label ?? filters.theme}` });
+  }
+  if (filters.days != null) {
+    chips.push({ key: "days", label: PERIODS.find((p) => p.value === filters.days)?.label ?? `${filters.days} dias` });
+  }
 
   return (
     <div className="journal-entries">
@@ -123,27 +161,47 @@ export function JournalEntries({ onEntries }: { onEntries?: (count: number) => v
       ) : (
         <>
           <div className="journal-toolbar" role="search" aria-label="Buscar e filtrar o diário">
-            <div className="journal-search">
-              <label htmlFor={searchId} className="sr-only">Buscar no diário</label>
-              <input
-                id={searchId}
-                type="search"
-                value={query}
-                maxLength={100}
-                placeholder="Buscar no diário"
-                onChange={(event) => setQuery(event.target.value)}
-              />
+            <div className="journal-toolbar__row">
+              <div className="journal-search">
+                <label htmlFor={searchId} className="sr-only">Buscar no diário</label>
+                <GameIcon name="search" size={16} className="journal-search__icon" />
+                <input
+                  id={searchId}
+                  type="search"
+                  value={query}
+                  maxLength={100}
+                  placeholder="Buscar no diário"
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+              </div>
               <button
                 type="button"
-                className="journal-filters-toggle"
-                aria-expanded={showFilters}
-                aria-controls="journal-filters"
-                onClick={() => setShowFilters((value) => !value)}
+                className="button button--secondary journal-more-filters"
+                aria-expanded={showMore}
+                aria-controls={moreId}
+                aria-label={extra ? `Mais filtros (${extra})` : "Mais filtros"}
+                onClick={() => setShowMore((value) => !value)}
               >
-                Filtros{activeCount(filters) ? ` (${activeCount(filters)})` : ""}
+                <GameIcon name="sliders" size={16} />
+                <span className="journal-more-filters__text">Mais filtros</span>
+                {extra ? <span className="journal-more-filters__count">{` (${extra})`}</span> : null}
+                <GameIcon name="chevron" size={14} className="journal-more-filters__chevron" />
               </button>
             </div>
-            <div id="journal-filters" className={showFilters ? "journal-filters is-open" : "journal-filters"}>
+            <div className="segmented journal-grades" role="group" aria-label="Nota">
+              <button type="button" aria-pressed={filters.grade == null} onClick={() => set("grade", null)}>Todas</button>
+              {facets?.grades.map((g) => (
+                <button
+                  key={g.value}
+                  type="button"
+                  aria-pressed={filters.grade === g.value}
+                  onClick={() => set("grade", (filters.grade === g.value ? null : g.value) as JournalGrade | null)}
+                >
+                  {g.label} <span className="journal-grades__count">{g.count}</span>
+                </button>
+              ))}
+            </div>
+            <div id={moreId} className="journal-filters" hidden={!showMore}>
               <label className="journal-filter">
                 <span>Campeão</span>
                 <Select icon="sword" active={filters.champion != null} wrapperClassName="journal-filter__select" value={filters.champion ?? ""} onChange={(event) => set("champion", event.target.value ? Number(event.target.value) : null)}>
@@ -156,13 +214,6 @@ export function JournalEntries({ onEntries }: { onEntries?: (count: number) => v
                 <Select icon="target" active={filters.objective != null} wrapperClassName="journal-filter__select" value={filters.objective ?? ""} onChange={(event) => set("objective", (event.target.value || null) as ObjectivePriority | null)}>
                   <option value="">Todos</option>
                   {facets?.objectives.map((o) => <option key={o.value} value={o.value}>{o.label} ({o.count})</option>)}
-                </Select>
-              </label>
-              <label className="journal-filter">
-                <span>Nota</span>
-                <Select icon="star" active={filters.grade != null} wrapperClassName="journal-filter__select" value={filters.grade ?? ""} onChange={(event) => set("grade", (event.target.value || null) as JournalGrade | null)}>
-                  <option value="">Todas</option>
-                  {facets?.grades.map((g) => <option key={g.value} value={g.value}>{g.label} ({g.count})</option>)}
                 </Select>
               </label>
               <label className="journal-filter">
@@ -180,6 +231,18 @@ export function JournalEntries({ onEntries }: { onEntries?: (count: number) => v
                 </Select>
               </label>
             </div>
+            {chips.length ? (
+              <ul className="journal-chips" aria-label="Filtros ativos">
+                {chips.map((chip) => (
+                  <li key={chip.key}>
+                    <button type="button" className="journal-chip" onClick={() => set(chip.key, null)} aria-label={`Remover filtro ${chip.label}`}>
+                      {chip.label}
+                      <GameIcon name="close" size={12} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </div>
 
           <div className="journal-listhead">
@@ -187,49 +250,64 @@ export function JournalEntries({ onEntries }: { onEntries?: (count: number) => v
               {page === null ? "Carregando o diário…" : count ? `${total} de ${page.entries} entradas` : `${total} ${total === 1 ? "entrada" : "entradas"}`}
             </h3>
             {count ? (
-              <button type="button" className="journal-link" onClick={() => { setFilters(EMPTY); setQuery(""); }}>
+              <button type="button" className="journal-clear" onClick={() => { setFilters(EMPTY); setQuery(""); }}>
                 Limpar filtros ({count})
               </button>
             ) : null}
-            <div className="journal-listhead__actions">
-              <a className="button button--secondary journal-action" href={journalExportUrl({ ...filters, q: query })} download="diario-riftlab.md">
-                Baixar em Markdown
-              </a>
-              <button type="button" className="button button--secondary journal-action" onClick={() => window.print()}>
-                Imprimir ou salvar PDF
-              </button>
-              <button type="button" className="journal-link journal-link--danger" onClick={() => setErasing("all")}>
-                Apagar o diário
-              </button>
-            </div>
+            <Menu
+              label="Exportar"
+              icon="download"
+              className="journal-listhead__export"
+              items={[
+                { label: "Baixar em Markdown", icon: "download", href: journalExportUrl({ ...filters, q: query }), download: "diario-riftlab.md" },
+                { label: "Imprimir ou salvar PDF", icon: "printer", onSelect: () => window.print() },
+              ]}
+            />
           </div>
 
           {error ? <ErrorNotice error={error} onRetry={() => setReload((value) => value + 1)} /> : null}
 
           {page === null && !error ? <SkeletonList label="Carregando as entradas…" rows={4} /> : null}
           {page !== null && total === 0 && !loading ? (
-            <p className="journal-none">Nenhuma entrada com esses filtros.</p>
+            <div className="journal-none">
+              <p>Nenhuma entrada com esses filtros.</p>
+              <button type="button" className="button button--secondary" onClick={() => { setFilters(EMPTY); setQuery(""); }}>Limpar filtros</button>
+            </div>
           ) : null}
 
           <div className="journal-print">
             <p className="journal-print__title">Diário do RiftLab</p>
-            <ul className="journal-list">
-              {items.map((entry) => (
-                <li key={entry.attemptId}>
-                  <EntryCard
-                    entry={entry}
-                    onChange={(next) => setItems((current) => current.map((e) => (e.attemptId === next.attemptId ? next : e)))}
-                    onErase={setErasing}
-                  />
-                </li>
-              ))}
-            </ul>
+            {groups.map((group) => (
+              <section key={group.key} className="journal-week" aria-labelledby={`journal-week-${group.key}`}>
+                <h3 id={`journal-week-${group.key}`} className="journal-week__title">{group.label}</h3>
+                <ul className="journal-list">
+                  {group.items.map((entry) => (
+                    <li key={entry.attemptId}>
+                      <EntryCard
+                        entry={entry}
+                        onChange={(next) => setItems((current) => current.map((e) => (e.attemptId === next.attemptId ? next : e)))}
+                        onErase={setErasing}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
           </div>
 
           {items.length < total ? (
             <button type="button" className="button button--secondary journal-more" disabled={loading} onClick={() => void more()}>
               Mostrar mais ({total - items.length})
             </button>
+          ) : null}
+
+          {page !== null && page.entries > 0 ? (
+            <div className="journal-manage">
+              <p>Apagar o diário remove os seus porquês, reflexões e notas de todas as entradas. O XP fica.</p>
+              <button type="button" className="button button--secondary journal-manage__erase" onClick={() => setErasing("all")}>
+                <GameIcon name="trash" size={16} /> Apagar o diário
+              </button>
+            </div>
           ) : null}
         </>
       )}

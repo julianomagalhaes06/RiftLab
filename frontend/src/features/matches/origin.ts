@@ -13,6 +13,7 @@ const BACK_TO: Readonly<Record<string, { to: string; label: string }>> = {
   historico: { to: "/historico", label: "Voltar ao Histórico" },
   painel: { to: "/painel", label: "Voltar ao Painel" },
   campeoes: { to: "/campeoes", label: "Voltar a Campeões" },
+  diario: { to: "/diario", label: "Voltar ao Diário" },
 };
 
 /** Origem de quem abriu a partida pelo perfil de um jogador: o endereço do perfil. */

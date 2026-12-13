@@ -36,8 +36,11 @@ export function LevelChip() {
   );
 }
 
-export function XpBar({ game }: { game: LearningGamification }) {
+/** `showNext`: diz quanto falta para o próximo nível (em Minha evolução, onde a barra vazia logo
+ * depois de subir de nível parecia "nada feito"). */
+export function XpBar({ game, showNext = false }: { game: LearningGamification; showNext?: boolean }) {
   const share = game.levelTarget ? Math.min(100, (game.levelXp / game.levelTarget) * 100) : 0;
+  const missing = Math.max(0, game.levelTarget - game.levelXp);
   return (
     <div className="xp-bar">
       <div className="xp-bar__labels">
@@ -45,6 +48,7 @@ export function XpBar({ game }: { game: LearningGamification }) {
         <span className="xp-bar__count">{game.levelXp} / {game.levelTarget} XP</span>
       </div>
       <div className="xp-bar__track" aria-hidden="true"><span style={{ width: `${share}%` }} /></div>
+      {showNext && game.levelTarget ? <p className="xp-bar__next">Faltam {missing} XP para o nível {game.level + 1}</p> : null}
       <p className="xp-bar__total">{game.xp} XP no total · {game.studiedDecisions} {game.studiedDecisions === 1 ? "decisão estudada" : "decisões estudadas"}</p>
     </div>
   );
@@ -97,20 +101,62 @@ const ACHIEVEMENT_ICON: Record<string, GameIconName> = {
   no_hint_5: "crosshair", streak_3: "flame", streak_7: "flame", full_match: "map", learn_from_loss: "sword",
 };
 
+function goalShare(goal: LearningGoal): number {
+  return goal.target > 0 ? goal.progress / goal.target : 0;
+}
+
+/** A conquista bloqueada mais perto de sair (maior fração feita; empate: a que falta menos). */
+function nextAchievement(achievements: LearningGoal[]): LearningGoal | null {
+  const locked = achievements.filter((a) => !a.unlocked);
+  if (!locked.length) return null;
+  return [...locked].sort((a, b) => goalShare(b) - goalShare(a) || (a.target - a.progress) - (b.target - b.progress))[0];
+}
+
+/** Próxima conquista em destaque (13/12/2026): o que fazer agora para ganhar a próxima medalha. */
+export function NextAchievement({ achievements }: { achievements: LearningGoal[] }) {
+  const next = nextAchievement(achievements);
+  if (!next) {
+    return (
+      <div className="next-achievement next-achievement--all">
+        <span className="achievement__medal"><GameIcon name="trophy" size={20} /></span>
+        <p className="next-achievement__title">Todas as conquistas desbloqueadas</p>
+      </div>
+    );
+  }
+  const missing = Math.max(0, next.target - next.progress);
+  return (
+    <div className="next-achievement">
+      <span className="achievement__medal"><GameIcon name={ACHIEVEMENT_ICON[next.key] ?? "star"} size={20} /></span>
+      <div className="next-achievement__body">
+        <p className="next-achievement__label">Próxima conquista</p>
+        <p className="next-achievement__title">{next.title}</p>
+        <p className="next-achievement__desc">{next.description}</p>
+        <GoalProgress goal={next} />
+        <p className="next-achievement__state">{next.progress}/{next.target} · {missing === 1 ? "falta 1" : `faltam ${missing}`}</p>
+      </div>
+    </div>
+  );
+}
+
+/** Conquistas em fichas compactas (13/12/2026): as desbloqueadas primeiro, depois as bloqueadas
+ * da mais perto para a mais longe; a descrição diz como ganhar. */
 export function AchievementGrid({ achievements }: { achievements: LearningGoal[] }) {
+  const ordered = [...achievements].sort((a, b) => Number(Boolean(b.unlocked)) - Number(Boolean(a.unlocked)) || goalShare(b) - goalShare(a));
   return (
     <ul className="achievement-grid" aria-label="Conquistas">
-      {achievements.map((achievement) => (
+      {ordered.map((achievement) => (
         <li key={achievement.key} className={achievement.unlocked ? "achievement achievement--unlocked" : "achievement"}>
-          <span className="achievement__medal"><GameIcon name={ACHIEVEMENT_ICON[achievement.key] ?? "star"} size={22} /></span>
-          <p className="achievement__title">{achievement.title}</p>
-          <p className="achievement__desc">{achievement.description}</p>
-          {achievement.unlocked ? <p className="achievement__state">Conquistada</p> : (
-            <>
-              <GoalProgress goal={achievement} />
-              <p className="achievement__state">{achievement.progress}/{achievement.target}</p>
-            </>
-          )}
+          <span className="achievement__medal"><GameIcon name={ACHIEVEMENT_ICON[achievement.key] ?? "star"} size={18} /></span>
+          <div className="achievement__body">
+            <p className="achievement__title">{achievement.title}</p>
+            <p className="achievement__desc">{achievement.description}</p>
+            {achievement.unlocked ? <p className="achievement__state">Conquistada</p> : (
+              <div className="achievement__progress">
+                <GoalProgress goal={achievement} />
+                <p className="achievement__state">{achievement.progress}/{achievement.target}</p>
+              </div>
+            )}
+          </div>
         </li>
       ))}
     </ul>

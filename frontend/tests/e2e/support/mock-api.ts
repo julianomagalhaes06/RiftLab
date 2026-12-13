@@ -250,6 +250,7 @@ export type RouteKey =
   | "GET /api/v1/matches/:id/purge-preview"
   | "DELETE /api/v1/matches/:id"
   | "POST /api/v1/objectives/interpret"
+  | "GET /api/v1/learning-attempts"
   | "GET /api/v1/learning-attempts/progress"
   | "GET /api/v1/learning-attempts/gamification"
   | "GET /api/v1/journal"
@@ -305,6 +306,7 @@ const PATTERNS: Array<[RouteKey, string, RegExp]> = [
   ["POST /api/v1/players/:id/sync", "POST", /^\/api\/v1\/players\/[^/]+\/sync$/],
   ["GET /api/v1/players/:id/sync", "GET", /^\/api\/v1\/players\/[^/]+\/sync$/],
   ["POST /api/v1/objectives/interpret", "POST", /^\/api\/v1\/objectives\/interpret$/],
+  ["GET /api/v1/learning-attempts", "GET", /^\/api\/v1\/learning-attempts$/],
   ["GET /api/v1/learning-attempts/progress", "GET", /^\/api\/v1\/learning-attempts\/progress$/],
   ["GET /api/v1/learning-attempts/gamification", "GET", /^\/api\/v1\/learning-attempts\/gamification$/],
   ["GET /api/v1/journal/revisit", "GET", /^\/api\/v1\/journal\/revisit$/],

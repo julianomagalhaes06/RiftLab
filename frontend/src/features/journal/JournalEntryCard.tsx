@@ -1,18 +1,24 @@
 import { useId, useRef, useState } from "react";
-import { api, type JournalEntry, type ObjectivePriority } from "../../shared/api/client";
+import { api, type JournalEntry, type JournalGrade, type ObjectivePriority } from "../../shared/api/client";
 import { ItemVersionContext, useItemName } from "../../shared/hooks/useItemName";
+import { useRouter } from "../../shared/router/context";
 import { Link } from "../../shared/router/Link";
 import { ErrorNotice } from "../../shared/ui/ErrorNotice";
-import { GameIcon } from "../../shared/ui/GameIcon";
+import { GameIcon, type GameIconName } from "../../shared/ui/GameIcon";
 import { ItemIcon } from "../../shared/ui/ItemIcon";
+import { Menu } from "../../shared/ui/Menu";
 import { ChampionAvatar } from "../history/ChampionAvatar";
 import { formatGameTime } from "../matches/format";
 import { objectiveLabel } from "../objectives/objectiveText";
 import { championTitle, formatDay, GRADE_LABELS } from "./journalText";
 
 const NOTE_LIMIT = 1000;
+/** Acima disto, o texto aparece em 4 linhas com "Ler tudo" (a lista fica legível). */
+const LONG_TEXT = 280;
 
 type Champion = NonNullable<JournalEntry["champion"]>;
+
+const GRADE_ICON: Record<JournalGrade, GameIconName> = { BEST: "star", GOOD: "check", WEAK: "alert", SKIPPED: "info" };
 
 /** O retrato do diário usa o mesmo avatar do Histórico (iniciais quando não há imagem). */
 export function JournalAvatar({ champion, size }: { champion: Champion; size: number }) {
@@ -22,7 +28,7 @@ export function JournalAvatar({ champion, size }: { champion: Champion; size: nu
   return <ChampionAvatar participant={{ championId: champion.championId, champion: asset }} size={size} />;
 }
 
-/** Retrato do momento: campeão, minuto, data, objetivo e inimigos. */
+/** Retrato do momento: campeão, minuto, data, objetivo e, à direita, contra quem. */
 export function EntrySnapshot({ entry, headingId, as: Heading = "h3" }: { entry: JournalEntry; headingId?: string; as?: "h3" | "h4" }) {
   return (
     <div className="journal-snapshot">
@@ -36,70 +42,124 @@ export function EntrySnapshot({ entry, headingId, as: Heading = "h3" }: { entry:
         </p>
       </div>
       {entry.enemies?.length ? (
-        <ul className="journal-snapshot__enemies" aria-label={`Inimigos: ${entry.enemies.map((e) => e.name).join(", ")}`}>
-          {entry.enemies.map((enemy) => (
-            <li key={enemy.championId} title={enemy.name}>
-              <JournalAvatar champion={enemy} size={26} />
-            </li>
-          ))}
-        </ul>
+        <div className="journal-snapshot__vs">
+          <span className="journal-snapshot__vs-label" aria-hidden="true">contra</span>
+          <ul className="journal-snapshot__enemies" aria-label={`Inimigos: ${entry.enemies.map((e) => e.name).join(", ")}`}>
+            {entry.enemies.map((enemy) => (
+              <li key={enemy.championId} title={enemy.name}>
+                <JournalAvatar champion={enemy} size={26} />
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : null}
     </div>
   );
 }
 
-/** A escolha, a nota do veredito e, quando outra, a melhor opção. Os ícones dos itens usam a
- * versão do catálogo que a entrada já traz nos retratos (sem ela, o quadro ficava vazio). */
+/** A nota do veredito como texto com ícone e cor (sem pílula com borda). */
+function GradeTag({ grade }: { grade: JournalGrade }) {
+  return (
+    <span className={`journal-grade journal-grade--${grade.toLowerCase()}`}>
+      <GameIcon name={GRADE_ICON[grade]} size={14} />
+      {GRADE_LABELS[grade]}
+    </span>
+  );
+}
+
+/** Faixa do veredito: a sua escolha (com a nota) e, quando outra, a melhor opção. Os ícones dos
+ * itens usam a versão do catálogo que a entrada já traz nos retratos (sem ela, o quadro ficava
+ * vazio). */
 export function EntryChoice({ entry }: { entry: JournalEntry }) {
   const name = useItemName();
   const grade = entry.grade ?? null;
   const version = entry.champion?.dataDragonVersion
     ?? entry.enemies?.find((enemy) => enemy.dataDragonVersion)?.dataDragonVersion
     ?? null;
+  const skipped = entry.skipped || entry.selectedItemId == null;
+  const best = entry.bestItemId != null && entry.bestItemId !== entry.selectedItemId ? entry.bestItemId : null;
   return (
     <ItemVersionContext value={version}>
-    <div className="journal-choice">
-      <p className="journal-choice__row">
-        {entry.skipped || entry.selectedItemId == null ? (
-          <span className="journal-choice__item"><span className="journal-choice__skip" aria-hidden="true">?</span> Sua escolha: Não sei</span>
-        ) : (
-          <span className="journal-choice__item">
-            <ItemIcon itemId={entry.selectedItemId} />
-            <span>Sua escolha: <strong>{name({ itemId: entry.selectedItemId, name: entry.selectedName })}</strong></span>
-          </span>
-        )}
-        {grade ? <span className={`journal-grade journal-grade--${grade.toLowerCase()}`}>{GRADE_LABELS[grade]}</span> : null}
-      </p>
-      {entry.bestItemId != null && entry.bestItemId !== entry.selectedItemId ? (
-        <p className="journal-choice__row journal-choice__row--best">
-          <span className="journal-choice__item">
-            <ItemIcon itemId={entry.bestItemId} />
-            <span>Melhor nesta partida: <strong>{name({ itemId: entry.bestItemId, name: entry.bestName })}</strong></span>
-          </span>
-        </p>
-      ) : null}
-    </div>
+      <div className={best !== null ? "journal-choice journal-choice--two" : "journal-choice"}>
+        <div className="journal-choice__pick">
+          {skipped ? (
+            <span className="journal-choice__skip" aria-hidden="true">?</span>
+          ) : (
+            <ItemIcon itemId={entry.selectedItemId as number} />
+          )}
+          <p className="journal-choice__text">
+            <span className="journal-choice__label">Sua escolha</span>
+            <strong>{skipped ? "Não sei" : name({ itemId: entry.selectedItemId as number, name: entry.selectedName })}</strong>
+          </p>
+          {grade ? <GradeTag grade={grade} /> : null}
+        </div>
+        {best !== null ? (
+          <div className="journal-choice__best">
+            <GameIcon name="arrow" size={16} className="journal-choice__arrow" />
+            <ItemIcon itemId={best} />
+            <p className="journal-choice__text">
+              <span className="journal-choice__label">Melhor nesta partida</span>
+              <strong>{name({ itemId: best, name: entry.bestName })}</strong>
+            </p>
+          </div>
+        ) : null}
+      </div>
     </ItemVersionContext>
   );
 }
 
+/** Antes ou depois; texto longo em 4 linhas com "Ler tudo". */
+function Thought({ label, text, after = false }: { label: string; text: string; after?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > LONG_TEXT;
+  return (
+    <figure className={after ? "journal-thought journal-thought--after" : "journal-thought"}>
+      <figcaption>{label}</figcaption>
+      <blockquote className={long && !open ? "is-clamped" : undefined}>{text}</blockquote>
+      {long ? (
+        <button type="button" className="journal-readmore" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+          {open ? "Mostrar menos" : "Ler tudo"}
+        </button>
+      ) : null}
+    </figure>
+  );
+}
+
+/** Notas e revisitas em linha do tempo: a mais recente à vista; as anteriores com um toque (na
+ * impressão, todas). */
 function Notes({ entry }: { entry: JournalEntry }) {
+  const [all, setAll] = useState(false);
   const notes = entry.notes ?? [];
   if (!notes.length) return null;
+  const lastIndex = notes.length - 1;
   return (
-    <ol className="journal-notes" aria-label="Notas e revisitas">
-      {notes.map((note) => (
-        <li key={note.noteId} className={note.kind === "REVISIT" ? "journal-note journal-note--revisit" : "journal-note"}>
-          <p className="journal-note__meta">
-            <GameIcon name={note.kind === "REVISIT" ? "clock" : "plus"} size={14} />
-            {note.kind === "REVISIT"
-              ? `Revisita em ${formatDay(note.createdAt)} · ${note.stance === "KEEP" ? "mantenho" : "mudei de ideia"}`
-              : `Nota em ${formatDay(note.createdAt)}`}
-          </p>
-          {note.text ? <p className="journal-note__text">{note.text}</p> : null}
-        </li>
-      ))}
-    </ol>
+    <div className="journal-notes-wrap">
+      <ol className="journal-notes" aria-label="Notas e revisitas">
+        {notes.map((note, index) => (
+          <li
+            key={note.noteId}
+            className={[
+              "journal-note",
+              note.kind === "REVISIT" ? "journal-note--revisit" : "",
+              !all && index !== lastIndex ? "is-older" : "",
+            ].filter(Boolean).join(" ")}
+          >
+            <p className="journal-note__meta">
+              <GameIcon name={note.kind === "REVISIT" ? "clock" : "plus"} size={14} />
+              {note.kind === "REVISIT"
+                ? `Revisita em ${formatDay(note.createdAt)} · ${note.stance === "KEEP" ? "mantenho" : "mudei de ideia"}`
+                : `Nota em ${formatDay(note.createdAt)}`}
+            </p>
+            {note.text ? <p className="journal-note__text">{note.text}</p> : null}
+          </li>
+        ))}
+      </ol>
+      {notes.length > 1 ? (
+        <button type="button" className="journal-readmore" aria-expanded={all} onClick={() => setAll((value) => !value)}>
+          {all ? "Mostrar só a mais recente" : `Ver as ${notes.length} notas`}
+        </button>
+      ) : null}
+    </div>
   );
 }
 
@@ -112,6 +172,7 @@ export function EntryCard({
   onChange: (entry: JournalEntry) => void;
   onErase: (entry: JournalEntry) => void;
 }) {
+  const { navigate } = useRouter();
   const headingId = useId();
   const noteId = useId();
   const [composing, setComposing] = useState(false);
@@ -139,28 +200,27 @@ export function EntryCard({
   }
 
   return (
-    <article className="journal-entry" aria-labelledby={headingId}>
-      <EntrySnapshot entry={entry} headingId={headingId} />
-      {entry.themes?.length ? (
-        <ul className="journal-themes" aria-label="Temas">
-          {entry.themes.map((theme) => <li key={theme.code} className="journal-theme">{theme.label}</li>)}
-        </ul>
-      ) : null}
+    <article className="journal-entry surface" aria-labelledby={headingId}>
+      <EntrySnapshot entry={entry} headingId={headingId} as="h4" />
       <EntryChoice entry={entry} />
-      <div className="journal-thoughts">
-        {entry.rationale ? (
-          <figure className="journal-thought">
-            <figcaption>Antes · seu porquê</figcaption>
-            <blockquote>{entry.rationale}</blockquote>
-          </figure>
-        ) : null}
-        {entry.reflection ? (
-          <figure className="journal-thought journal-thought--after">
-            <figcaption>Depois · sua reflexão</figcaption>
-            <blockquote>{entry.reflection}</blockquote>
-          </figure>
-        ) : null}
-      </div>
+      {entry.themes?.length ? (
+        <p className="journal-themes">
+          <span className="journal-themes__label">Contexto</span>
+          <span>{entry.themes.map((theme) => theme.label).join(" · ")}</span>
+        </p>
+      ) : null}
+      {entry.rationale || entry.reflection ? (
+        <div className="journal-thoughts">
+          {entry.rationale ? <Thought label="Antes · seu porquê" text={entry.rationale} /> : null}
+          {entry.reflection ? (
+            <Thought label="Depois · sua reflexão" text={entry.reflection} after />
+          ) : !composing ? (
+            <div className="journal-thought journal-thought--missing">
+              <p>Sem reflexão nesta decisão. Acrescente uma nota com o que você pensa hoje.</p>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
       <Notes entry={entry} />
       {composing ? (
         <div className="journal-compose">
@@ -176,8 +236,8 @@ export function EntryCard({
           />
           <div className="journal-compose__row">
             <span className="journal-compose__count">{text.length}/{NOTE_LIMIT}. O texto original não muda; a nota fica com a data.</span>
-            <button type="button" className="button button--secondary" onClick={() => { setComposing(false); setText(""); addButton.current?.focus(); }}>Cancelar</button>
-            <button type="button" className="button" disabled={busy || !text.trim()} onClick={() => void save()}>Salvar nota</button>
+            <button type="button" className="button button--secondary journal-action" onClick={() => { setComposing(false); setText(""); addButton.current?.focus(); }}>Cancelar</button>
+            <button type="button" className="button journal-action" disabled={busy || !text.trim()} onClick={() => void save()}>Salvar nota</button>
           </div>
           {error ? <ErrorNotice error={error} /> : null}
         </div>
@@ -193,16 +253,27 @@ export function EntryCard({
         ) : <span />}
         <div className="journal-entry__actions">
           {!composing ? (
-            <button ref={addButton} type="button" className="journal-link" onClick={() => setComposing(true)}>
-              <GameIcon name="plus" size={14} /> Acrescentar nota
+            <button ref={addButton} type="button" className="button button--secondary journal-action" onClick={() => setComposing(true)}>
+              <GameIcon name="plus" size={16} /> Acrescentar nota
             </button>
           ) : null}
-          <Link to={{ name: "decision", decisionId: entry.decisionId }} className="journal-link">
-            Abrir a decisão
+          <Link to={{ name: "decision", decisionId: entry.decisionId }} className="button button--secondary journal-action">
+            Abrir a decisão <GameIcon name="arrow" size={16} />
           </Link>
-          <button type="button" className="journal-link journal-link--danger" onClick={() => onErase(entry)}>
-            Apagar
-          </button>
+          <Menu
+            label="Mais ações"
+            icon="more"
+            iconOnly
+            placement="up"
+            items={[
+              {
+                label: "Ver a partida",
+                icon: "map",
+                onSelect: () => navigate({ name: "historyMatch", matchId: entry.matchId, participantId: entry.participantId }, { from: "diario" }),
+              },
+              { label: "Apagar entrada", icon: "trash", danger: true, onSelect: () => onErase(entry) },
+            ]}
+          />
         </div>
       </footer>
     </article>

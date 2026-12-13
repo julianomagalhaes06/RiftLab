@@ -528,9 +528,6 @@
 
 .study-panel__head h3 { margin: 0 0 4px; }
 .study-panel__head p { margin: 0; color: var(--ntext-muted); }
-.how-to-read { margin: 12px 0 4px; }
-.how-to-read > summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-weight: 600; font-size: .875rem; cursor: pointer; }
-.how-to-read[open] > summary { margin-bottom: 8px; }
 
 .comparison-list > .comparison-card { container-type: inline-size; display: grid; gap: 10px; align-content: start; padding: 16px; border: 1px solid var(--nline); border-radius: var(--radius-sm); background: var(--n2); }
 /* Entrada dos cartões (06/12/2026): sobem 8 px com fade, 40 ms um depois do outro. Os cartões

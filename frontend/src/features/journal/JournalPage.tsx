@@ -13,15 +13,22 @@ const TABS: ReadonlyArray<{ id: JournalTab; label: string; icon: GameIconName }>
   { id: "patterns", label: "Padrões", icon: "chart" },
 ];
 
-/** Diário de reflexões (06/12/2026): o que a pessoa escreveu em cada desafio, guardado na conta.
- * Uma área por vez, em abas com endereço próprio (/diario, ?aba=revisitar, ?aba=padroes). */
+/** Diário de reflexões (06/12/2026; reformulado em 13/12/2026): o que a pessoa escreveu em cada
+ * desafio, guardado na conta. Uma área por vez, em abas com endereço próprio (/diario,
+ * ?aba=revisitar, ?aba=padroes). Uma aba já aberta fica montada (escondida) ao trocar: voltar a
+ * ela não recarrega nem pisca o esqueleto. */
 export function JournalPage({ tab }: { tab: JournalTab }) {
   const { navigate } = useRouter();
   const [entries, setEntries] = useState<number | null>(null);
   const [due, setDue] = useState<number | null>(null);
+  const [visited, setVisited] = useState<ReadonlySet<JournalTab>>(() => new Set([tab]));
+  // Cada revisita registrada muda a entrada (contagem e nota nova): as Entradas releem por trás.
+  const [revision, setRevision] = useState(0);
   const refs = useRef<Partial<Record<JournalTab, HTMLButtonElement | null>>>({});
 
-  // O número de revisitas vencidas aparece na aba, mesmo com outra aba aberta.
+  if (!visited.has(tab)) setVisited(new Set([...visited, tab]));
+
+  // O número de revisitas vencidas aparece na aba e no aviso, mesmo com outra aba aberta.
   useEffect(() => {
     const controller = new AbortController();
     api.getJournalRevisits(controller.signal).then((queue) => setDue(queue.due)).catch(() => undefined);
@@ -48,16 +55,22 @@ export function JournalPage({ tab }: { tab: JournalTab }) {
 
   const onEntries = useCallback((count: number) => setEntries(count), []);
   const onDue = useCallback((count: number) => setDue(count), []);
+  const onRevisited = useCallback(() => setRevision((value) => value + 1), []);
 
   return (
     <div className="area-page journal-page">
       <header className="page-head">
         <p className="page-head__context">Modo estudo</p>
         <h2>Diário</h2>
-        <p className="page-head__lead">
-          Cada decisão que você estudou, com o seu porquê e as reflexões, guardados na sua conta. O texto original fica como você escreveu;
-          acrescente notas e revisite para ver como o seu pensamento mudou.
-        </p>
+        <p className="page-head__lead">O seu porquê e as reflexões de cada decisão estudada, guardados na sua conta.</p>
+        <details className="how-to-read journal-how">
+          <summary>Como funciona</summary>
+          <ul>
+            <li>O texto original fica como você escreveu. Para dizer algo novo, acrescente uma nota: ela fica com a data.</li>
+            <li>Cada reflexão volta para você revisitar 3, 10 e 30 dias depois. Dizer se ainda concorda ajuda a fixar o aprendizado.</li>
+            <li>Com 10 desafios respondidos, a aba Padrões mostra em que contextos você acerta mais e menos.</li>
+          </ul>
+        </details>
       </header>
 
       <div className="learn-tabs journal-tabs" role="tablist" aria-label="Áreas do diário">
@@ -91,11 +104,36 @@ export function JournalPage({ tab }: { tab: JournalTab }) {
         })}
       </div>
 
-      <div role="tabpanel" id={`journal-panel-${tab}`} aria-labelledby={`journal-tab-${tab}`} className="journal-panel">
-        {tab === "entries" ? <JournalEntries onEntries={onEntries} /> : null}
-        {tab === "revisit" ? <JournalRevisit onDue={onDue} /> : null}
-        {tab === "patterns" ? <JournalPatterns /> : null}
-      </div>
+      {TABS.filter((item) => visited.has(item.id)).map((item) => (
+        <div
+          key={item.id}
+          role="tabpanel"
+          id={`journal-panel-${item.id}`}
+          aria-labelledby={`journal-tab-${item.id}`}
+          className="journal-panel"
+          hidden={item.id !== tab}
+        >
+          {item.id === "entries" ? (
+            <>
+              {due ? (
+                <div className="journal-due" role="note">
+                  <span className="journal-due__icon"><GameIcon name="clock" size={18} /></span>
+                  <p className="journal-due__text">
+                    <strong>{due === 1 ? "1 reflexão para revisitar hoje" : `${due} reflexões para revisitar hoje`}</strong>
+                    <span>Reler o que você pensou e dizer se ainda concorda vale +5 XP.</span>
+                  </p>
+                  <button type="button" className="button journal-due__action" onClick={() => select("revisit")}>
+                    Revisitar
+                  </button>
+                </div>
+              ) : null}
+              <JournalEntries onEntries={onEntries} revision={revision} />
+            </>
+          ) : null}
+          {item.id === "revisit" ? <JournalRevisit onDue={onDue} onRevisited={onRevisited} onShowEntries={() => select("entries")} /> : null}
+          {item.id === "patterns" ? <JournalPatterns /> : null}
+        </div>
+      ))}
     </div>
   );
 }

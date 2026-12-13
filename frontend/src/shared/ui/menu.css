@@ -1,0 +1,69 @@
+/* Menu de ações (13/12/2026): Arena, só tokens. Lista flutuante n2 com borda nline2 e sombra,
+   itens de 44 px; entra em 150 ms (opacidade e 4 px), sai na hora. */
+.menu { position: relative; display: inline-flex; }
+.menu__trigger { gap: var(--space-1); min-height: 40px; padding: 0 .875rem; font-size: .875rem; }
+.menu .menu__trigger--icon { width: 40px; padding: 0; }
+.menu__trigger > .game-icon { flex: none; }
+.menu__trigger[aria-expanded="true"] { border-color: var(--accent-strong); background: var(--accent-surface); }
+.menu__chevron { margin-right: -2px; color: var(--ntext-muted); }
+.menu__trigger[aria-expanded="true"] .menu__chevron { rotate: 180deg; }
+
+.menu__list {
+  position: absolute;
+  top: calc(100% + 6px);
+  z-index: 20;
+  display: grid;
+  min-width: 13rem;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--nline2);
+  border-radius: var(--radius-md);
+  background: var(--n2);
+  box-shadow: var(--shadow-float);
+  list-style: none;
+  animation: menu-in 150ms ease-out both;
+}
+.menu--end .menu__list { right: 0; }
+.menu--start .menu__list { left: 0; }
+.menu--up .menu__list { top: auto; bottom: calc(100% + 6px); animation-name: menu-in-up; }
+
+.menu__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ntext);
+  font: inherit;
+  font-size: .875rem;
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.app a.menu__item { color: var(--ntext); text-decoration: none; }
+.menu__item > .game-icon { flex: none; color: var(--ntext-muted); }
+.menu__item:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.menu__item--danger, .app a.menu__item--danger, .menu__item--danger > .game-icon { color: var(--loss); }
+@media (hover: hover) {
+  .menu__item:hover { background: var(--nline-soft); }
+}
+
+@keyframes menu-in {
+  from { opacity: 0; translate: 0 -4px; }
+}
+@keyframes menu-in-up {
+  from { opacity: 0; translate: 0 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  @keyframes menu-in {
+    from { opacity: 0; }
+  }
+  @keyframes menu-in-up {
+    from { opacity: 0; }
+  }
+}

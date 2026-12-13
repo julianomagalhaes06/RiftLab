@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LearningAttemptSummary } from "../../shared/api/client";
-import { weekLabel, weeklyBuckets } from "./evolution";
+import { activityCalendar, intensity, relativeWeekLabel, weekLabel } from "./evolution";
 
 function attempt(createdAt: string, hasReflection = false): LearningAttemptSummary {
   return {
@@ -18,34 +18,44 @@ function attempt(createdAt: string, hasReflection = false): LearningAttemptSumma
   };
 }
 
-describe("weeklyBuckets", () => {
-  it("agrupa por semana (segunda a domingo), contando tentativas e reflexões", () => {
-    // Segunda 2026-11-02 e domingo 2026-11-08 são a mesma semana; terça seguinte é outra.
-    const buckets = weeklyBuckets(
-      [
-        attempt("2026-11-02T10:00:00Z"),
-        attempt("2026-11-08T23:00:00Z", true),
-        attempt("2026-11-10T08:00:00Z"),
-      ],
-      12,
-    );
-    expect(buckets).toEqual([
-      { weekStart: "2026-11-02", attempts: 2, reflections: 1 },
-      { weekStart: "2026-11-09", attempts: 1, reflections: 0 },
-    ]);
+describe("activityCalendar", () => {
+  // Sábado, 12/12/2026, 15h local: a semana atual vai de 07 a 13/12 e o domingo ainda é futuro.
+  const now = new Date(2026, 11, 12, 15, 0, 0);
+
+  it("toda semana aparece, com ou sem estudo, da mais antiga para a atual", () => {
+    const calendar = activityCalendar([attempt(new Date(2026, 10, 18, 10).toISOString(), true), attempt(new Date(2026, 11, 2, 20).toISOString())], 4, now);
+    expect(calendar.weeks.map((w) => w.weekStart)).toEqual(["2026-11-16", "2026-11-23", "2026-11-30", "2026-12-07"]);
+    // A semana de 23 a 29/11, sem estudo, continua no calendário (antes ela sumia).
+    expect(calendar.weeks[1].attempts).toBe(0);
+    expect(calendar.weeks[0].reflections).toBe(1);
+    expect(calendar).toMatchObject({ attempts: 2, reflections: 1, activeDays: 2 });
   });
 
-  it("devolve só as N semanas mais recentes, da mais antiga para a mais nova", () => {
-    const attempts = [
-      attempt("2026-10-05T12:00:00Z"),
-      attempt("2026-10-12T12:00:00Z"),
-      attempt("2026-10-19T12:00:00Z"),
-    ];
-    expect(weeklyBuckets(attempts, 2).map((b) => b.weekStart)).toEqual(["2026-10-12", "2026-10-19"]);
+  it("conta por dia local, marca hoje e deixa o resto da semana atual como futuro", () => {
+    const late = new Date(2026, 11, 6, 23, 30); // domingo à noite: conta no domingo
+    const calendar = activityCalendar([attempt(late.toISOString()), attempt(late.toISOString()), attempt(new Date(2026, 11, 12, 9).toISOString())], 2, now);
+    const [previous, current] = calendar.weeks;
+    expect(previous.days[6]).toMatchObject({ key: "2026-12-06", attempts: 2 });
+    expect(current.days[5]).toMatchObject({ key: "2026-12-12", today: true, attempts: 1 });
+    expect(current.days[6]).toMatchObject({ key: "2026-12-13", future: true });
+    expect(calendar.activeDays).toBe(2);
   });
 
-  it("lista vazia não quebra", () => {
-    expect(weeklyBuckets([], 12)).toEqual([]);
+  it("estudo fora da janela não entra", () => {
+    expect(activityCalendar([attempt(new Date(2026, 5, 1).toISOString())], 12, now).attempts).toBe(0);
+  });
+});
+
+describe("intensity e relativeWeekLabel", () => {
+  it("faixas fixas de tentativas por dia", () => {
+    expect([0, 1, 2, 3, 4, 6, 7, 20].map(intensity)).toEqual([0, 1, 2, 2, 3, 3, 4, 4]);
+  });
+
+  it("esta semana, semana passada e, antes disso, o intervalo", () => {
+    const now = new Date(2026, 11, 12, 15);
+    expect(relativeWeekLabel("2026-12-07", now)).toBe("Esta semana");
+    expect(relativeWeekLabel("2026-11-30", now)).toBe("Semana passada");
+    expect(relativeWeekLabel("2026-11-16", now)).toBe("16–22 nov");
   });
 });
 

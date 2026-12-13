@@ -3,6 +3,7 @@ import { api, type JournalPatterns as Patterns } from "../../shared/api/client";
 import { ErrorNotice } from "../../shared/ui/ErrorNotice";
 import { GameIcon } from "../../shared/ui/GameIcon";
 import { SkeletonList } from "../../shared/ui/Skeleton";
+import { Link } from "../../shared/router/Link";
 
 const DIMENSIONS = [
   { value: "THEME", label: "Por tema do contexto" },
@@ -54,6 +55,7 @@ export function JournalPatterns() {
           Você tem {patterns.graded} de {patterns.needed}. {missing === 1 ? "Falta 1." : `Faltam ${missing}.`} Com pouca amostra,
           qualquer “padrão” seria acaso; por isso esperamos.
         </p>
+        <Link to="/historico" className="button">Estudar uma decisão</Link>
       </div>
     );
   }
@@ -62,11 +64,13 @@ export function JournalPatterns() {
   return (
     <div className="journal-patterns">
       <div className="journal-patterns__summary surface surface--pad">
-        <p className="journal-patterns__big">{percent(patterns.rate ?? 0)}</p>
-        <p>
-          Você achou a melhor opção em <strong>{patterns.best} de {patterns.graded}</strong> desafios. São só as suas
-          respostas: não é nota nem estimativa de habilidade.
-        </p>
+        <div className="metric">
+          <p className="metric__label">Achou a melhor opção</p>
+          <p className="metric__value">{percent(patterns.rate ?? 0)}</p>
+          <p className="metric__foot">{patterns.best} de {patterns.graded} desafios</p>
+          <div className="metric__bar" aria-hidden="true"><span style={{ width: percent(patterns.rate ?? 0) }} /></div>
+        </div>
+        <p className="journal-patterns__caveat">São só as suas respostas: não é nota nem estimativa de habilidade.</p>
       </div>
 
       <section className="journal-patterns__block" aria-labelledby="journal-insights-title">
@@ -75,7 +79,7 @@ export function JournalPatterns() {
           <ul className="journal-insights">
             {insights.map((insight) => (
               <li key={`${insight.dimension}-${insight.key}`} className={`journal-insight journal-insight--${insight.kind.toLowerCase()}`}>
-                <span className="journal-insight__icon" aria-hidden="true">{insight.kind === "STRONGER" ? "▲" : "▼"}</span>
+                <span className="journal-insight__icon" aria-hidden="true"><GameIcon name="arrow" size={16} /></span>
                 <span>{insight.text}</span>
               </li>
             ))}

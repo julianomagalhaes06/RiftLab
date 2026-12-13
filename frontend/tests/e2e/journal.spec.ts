@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockApi, ok } from "./support/mock-api";
 
-/** Diário de reflexões (06/12/2026): entradas, revisitar e padrões em 1280 e 360 px, sem rede externa. */
+/** Diário de reflexões (06/12/2026; reformulado em 13/12/2026): entradas, revisitar e padrões em 1440,
+ * 1280 e 360 px, sem rede externa. */
 const evidence = "../.private/validation/diario";
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=", "base64");
 const DECISION = "0f92d8d8-319c-4fa4-bca3-49157a1f9e00";
@@ -86,7 +87,7 @@ async function noHorizontalScroll(page: Page) {
   expect(widths.doc).toBeLessThanOrEqual(widths.view);
 }
 
-for (const width of [1280, 360]) {
+for (const width of [1440, 1280, 360]) {
   test(`diário em ${width}px: entradas, revisitar e padrões`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 360 ? 780 : 900 });
     await setup(page);
@@ -105,7 +106,23 @@ for (const width of [1280, 360]) {
         const img = icon.querySelector("img")?.getBoundingClientRect();
         return img ? [Math.round(img.left - box.left), Math.round(box.width - img.width), Math.round(box.width)] : null;
       }));
-    expect(offsets).toEqual([[0, 0, 28], [0, 0, 28]]);
+    expect(offsets).toEqual([[0, 0, 40], [0, 0, 40]]);
+    // Aviso de revisitas no topo das entradas; abas com o selo colado ao rótulo.
+    await expect(page.getByRole("note")).toContainText("1 reflexão para revisitar hoje");
+    const tab = page.getByRole("tab", { name: /Revisitar/ });
+    const place = await tab.evaluate((node) => {
+      const box = node.getBoundingClientRect();
+      const label = node.querySelector(".learn-tabs__label")?.getBoundingClientRect();
+      const badge = node.querySelector(".learn-tabs__badge")?.getBoundingClientRect();
+      return label && badge
+        ? { gap: Math.round(badge.left - label.right), inside: badge.left >= box.left && badge.right <= box.right && badge.bottom <= box.bottom, above: badge.bottom <= label.top + 1 }
+        : null;
+    });
+    expect(place).not.toBeNull();
+    expect(place?.inside).toBe(true);
+    // Desktop: selo colado ao rótulo; celular: selo ao lado do ícone, acima do rótulo.
+    if (width > 600) expect(place?.gap).toBeLessThanOrEqual(12);
+    else expect(place?.above).toBe(true);
     await noHorizontalScroll(page);
     await page.screenshot({ path: `${evidence}/entradas-${width}.png`, fullPage: true, animations: "disabled" });
 
@@ -130,8 +147,12 @@ for (const width of [1280, 360]) {
     await expect(page.getByRole("tab", { name: /Entradas/ })).toBeFocused();
     await expect(page).toHaveURL(/\/diario$/);
 
-    // Apagar pede confirmação.
-    await page.getByRole("article", { name: /Mordekaiser aos 15:13/ }).getByRole("button", { name: "Apagar" }).click();
+    // Apagar fica no menu da entrada e pede confirmação.
+    const article = page.getByRole("article", { name: /Mordekaiser aos 15:13/ });
+    await article.getByRole("button", { name: "Mais ações" }).click();
+    await expect(article.getByRole("menuitem").first()).toBeFocused();
+    await page.screenshot({ path: `${evidence}/menu-${width}.png`, animations: "disabled" });
+    await article.getByRole("menuitem", { name: "Apagar entrada" }).click();
     const confirm = page.getByRole("dialog", { name: "Apagar esta entrada?" });
     await expect(confirm.getByRole("button", { name: "Cancelar" })).toBeFocused();
     await page.screenshot({ path: `${evidence}/apagar-${width}.png`, animations: "disabled" });

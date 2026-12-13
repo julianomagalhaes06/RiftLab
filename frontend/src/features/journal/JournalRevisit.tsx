@@ -9,8 +9,17 @@ import { SkeletonList } from "../../shared/ui/Skeleton";
 const TEXT_LIMIT = 1000;
 
 /** Repetição espaçada (3, 10 e 30 dias): uma reflexão antiga por vez, "mantenho" ou "mudei de
- * ideia", com um comentário opcional. Cada revisita vale +5 XP. */
-export function JournalRevisit({ onDue }: { onDue?: (due: number) => void }) {
+ * ideia", com um comentário opcional. Cada revisita vale +5 XP. Mostra quantas já foram hoje e,
+ * sem nada vencido, leva de volta às entradas. */
+export function JournalRevisit({
+  onDue,
+  onRevisited,
+  onShowEntries,
+}: {
+  onDue?: (due: number) => void;
+  onRevisited?: () => void;
+  onShowEntries?: () => void;
+}) {
   const textId = useId();
   const [queue, setQueue] = useState<JournalRevisitQueue | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -47,6 +56,7 @@ export function JournalRevisit({ onDue }: { onDue?: (due: number) => void }) {
       setText("");
       setDone((value) => value + 1);
       setReload((value) => value + 1);
+      onRevisited?.();
       heading.current?.focus();
     } catch (caught) {
       setError(caught);
@@ -67,6 +77,14 @@ export function JournalRevisit({ onDue }: { onDue?: (due: number) => void }) {
             ? "Revisitas em dia"
             : "Nada para revisitar agora"}
       </h3>
+      {entry ? (
+        <div className="journal-revisit__progress">
+          <div className="journal-progress" aria-hidden="true">
+            <span style={{ width: `${(100 * done) / (done + queue.due)}%` }} />
+          </div>
+          <p>{done} de {done + queue.due} hoje</p>
+        </div>
+      ) : null}
       {done ? (
         <p className="journal-revisit__done" role="status">
           <GameIcon name="check" size={16} /> {done === 1 ? "Revisita registrada" : `${done} revisitas registradas`} · +{5 * done} XP
@@ -113,7 +131,7 @@ export function JournalRevisit({ onDue }: { onDue?: (due: number) => void }) {
               Revisita {entry.revisit.done + 1} de {entry.revisit.total}. Vira uma nota datada; o texto original não muda.
             </span>
             <button type="button" className="button" disabled={!stance || busy} onClick={() => void submit()}>
-              Registrar revisita <span className="learn-tabs__badge">+5 XP</span>
+              Registrar revisita <span className="journal-xp">+5 XP</span>
             </button>
           </div>
           {error ? <ErrorNotice error={error} /> : null}
@@ -127,6 +145,9 @@ export function JournalRevisit({ onDue }: { onDue?: (due: number) => void }) {
               : "Revisitas aparecem 3 dias depois de cada reflexão, depois em 10 e em 30 dias."}
           </p>
           <p className="muted">Reler o que você pensou e dizer se ainda concorda ajuda a fixar o aprendizado.</p>
+          {onShowEntries ? (
+            <button type="button" className="button button--secondary" onClick={onShowEntries}>Ver as entradas</button>
+          ) : null}
         </div>
       )}
     </div>

@@ -34,6 +34,12 @@ const PATHS = {
   coin: <><circle cx="12" cy="12" r="8" /><path d="M12 8v8M9.5 10h4a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3h4" /></>,
   boot: <path d="M8 4h4v7l5 2a3 3 0 0 1 3 3v3H8V4Z" />,
   search: <><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></>,
+  // Diário e Minha evolução (13/12/2026): mais ações, baixar, imprimir e apagar.
+  more: <><circle cx="5.5" cy="12" r="1.6" fill="currentColor" stroke="none" /><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none" /><circle cx="18.5" cy="12" r="1.6" fill="currentColor" stroke="none" /></>,
+  sliders: <><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></>,
+  download: <><path d="M12 4v11M7 10.5l5 5 5-5" /><path d="M5 20h14" /></>,
+  printer: <><path d="M7 9V4h10v5" /><rect x="4" y="9" width="16" height="7" rx="1.5" /><path d="M7 14h10v6H7z" /></>,
+  trash: <><path d="M4 7h16M10 11v6M14 11v6" /><path d="M6 7l1 13h10l1-13M9 7V4h6v3" /></>,
   // Rotas, como no mapa: o quadrado é o mapa e o traço forte, a rota.
   "lane-top": <><rect x="4" y="4" width="16" height="16" rx="2" opacity=".35" /><path d="M4 15V4h11" strokeWidth="2.6" /></>,
   "lane-mid": <><rect x="4" y="4" width="16" height="16" rx="2" opacity=".35" /><path d="M8 16 16 8" strokeWidth="2.6" /></>,

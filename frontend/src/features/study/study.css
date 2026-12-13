@@ -1,14 +1,89 @@
+/* Minha evolução (reformulada em 13/12/2026): Arena, só tokens. Faixa de nível, sequência e
+   próxima conquista; calendário de atividade; missões e conquistas lado a lado no desktop. */
 .study-page .page-head { margin-bottom: 24px; }
 .study-state { margin: 24px 0; color: var(--ntext-muted); }
+.evolution-page { display: grid; gap: 16px; }
+.evolution-page .page-head { margin-bottom: 8px; }
+.evolution-how ul { display: grid; gap: 6px; margin: 0 0 8px; padding-left: 1.1rem; color: var(--ntext-muted); font-size: .875rem; line-height: 1.5; }
+.evolution-how p { margin: 0; color: var(--ntext-subtle); font-size: .8125rem; }
 
-.evolution-bars { display: grid; gap: 10px; list-style: none; margin: 0; padding: 0; }
-.evolution-bars__row { display: grid; grid-template-columns: 90px 1fr auto; align-items: center; gap: 12px; }
-.evolution-bars__label { color: var(--ntext-subtle); font-size: .8125rem; white-space: nowrap; }
-.evolution-bars__track { position: relative; height: 10px; border-radius: var(--radius-sm); background: var(--n2); overflow: hidden; }
-.evolution-bars__fill { position: absolute; inset: 0; width: 0; background: var(--accent-strong); border-radius: inherit; }
-.evolution-bars__fill--reflection { background: var(--win); mix-blend-mode: normal; opacity: .9; }
-.evolution-bars__value { color: var(--ntext-muted); font-size: .8125rem; white-space: nowrap; }
-@media (max-width: 640px) {
-  .evolution-bars__row { grid-template-columns: 70px 1fr; }
-  .evolution-bars__value { grid-column: 1 / -1; }
+/* Faixa do topo: três células com divisória, sem sobra de altura. */
+.evolution-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.evolution-summary__cell { display: grid; align-content: center; padding: 20px 24px; }
+.evolution-summary__cell + .evolution-summary__cell { border-left: 1px solid var(--nline); }
+
+/* Atividade */
+.evolution-activity { display: grid; gap: 16px; }
+.evolution-activity__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.evolution-activity__head h3 { margin: 0; font-size: 1rem; }
+.evolution-activity__head p { margin: 0; font-size: .8125rem; }
+.evolution-activity__body { display: grid; grid-template-columns: minmax(0, 30rem) minmax(12rem, 1fr); align-items: start; gap: 24px 40px; }
+
+.activity { container-type: inline-size; display: grid; gap: 10px; min-width: 0; width: 100%; max-width: 30rem; }
+.activity__grid {
+  --weeks: 12; /* a página passa o número real de semanas no style */
+  --gap: 4px;
+  --cell: min(1.5rem, calc((100cqw - 1.75rem - var(--gap) * var(--weeks)) / var(--weeks)));
+  display: grid;
+  grid-template-columns: 1.75rem repeat(var(--weeks), var(--cell));
+  grid-template-rows: 1rem repeat(7, var(--cell));
+  gap: var(--gap);
+}
+.activity__month { color: var(--ntext-subtle); font-size: .6875rem; line-height: 1rem; white-space: nowrap; overflow: visible; }
+.activity__weekday { color: var(--ntext-subtle); font-size: .6875rem; line-height: var(--cell); }
+.activity__day { position: relative; display: block; width: var(--cell, 12px); height: var(--cell, 12px); border-radius: 3px; }
+.activity__day--l0 { background: var(--n2); box-shadow: inset 0 0 0 1px var(--nline); }
+.activity__day--l1 { background: color-mix(in oklab, var(--accent-strong) 30%, var(--n2)); }
+.activity__day--l2 { background: color-mix(in oklab, var(--accent-strong) 55%, var(--n2)); }
+.activity__day--l3 { background: color-mix(in oklab, var(--accent-strong) 80%, var(--n2)); }
+.activity__day--l4 { background: var(--accent); }
+.activity__day.is-future { background: none; box-shadow: inset 0 0 0 1px var(--nline-soft); }
+.activity__day.is-today { outline: 1.5px solid var(--ntext); outline-offset: 1px; }
+/* Ponto claro com halo escuro: visível em qualquer tom do roxo. */
+.activity__day.has-reflection::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 5px;
+  height: 5px;
+  margin: auto;
+  border-radius: 50%;
+  background: var(--ntext);
+  box-shadow: 0 0 0 1.5px var(--n0);
+}
+.activity__legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; color: var(--ntext-subtle); font-size: .75rem; }
+.activity__legend .activity__day { --cell: 12px; }
+.activity__legend > span:first-child { margin-right: 2px; }
+.activity__legend-dot { display: inline-flex; align-items: center; gap: 6px; margin-left: 12px; }
+
+.evolution-stats { display: grid; gap: 12px; }
+.evolution-stats dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; max-width: 26rem; margin: 0; }
+.evolution-stats dt { color: var(--ntext-muted); font-size: .8125rem; }
+.evolution-stats dd { margin: 4px 0 0; color: var(--ntext); font: 600 1.75rem/1.1 var(--font-display); font-variant-numeric: tabular-nums; }
+.evolution-stats__all { margin: 0; color: var(--ntext-subtle); font-size: .8125rem; }
+
+.evolution-empty { display: grid; justify-items: center; gap: 8px; padding: 8px 0; text-align: center; color: var(--ntext-muted); }
+.evolution-empty > .game-icon { color: var(--accent); }
+.evolution-empty h4 { margin: 0; color: var(--ntext); font-size: 1rem; }
+.evolution-empty p { max-width: 32rem; margin: 0; }
+
+/* Missões e conquistas */
+.evolution-goals { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 16px; align-items: start; }
+.evolution-title { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; color: var(--ntext-muted); font: 700 .75rem/1.2 var(--font-body); letter-spacing: .1em; text-transform: uppercase; }
+.evolution-title .game-icon { color: var(--accent); }
+/* Missões em linhas na mesma superfície (sem caixa dentro de caixa). */
+.evolution-missions .mission-list { gap: 0; }
+.evolution-missions .mission { padding: 12px 0; border: 0; border-radius: 0; background: none; }
+.evolution-missions .mission + .mission { border-top: 1px solid var(--nline); }
+.evolution-missions .mission--done { background: none; }
+
+@media (max-width: 960px) {
+  .evolution-summary { grid-template-columns: minmax(0, 1fr); }
+  .evolution-summary__cell + .evolution-summary__cell { border-left: 0; border-top: 1px solid var(--nline); }
+  .evolution-goals { grid-template-columns: minmax(0, 1fr); }
+  .evolution-activity__body { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .evolution-summary__cell { padding: 16px; }
+  .evolution-stats dd { font-size: 1.5rem; }
 }

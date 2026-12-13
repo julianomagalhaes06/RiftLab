@@ -219,10 +219,13 @@ body {
   justify-content: center;
 }
 
-.button:hover,
-.app a.button:hover {
-  background: var(--accent-fill-hover);
-  border-color: var(--accent-fill-hover);
+/* Hover só em ponteiro que tem hover: no toque, ele ficava preso depois do toque (13/12/2026). */
+@media (hover: hover) {
+  .button:hover,
+  .app a.button:hover {
+    background: var(--accent-fill-hover);
+    border-color: var(--accent-fill-hover);
+  }
 }
 
 .button:disabled {
@@ -235,7 +238,9 @@ body {
 .segmented > button,
 .player-search__submit,
 .auth-password__toggle,
-.app .decision-chip {
+.app .decision-chip,
+.learn-tabs__tab,
+.journal-stance__option {
   transition-property: scale;
   transition-duration: 150ms;
   transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
@@ -244,7 +249,9 @@ body {
 .segmented > button:active:not(:disabled),
 .player-search__submit:active:not(:disabled),
 .auth-password__toggle:active,
-.app .decision-chip:active {
+.app .decision-chip:active,
+.learn-tabs__tab:active,
+.journal-stance__option:active {
   scale: 0.96;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -252,7 +259,9 @@ body {
   .segmented > button:active:not(:disabled),
   .player-search__submit:active:not(:disabled),
   .auth-password__toggle:active,
-  .app .decision-chip:active {
+  .app .decision-chip:active,
+  .learn-tabs__tab:active,
+  .journal-stance__option:active {
     scale: none;
   }
 }
@@ -264,11 +273,13 @@ body {
   border-color: var(--nline-strong);
 }
 
-.button--secondary:hover,
-.app a.button--secondary:hover {
-  background: var(--n2);
-  color: var(--ntext);
-  border-color: var(--accent);
+@media (hover: hover) {
+  .button--secondary:hover,
+  .app a.button--secondary:hover {
+    background: var(--n2);
+    color: var(--ntext);
+    border-color: var(--accent);
+  }
 }
 
 /* Voltar (13/12/2026, BackLink): o secundário em versão discreta, igual em todas as telas. Seta à

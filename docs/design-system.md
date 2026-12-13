@@ -396,6 +396,10 @@ Revisão com as skills better-ui e ui-ux-pro-max (09/11/2026), conferida em
 - Ao clicar, botões, abas segmentadas, busca e chips encolhem para `scale: 0.96`
   em 150 ms (`cubic-bezier(0.2, 0, 0, 1)`). Só `scale` tem transição; cores mudam na hora
   (nenhum elemento transiciona cor, fundo, borda ou sombra). Movimento reduzido desliga a escala.
+- Hover só em ponteiro que tem hover (13/12/2026): `:hover` visual novo fica dentro de
+  `@media (hover: hover)`, porque no toque ele gruda depois do toque e parece seleção. Já seguem a
+  regra os botões, o `.segmented`, o `.arrow-link`, as abas de estudo, o menu, o Diário e Minha
+  evolução. Outras telas ainda têm `:hover` solto, a migrar quando forem mexidas.
 - Ícones de 24 unidades usam traço 1.8.
 - Imagens de item recebem o mesmo contorno de 1 px do retrato (`--portrait-outline`).
 - Cartão flutuante entra em 0,28 s (12 px) e sai em 0,2 s (8 px), ambos `ease-out`.
@@ -526,16 +530,89 @@ Revisão de 06/12/2026 com a skill ui-ux-pro-max (`features/study/StudyPanel.tsx
   guarda a altura; sem comparação pronta, o cartão não aparece. O aviso de cobertura (a trilha
   do 1º ao 6º item) vem logo depois.
 
-## Diário (06/12/2026)
+## Diário (06/12/2026; reformulado em 13/12/2026)
 
-- `features/journal/`, estilos em `journal.css`. As abas reaproveitam `learn-tabs`; no celular, ícone sobre o rótulo, com o número num selo.
-- Entrada em cartão: retrato do momento no topo, chips de tema, escolha com o selo da nota (Melhor em verde, Boa em roxo, Serve menos em ouro, Não sei neutro), antes e depois lado a lado (empilhados no celular), notas numa linha do tempo e ações discretas no rodapé (Acrescentar nota, Abrir a decisão, Apagar em vermelho).
-- Busca e filtros num bloco só. No celular, os filtros recolhem atrás do botão "Filtros (n)".
-- Revisitar: um cartão por vez, "Mantenho" ou "Mudei de ideia" como opções grandes (48 px) e o comentário opcional só depois de escolher.
-- Padrões: a taxa geral em destaque; destaques com ▲/▼ e a contagem; barras por grupo com a marca da média; colunas por mês (desafios e, em verde, com a melhor opção).
+- `features/journal/`, estilos em `journal.css`. Topo com uma frase e "Como funciona" recolhido
+  (`.how-to-read`, agora em `arena.css`).
+- Abas (`learn-tabs`): ícone, rótulo e selo centrados, com o selo colado ao rótulo. No celular, o
+  ícone e o selo ficam na linha de cima e o rótulo embaixo. Uma aba já aberta continua montada
+  (escondida) ao trocar, então voltar a ela não recarrega nem pisca o esqueleto.
+- Revisitas vencidas aparecem num aviso no topo das Entradas: borda esquerda em ouro, a contagem,
+  "+5 XP" e o botão "Revisitar".
+- Barra de ferramentas sem caixa:
+  - busca e "Mais filtros" (só ícone no celular, com o rótulo no nome acessível);
+  - a nota num `.segmented` sempre à vista;
+  - campeão, objetivo, tema e período dentro de "Mais filtros";
+  - os filtros ativos viram fichas roxas que se removem com um toque.
+- Linha da lista: contagem ("N de M entradas" quando há filtro), "Limpar filtros (n)" e o menu
+  "Exportar" (Markdown, imprimir ou PDF). "Apagar o diário" fica no fim da página, longe das ações
+  do dia a dia.
+- Entradas agrupadas por semana ("Esta semana", "Semana passada", depois "16–22 nov").
+- Cartão da entrada (`.surface`):
+  - retrato, campeão e minuto, data e objetivo, e "contra" seguido dos inimigos;
+  - a faixa do veredito em `n0`, com ícones de 40 px: sua escolha → melhor opção;
+  - a nota como texto com ícone e cor, sem pílula com borda (Melhor em verde, Boa em roxo,
+    Serve menos em ouro, Não sei neutro);
+  - o contexto numa linha neutra;
+  - antes e depois lado a lado; texto acima de 280 caracteres aparece em 4 linhas com "Ler tudo";
+  - só a nota mais recente à vista, com "Ver as N notas" para o resto;
+  - entrada sem reflexão convida a acrescentar uma nota.
+- Rodapé do cartão: "Acrescentar nota" e "Abrir a decisão" como botões secundários pequenos, mais
+  o menu ⋯ com "Ver a partida" e "Apagar entrada". A partida aberta por ali volta ao Diário.
+- Revisitar:
+  - um cartão por vez, com o progresso do dia ("X de Y hoje");
+  - "Mantenho" ou "Mudei de ideia" como opções grandes (48 px), com a escala do clique e sem
+    transição de cor;
+  - o selo "+5 XP" usa a tinta do próprio botão;
+  - sem nada vencido, leva às Entradas.
+- Padrões:
+  - a taxa geral em `.metric`;
+  - os destaques com a seta do `GameIcon` (verde para cima, vermelho para baixo) e a contagem;
+  - barras por grupo com a marca da média, até 46rem de largura, e colunas por mês;
+  - abaixo do mínimo, um botão leva ao Histórico.
 - Apagar pede confirmação num `<dialog>` com o foco no Cancelar e diz que o XP fica.
-- Impressão: só as entradas, com tinta e papel dos tokens `--print-ink`, `--print-paper` e `--print-line`.
-- Topo: com seis áreas (conta administradora), as abas ficam sem ícone de 961 a 1400 px, para caber numa linha.
+- Impressão: só as entradas, com o texto inteiro e todas as notas, em tinta e papel dos tokens
+  `--print-ink`, `--print-paper` e `--print-line`.
+- Topo: com seis áreas (conta administradora), as abas ficam sem ícone de 961 a 1400 px, para caber
+  numa linha.
+
+## Menu de ações (13/12/2026)
+
+- `shared/ui/Menu.tsx` e `menu.css`. O gatilho é um `.button--secondary` (40 px; só ícone com
+  `iconOnly` e o rótulo no nome acessível).
+- A lista flutua em `n2` com borda `nline2`, `--shadow-float` e itens de 44 px; o item perigoso
+  fica em `--loss`.
+- Entra em 150 ms (opacidade e 4 px; só opacidade com movimento reduzido) e sai na hora.
+- Teclado: abre com o foco no primeiro item; setas, Home e End navegam; Esc fecha e devolve o foco
+  ao gatilho; Tab ou um toque fora também fecham.
+- Dentro de uma `.surface` o menu abre para cima (`placement="up"`), porque o `clip-path` do
+  chanfro recorta o que passa da borda de baixo.
+
+## Minha evolução (13/12/2026)
+
+- `features/study/MyEvolutionPage.tsx`, estilos em `study.css` e `gamification.css`.
+- Ordem da tela:
+  1. Faixa de três células: nível (com "Faltam N XP para o nível X"), sequência e a próxima
+     conquista (a bloqueada mais perto de sair).
+  2. Atividade: calendário das últimas 12 semanas, com um quadrado por dia e as semanas em
+     colunas, segunda em cima.
+  3. Missões e conquistas lado a lado (empilhadas abaixo de 960 px).
+- Por que calendário e não barras por semana: as metas são em dias (sequência, três dias
+  seguidos, semana completa). As barras escondiam os dias e sumiam com as semanas vazias.
+- Detalhes do calendário:
+  - a cor do quadrado vai de `n2` a `--accent` em cinco níveis (0, 1, 2–3, 4–6, 7+ tentativas,
+    misturando `--accent-strong` com `n2`);
+  - um ponto claro com halo escuro marca o dia com reflexão;
+  - hoje tem contorno e os dias futuros só a borda;
+  - meses em cima e seg/qua/sex à esquerda;
+  - o tamanho do quadrado acompanha a largura (container query, até 24 px);
+  - a grade é só visual: o leitor de tela recebe a lista das semanas com estudo.
+- Ao lado do calendário: dias com estudo, tentativas e reflexões da janela, mais "Desde o início".
+  "Como contamos" explica decisões estudadas, tentativas e reflexões.
+- Missões em linhas na mesma superfície, sem caixa dentro de caixa (só em `.evolution-missions`;
+  o Histórico mantém as caixas).
+- Conquistas em fichas compactas, as desbloqueadas primeiro e em ouro.
+- Sem estudo na janela: "Sem estudo nas últimas 12 semanas" e um botão para o Histórico.
 
 ## Barra de rolagem (06/12/2026)
 
