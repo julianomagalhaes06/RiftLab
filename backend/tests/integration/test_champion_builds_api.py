@@ -97,7 +97,11 @@ async def test_builds_listam_o_catalogo_inteiro_e_a_build_do_escolhido(session_f
                 ("Kayle", 130, ["TOP", "MIDDLE"]),
                 ("Zaahen", 0, []),
             ]
-            # Sem campeão no pedido: o mais jogado numa rota (Ashe, 120 no atirador).
+            # Sem campeão no pedido: o primeiro da grade com partida (Annie, antes da Ashe, mais
+            # jogada), na rota principal dele, mesmo com pouca amostra.
+            assert (body["championId"], body["role"], body["status"]) == (1, "MIDDLE", "NO_DATA")
+
+            body = (await client.get("/api/v1/champions/builds?championId=22")).json()
             assert (body["championId"], body["role"], body["status"]) == (22, "BOTTOM", "AVAILABLE")
             steps = body["build"]["steps"]
             assert [(s["ordinal"], s["itemId"], s["count"], s["n"]) for s in steps] == [
@@ -111,9 +115,14 @@ async def test_builds_listam_o_catalogo_inteiro_e_a_build_do_escolhido(session_f
             ]
             assert body["build"]["skillOrders"][0] == {"order": "W>Q>E", "count": 80}
 
-            # Rota pedida: o mais jogado nela; rota que o campeão não joga cai na principal.
+            # Rota pedida: o primeiro da grade que a joga, não o mais jogado nela (Annie antes
+            # da Kayle no meio); rota que o campeão não joga cai na principal.
             body = (await client.get("/api/v1/champions/builds?role=TOP")).json()
             assert (body["championId"], body["role"]) == (10, "TOP")
+            body = (await client.get("/api/v1/champions/builds?role=MIDDLE")).json()
+            assert (body["championId"], body["role"]) == (1, "MIDDLE")
+            body = (await client.get("/api/v1/champions/builds?role=BOTTOM")).json()
+            assert (body["championId"], body["role"]) == (22, "BOTTOM")
             body = (await client.get("/api/v1/champions/builds?championId=10&role=BOTTOM")).json()
             assert (body["role"], body["build"]["steps"][0]["itemId"]) == ("TOP", 3115)
             body = (await client.get("/api/v1/champions/builds?championId=10&role=MIDDLE")).json()

@@ -327,8 +327,9 @@ export interface paths {
         /**
          * Get Champion Builds
          * @description Todos os campeões do catálogo, as rotas em que aparecem na referência de elo alto e a
-         *     build mais comum do escolhido. Sem campeão no pedido, vale o mais jogado (na rota pedida,
-         *     se houver). Sem a rota pedida nas partidas do campeão, vale a rota principal dele.
+         *     build mais comum do escolhido. Sem campeão no pedido, vale o primeiro da grade: em ordem de
+         *     nome, o primeiro que joga a rota pedida (ou alguma rota, sem rota no pedido). Sem a rota
+         *     pedida nas partidas do campeão, vale a rota principal dele.
          */
         get: operations["get_champion_builds_api_v1_champions_builds_get"];
         put?: never;

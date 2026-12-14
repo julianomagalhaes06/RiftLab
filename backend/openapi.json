@@ -9665,7 +9665,7 @@
     },
     "/api/v1/champions/builds": {
       "get": {
-        "description": "Todos os campeões do catálogo, as rotas em que aparecem na referência de elo alto e a\nbuild mais comum do escolhido. Sem campeão no pedido, vale o mais jogado (na rota pedida,\nse houver). Sem a rota pedida nas partidas do campeão, vale a rota principal dele.",
+        "description": "Todos os campeões do catálogo, as rotas em que aparecem na referência de elo alto e a\nbuild mais comum do escolhido. Sem campeão no pedido, vale o primeiro da grade: em ordem de\nnome, o primeiro que joga a rota pedida (ou alguma rota, sem rota no pedido). Sem a rota\npedida nas partidas do campeão, vale a rota principal dele.",
         "operationId": "get_champion_builds_api_v1_champions_builds_get",
         "parameters": [
           {

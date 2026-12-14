@@ -275,8 +275,9 @@ async def get_champion_builds(
     role: Role | None = None,
 ) -> ChampionBuilds:
     """Todos os campeões do catálogo, as rotas em que aparecem na referência de elo alto e a
-    build mais comum do escolhido. Sem campeão no pedido, vale o mais jogado (na rota pedida,
-    se houver). Sem a rota pedida nas partidas do campeão, vale a rota principal dele."""
+    build mais comum do escolhido. Sem campeão no pedido, vale o primeiro da grade: em ordem de
+    nome, o primeiro que joga a rota pedida (ou alguma rota, sem rota no pedido). Sem a rota
+    pedida nas partidas do campeão, vale a rota principal dele."""
     settings = request.app.state.settings
     path = settings.champion_builds_reference_path
     reference = _builds_reference(path, _mtime(path))
@@ -347,15 +348,19 @@ async def get_champion_builds(
     if reference is None:
         return response
     if champion_id is None:
-        ranked = [
-            (play.matches, c.champion_id)
-            for c in champions
-            for play in plays[c.champion_id]
-            if role is None or play.role == role
-        ]
-        if not ranked:
+        # O mesmo que a tela mostra primeiro: a grade segue esta ordem e, com rota, só lista
+        # quem a joga. Sem rota, pula quem não tem partida (ficaria sem build).
+        first = next(
+            (
+                c.champion_id
+                for c in champions
+                if any(role is None or play.role == role for play in plays[c.champion_id])
+            ),
+            None,
+        )
+        if first is None:
             return response.model_copy(update={"status": "NO_DATA"})
-        champion_id = max(ranked)[1]
+        champion_id = first
     roles = plays.get(champion_id, ())
     chosen_role = role
     if role is None or not reference.participations.get(f"{champion_id}:{role}", 0):
